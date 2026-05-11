@@ -1,0 +1,12 @@
+{
+  "appId": "com.budget.app",
+  "appName": "青荷记账",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

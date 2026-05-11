@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Default Theme: Emerald Green */
+  --primary-50: #ecfdf5;
+  --primary-100: #d1fae5;
+  --primary-200: #a7f3d0;
+  --primary-300: #6ee7b7;
+  --primary-400: #34d399;
+  --primary-500: #10b981;
+  --primary-600: #059669;
+  --primary-700: #047857;
+  --primary-800: #065f46;
+  --primary-900: #064e3b;
+  --primary-950: #022c22;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  line-height: 1.5;
+  font-weight: 400;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Dark Mode Base Styles */
+html.dark body {
+  @apply bg-gray-900 text-gray-100;
+}
+
+/* Remove default focus outline for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Optional: Custom focus style for keyboard users */
+:focus-visible {
+  outline: 2px solid #10B981;
+  outline-offset: 2px;
+}
+
+/* Privacy Mode Blur */
+[data-privacy="true"] .privacy-blur {
+  filter: blur(8px);
+  transition: filter 0.3s ease;
+}
+[data-privacy="true"] .privacy-blur:hover {
+  filter: blur(0);
+}
+
+/* Theme Intensity: Bold */
+[data-intensity="bold"] .bg-gray-50 {
+  background-color: var(--primary-50) !important;
+}
+[data-intensity="bold"] .bg-white {
+  /* Optional: make cards slightly tinted too? No, keep them white for contrast */
+}
+
+/* Layout Density: Compact */
+.will-change-transform {
+  will-change: transform;
+}
+[data-layout="compact"] .p-8 {
+  padding: 1.5rem !important;
+}
+[data-layout="compact"] .p-6 {
+  padding: 1rem !important;
+}
+[data-layout="compact"] .gap-8 {
+  gap: 1rem !important;
+}
+[data-layout="compact"] .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem !important;
+}
+[data-layout="compact"] .text-3xl {
+  font-size: 1.5rem !important;
+  line-height: 2rem !important;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

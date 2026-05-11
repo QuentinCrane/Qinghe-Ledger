@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1024" height="1024"
+     viewBox="0 0 120 120">
+
+  <!-- 背景渐变定义 -->
+  <defs>
+    <linearGradient id="bgGradient" x1="0" y1="0" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+      <!-- 上面偏蓝 -->
+      <stop offset="0%" stop-color="#8FD3F4"/>
+      <!-- 下面偏绿 -->
+      <stop offset="100%" stop-color="#6EE7B7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 圆角背景块（类似 iOS 图标的 squircle） -->
+  <rect x="0" y="0" width="120" height="120"
+        rx="26"
+        fill="url(#bgGradient)"/>
+
+  <!-- 中间主花瓣 -->
+  <path d="M60 30
+           C60 30 47 50 47 65
+           C47 80 60 90 60 90
+           C60 90 73 80 73 65
+           C73 50 60 30 60 30Z"
+        fill="white"/>
+
+  <!-- 左侧花瓣 -->
+  <path d="M60 80
+           C60 80 47 73 35 62
+           C30 57 33 47 33 47
+           C33 47 25 56 30 68
+           C37 82 60 90 60 90"
+        fill="white"
+        fill-opacity="0.75"/>
+
+  <!-- 右侧花瓣 -->
+  <path d="M60 80
+           C60 80 73 73 85 62
+           C90 57 87 47 87 47
+           C87 47 95 56 90 68
+           C83 82 60 90 60 90"
+        fill="white"
+        fill-opacity="0.75"/>
+</svg>
