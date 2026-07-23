@@ -1,0 +1,24 @@
+Qinghe Ledger build environment diagnostic
+==========================================
+Date: 2026-07-23
+Flutter CLI: unavailable in this sandbox
+Dart CLI: unavailable in this sandbox
+Android SDK: unavailable as a complete build toolchain
+Java: OpenJDK 21 detected; project target and recommended build JDK is 17
+Python: available for offline checks and anonymized statement validation
+
+Completed here:
+- real WeChat XLSX and Alipay CSV anonymized structure validation
+- 14-item offline project check
+- Android XML parsing
+- Dart/Java delimiter and string scan
+- Dart relative import resolution
+- Java parser-level syntax precheck (Android/Flutter classpath unavailable)
+- Markdown local-link validation
+
+Must still run on the machine that builds Valora:
+flutter pub get
+dart format --set-exit-if-changed .
+flutter analyze
+flutter test
+flutter build apk --debug

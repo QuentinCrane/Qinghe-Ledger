@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+import '../core/qinghe_icons.dart';
+
+class QingheIconPicker extends StatefulWidget {
+  const QingheIconPicker({super.key, required this.selectedKey, required this.onSelected});
+
+  final String selectedKey;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<QingheIconPicker> createState() => _QingheIconPickerState();
+}
+
+class _QingheIconPickerState extends State<QingheIconPicker> {
+  final _search = TextEditingController();
+  String query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = query.trim().toLowerCase();
+    final choices = QingheIconCatalog.categoryChoices.where((choice) {
+      if (normalized.isEmpty) return true;
+      return choice.label.toLowerCase().contains(normalized) ||
+          choice.group.toLowerCase().contains(normalized) ||
+          choice.key.toLowerCase().contains(normalized);
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _search,
+          onChanged: (value) => setState(() => query = value),
+          decoration: InputDecoration(
+            labelText: '搜索图标',
+            hintText: '餐饮、出行、储蓄……',
+            prefixIcon: const Icon(QingheIcons.search),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: '清空',
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => query = '');
+                    },
+                    icon: const Icon(QingheIcons.closeIcon),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          '内置 ${QingheIconCatalog.categoryChoices.length} 个必要的 Phosphor 分类图标',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 300,
+          child: choices.isEmpty
+              ? const Center(child: Text('没有匹配的图标'))
+              : GridView.builder(
+                  itemCount: choices.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: .92,
+                  ),
+                  itemBuilder: (context, index) {
+                    final choice = choices[index];
+                    final selected = choice.key == widget.selectedKey;
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: '${choice.label}图标',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => widget.onSelected(choice.key),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? Theme.of(context).colorScheme.primaryContainer
+                                : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .55),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.transparent,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(choice.icon, size: 24),
+                              const SizedBox(height: 5),
+                              Text(
+                                choice.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}

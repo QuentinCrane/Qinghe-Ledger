@@ -1,0 +1,560 @@
+{
+  "sourceArchive": "phosphor-icons(1).zip",
+  "upstream": "https://phosphoricons.com",
+  "upstreamVersion": "2.1 (from archive metadata)",
+  "license": "MIT",
+  "families": {
+    "regular": {
+      "font": "QinghePhosphor-Regular-subset.ttf",
+      "glyphCount": 108,
+      "glyphs": [
+        {
+          "name": "airplane-tilt",
+          "codepoint": "U+E5D6"
+        },
+        {
+          "name": "android-logo",
+          "codepoint": "U+E008"
+        },
+        {
+          "name": "app-window",
+          "codepoint": "U+E5DA"
+        },
+        {
+          "name": "archive",
+          "codepoint": "U+E00C"
+        },
+        {
+          "name": "arrow-counter-clockwise",
+          "codepoint": "U+E038"
+        },
+        {
+          "name": "arrows-left-right",
+          "codepoint": "U+E0A0"
+        },
+        {
+          "name": "bank",
+          "codepoint": "U+E0B4"
+        },
+        {
+          "name": "bed",
+          "codepoint": "U+E0CC"
+        },
+        {
+          "name": "bicycle",
+          "codepoint": "U+E0D6"
+        },
+        {
+          "name": "books",
+          "codepoint": "U+E758"
+        },
+        {
+          "name": "brain",
+          "codepoint": "U+E74E"
+        },
+        {
+          "name": "briefcase",
+          "codepoint": "U+E0EE"
+        },
+        {
+          "name": "bus",
+          "codepoint": "U+E106"
+        },
+        {
+          "name": "calculator",
+          "codepoint": "U+E538"
+        },
+        {
+          "name": "calendar-check",
+          "codepoint": "U+E712"
+        },
+        {
+          "name": "calendar-dots",
+          "codepoint": "U+E7B4"
+        },
+        {
+          "name": "calendar-x",
+          "codepoint": "U+E10C"
+        },
+        {
+          "name": "camera",
+          "codepoint": "U+E10E"
+        },
+        {
+          "name": "car",
+          "codepoint": "U+E112"
+        },
+        {
+          "name": "cash-register",
+          "codepoint": "U+ED80"
+        },
+        {
+          "name": "chart-bar",
+          "codepoint": "U+E150"
+        },
+        {
+          "name": "chart-donut",
+          "codepoint": "U+EAA6"
+        },
+        {
+          "name": "chart-line",
+          "codepoint": "U+E154"
+        },
+        {
+          "name": "chart-line-up",
+          "codepoint": "U+E156"
+        },
+        {
+          "name": "chart-pie",
+          "codepoint": "U+E158"
+        },
+        {
+          "name": "chat-circle-dots",
+          "codepoint": "U+E16C"
+        },
+        {
+          "name": "checks",
+          "codepoint": "U+E53A"
+        },
+        {
+          "name": "circle-notch",
+          "codepoint": "U+EB44"
+        },
+        {
+          "name": "clock",
+          "codepoint": "U+E19A"
+        },
+        {
+          "name": "code",
+          "codepoint": "U+E1BC"
+        },
+        {
+          "name": "coffee",
+          "codepoint": "U+E1C2"
+        },
+        {
+          "name": "coins",
+          "codepoint": "U+E78E"
+        },
+        {
+          "name": "copy",
+          "codepoint": "U+E1CA"
+        },
+        {
+          "name": "currency-circle-dollar",
+          "codepoint": "U+E54C"
+        },
+        {
+          "name": "currency-cny",
+          "codepoint": "U+E54E"
+        },
+        {
+          "name": "database",
+          "codepoint": "U+E1DE"
+        },
+        {
+          "name": "device-mobile",
+          "codepoint": "U+E1E0"
+        },
+        {
+          "name": "dots-three",
+          "codepoint": "U+E1FE"
+        },
+        {
+          "name": "download-simple",
+          "codepoint": "U+E20C"
+        },
+        {
+          "name": "eye",
+          "codepoint": "U+E220"
+        },
+        {
+          "name": "eye-slash",
+          "codepoint": "U+E224"
+        },
+        {
+          "name": "file-csv",
+          "codepoint": "U+EB1C"
+        },
+        {
+          "name": "file-text",
+          "codepoint": "U+E23A"
+        },
+        {
+          "name": "file-xls",
+          "codepoint": "U+EB22"
+        },
+        {
+          "name": "first-aid",
+          "codepoint": "U+E56E"
+        },
+        {
+          "name": "floppy-disk",
+          "codepoint": "U+E248"
+        },
+        {
+          "name": "flower",
+          "codepoint": "U+E75E"
+        },
+        {
+          "name": "flower-lotus",
+          "codepoint": "U+E6CC"
+        },
+        {
+          "name": "fork-knife",
+          "codepoint": "U+E262"
+        },
+        {
+          "name": "funnel",
+          "codepoint": "U+E266"
+        },
+        {
+          "name": "game-controller",
+          "codepoint": "U+E26E"
+        },
+        {
+          "name": "gauge",
+          "codepoint": "U+E628"
+        },
+        {
+          "name": "gift",
+          "codepoint": "U+E276"
+        },
+        {
+          "name": "globe-hemisphere-east",
+          "codepoint": "U+E28A"
+        },
+        {
+          "name": "graduation-cap",
+          "codepoint": "U+E62C"
+        },
+        {
+          "name": "hands-clapping",
+          "codepoint": "U+E6A0"
+        },
+        {
+          "name": "heart",
+          "codepoint": "U+E2A8"
+        },
+        {
+          "name": "heartbeat",
+          "codepoint": "U+E2AC"
+        },
+        {
+          "name": "house",
+          "codepoint": "U+E2C2"
+        },
+        {
+          "name": "house-line",
+          "codepoint": "U+E2C4"
+        },
+        {
+          "name": "info",
+          "codepoint": "U+E2CE"
+        },
+        {
+          "name": "laptop",
+          "codepoint": "U+E586"
+        },
+        {
+          "name": "layout",
+          "codepoint": "U+E6D6"
+        },
+        {
+          "name": "leaf",
+          "codepoint": "U+E2DA"
+        },
+        {
+          "name": "lightbulb",
+          "codepoint": "U+E2DC"
+        },
+        {
+          "name": "lightning",
+          "codepoint": "U+E2DE"
+        },
+        {
+          "name": "list-checks",
+          "codepoint": "U+EADC"
+        },
+        {
+          "name": "lock",
+          "codepoint": "U+E2FA"
+        },
+        {
+          "name": "magnifying-glass",
+          "codepoint": "U+E30C"
+        },
+        {
+          "name": "money",
+          "codepoint": "U+E588"
+        },
+        {
+          "name": "moon-stars",
+          "codepoint": "U+E58E"
+        },
+        {
+          "name": "music-notes",
+          "codepoint": "U+E340"
+        },
+        {
+          "name": "note-pencil",
+          "codepoint": "U+E34C"
+        },
+        {
+          "name": "package",
+          "codepoint": "U+E390"
+        },
+        {
+          "name": "palette",
+          "codepoint": "U+E6C8"
+        },
+        {
+          "name": "paw-print",
+          "codepoint": "U+E648"
+        },
+        {
+          "name": "pencil-simple",
+          "codepoint": "U+E3B4"
+        },
+        {
+          "name": "person-simple-tai-chi",
+          "codepoint": "U+ED5C"
+        },
+        {
+          "name": "piggy-bank",
+          "codepoint": "U+EA04"
+        },
+        {
+          "name": "plus-circle",
+          "codepoint": "U+E3D6"
+        },
+        {
+          "name": "receipt",
+          "codepoint": "U+E3EC"
+        },
+        {
+          "name": "repeat",
+          "codepoint": "U+E3F6"
+        },
+        {
+          "name": "rows",
+          "codepoint": "U+E5A2"
+        },
+        {
+          "name": "scales",
+          "codepoint": "U+E750"
+        },
+        {
+          "name": "seal-check",
+          "codepoint": "U+E606"
+        },
+        {
+          "name": "shapes",
+          "codepoint": "U+EC5E"
+        },
+        {
+          "name": "shield-check",
+          "codepoint": "U+E40C"
+        },
+        {
+          "name": "shopping-bag",
+          "codepoint": "U+E416"
+        },
+        {
+          "name": "sliders-horizontal",
+          "codepoint": "U+E434"
+        },
+        {
+          "name": "sort-ascending",
+          "codepoint": "U+E444"
+        },
+        {
+          "name": "sparkle",
+          "codepoint": "U+E6A2"
+        },
+        {
+          "name": "speaker-high",
+          "codepoint": "U+E44A"
+        },
+        {
+          "name": "squares-four",
+          "codepoint": "U+E464"
+        },
+        {
+          "name": "stack",
+          "codepoint": "U+E466"
+        },
+        {
+          "name": "t-shirt",
+          "codepoint": "U+E670"
+        },
+        {
+          "name": "tag",
+          "codepoint": "U+E478"
+        },
+        {
+          "name": "target",
+          "codepoint": "U+E47C"
+        },
+        {
+          "name": "text-t",
+          "codepoint": "U+E48A"
+        },
+        {
+          "name": "trash",
+          "codepoint": "U+E4A6"
+        },
+        {
+          "name": "trend-down",
+          "codepoint": "U+E4AC"
+        },
+        {
+          "name": "trend-up",
+          "codepoint": "U+E4AE"
+        },
+        {
+          "name": "user-circle",
+          "codepoint": "U+E4C4"
+        },
+        {
+          "name": "users-three",
+          "codepoint": "U+E68E"
+        },
+        {
+          "name": "wallet",
+          "codepoint": "U+E68A"
+        },
+        {
+          "name": "warning",
+          "codepoint": "U+E4E0"
+        },
+        {
+          "name": "warning-circle",
+          "codepoint": "U+E4E2"
+        },
+        {
+          "name": "wave-sine",
+          "codepoint": "U+EA9A"
+        },
+        {
+          "name": "wrench",
+          "codepoint": "U+E5D4"
+        }
+      ]
+    },
+    "bold": {
+      "font": "QinghePhosphor-Bold-subset.ttf",
+      "glyphCount": 11,
+      "glyphs": [
+        {
+          "name": "arrow-down",
+          "codepoint": "U+E03E"
+        },
+        {
+          "name": "arrow-down-left",
+          "codepoint": "U+E040"
+        },
+        {
+          "name": "arrow-right",
+          "codepoint": "U+E06C"
+        },
+        {
+          "name": "arrow-up",
+          "codepoint": "U+E08E"
+        },
+        {
+          "name": "arrow-up-right",
+          "codepoint": "U+E092"
+        },
+        {
+          "name": "caret-left",
+          "codepoint": "U+E138"
+        },
+        {
+          "name": "caret-right",
+          "codepoint": "U+E13A"
+        },
+        {
+          "name": "check-circle",
+          "codepoint": "U+E184"
+        },
+        {
+          "name": "plus",
+          "codepoint": "U+E3D4"
+        },
+        {
+          "name": "upload-simple",
+          "codepoint": "U+E4C0"
+        },
+        {
+          "name": "x",
+          "codepoint": "U+E4F6"
+        }
+      ]
+    },
+    "fill": {
+      "font": "QinghePhosphor-Fill-subset.ttf",
+      "glyphCount": 5,
+      "glyphs": [
+        {
+          "name": "chart-bar",
+          "codepoint": "U+E150"
+        },
+        {
+          "name": "house",
+          "codepoint": "U+E2C2"
+        },
+        {
+          "name": "receipt",
+          "codepoint": "U+E3EC"
+        },
+        {
+          "name": "sliders-horizontal",
+          "codepoint": "U+E434"
+        },
+        {
+          "name": "wallet",
+          "codepoint": "U+E68A"
+        }
+      ]
+    }
+  },
+  "categoryPickerKeys": [
+    "category",
+    "restaurant",
+    "coffee",
+    "shopping_bag",
+    "checkroom",
+    "home",
+    "utilities",
+    "phone",
+    "bed",
+    "directions_bus",
+    "bicycle",
+    "car",
+    "travel",
+    "school",
+    "books",
+    "laptop",
+    "work",
+    "health_and_safety",
+    "heart",
+    "sports_esports",
+    "music",
+    "camera",
+    "beauty",
+    "pet",
+    "family",
+    "gift",
+    "payments",
+    "bank",
+    "savings",
+    "trending_up",
+    "coins",
+    "card_giftcard",
+    "package",
+    "repair",
+    "globe",
+    "more_horiz"
+  ]
+}

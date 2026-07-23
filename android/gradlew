@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+set -e
+APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+WRAPPER_JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+if [ -f "$WRAPPER_JAR" ]; then
+  exec java -classpath "$WRAPPER_JAR" org.gradle.wrapper.GradleWrapperMain "$@"
+fi
+CACHE="$HOME/.gradle/qinghe-bootstrap/gradle-8.14"
+if [ ! -x "$CACHE/bin/gradle" ]; then
+  mkdir -p "$(dirname "$CACHE")"
+  TMP="$(dirname "$CACHE")/gradle-8.14-all.zip"
+  curl -L "https://services.gradle.org/distributions/gradle-8.14-all.zip" -o "$TMP"
+  unzip -q -o "$TMP" -d "$(dirname "$CACHE")"
+fi
+exec "$CACHE/bin/gradle" "$@"

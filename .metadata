@@ -1,0 +1,6 @@
+# This file tracks properties of this Flutter project.
+version:
+  revision: "valora-compatible-environment"
+  channel: "stable"
+
+project_type: app

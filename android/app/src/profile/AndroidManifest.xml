@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required only for Flutter profile tooling. Release does not request it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">青荷记账</string>
+    <string name="qinghe_widget_description">显示总资产和本月收支的青荷概览</string>
+</resources>

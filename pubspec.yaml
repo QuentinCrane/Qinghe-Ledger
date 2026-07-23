@@ -1,0 +1,34 @@
+name: qinghe_ledger
+version: 1.5.0+150
+publish_to: 'none'
+description: Qinghe Ledger Flutter rewrite, Android-first and local-first.
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  liquid_glass_easy: 2.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/launcher_icons/
+
+  fonts:
+    - family: QinghePhosphorRegular
+      fonts:
+        - asset: assets/fonts/QinghePhosphor-Regular-subset.ttf
+    - family: QinghePhosphorBold
+      fonts:
+        - asset: assets/fonts/QinghePhosphor-Bold-subset.ttf
+    - family: QinghePhosphorFill
+      fonts:
+        - asset: assets/fonts/QinghePhosphor-Fill-subset.ttf

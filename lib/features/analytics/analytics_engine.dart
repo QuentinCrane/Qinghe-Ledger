@@ -1,0 +1,1104 @@
+import 'dart:math';
+
+import '../../models/entities.dart';
+
+enum AnalyticsPeriodKind { month, quarter, year }
+
+enum InsightTone { positive, neutral, warning, danger }
+
+class AnalyticsPeriod {
+  const AnalyticsPeriod({
+    required this.kind,
+    required this.anchor,
+    required this.start,
+    required this.end,
+    required this.label,
+  });
+
+  final AnalyticsPeriodKind kind;
+  final DateTime anchor;
+  final DateTime start;
+  final DateTime end;
+  final String label;
+
+  factory AnalyticsPeriod.fromAnchor(
+    AnalyticsPeriodKind kind,
+    DateTime rawAnchor,
+  ) {
+    switch (kind) {
+      case AnalyticsPeriodKind.month:
+        final anchor = DateTime(rawAnchor.year, rawAnchor.month);
+        return AnalyticsPeriod(
+          kind: kind,
+          anchor: anchor,
+          start: anchor,
+          end: DateTime(anchor.year, anchor.month + 1)
+              .subtract(const Duration(microseconds: 1)),
+          label: '${anchor.year}年${anchor.month}月',
+        );
+      case AnalyticsPeriodKind.quarter:
+        final quarter = ((rawAnchor.month - 1) ~/ 3) + 1;
+        final firstMonth = (quarter - 1) * 3 + 1;
+        final anchor = DateTime(rawAnchor.year, firstMonth);
+        return AnalyticsPeriod(
+          kind: kind,
+          anchor: anchor,
+          start: anchor,
+          end: DateTime(anchor.year, anchor.month + 3)
+              .subtract(const Duration(microseconds: 1)),
+          label: '${anchor.year}年第$quarter季度',
+        );
+      case AnalyticsPeriodKind.year:
+        final anchor = DateTime(rawAnchor.year);
+        return AnalyticsPeriod(
+          kind: kind,
+          anchor: anchor,
+          start: anchor,
+          end: DateTime(anchor.year + 1)
+              .subtract(const Duration(microseconds: 1)),
+          label: '${anchor.year}年',
+        );
+    }
+  }
+
+  AnalyticsPeriod shift(int amount) {
+    switch (kind) {
+      case AnalyticsPeriodKind.month:
+        return AnalyticsPeriod.fromAnchor(
+          kind,
+          DateTime(anchor.year, anchor.month + amount),
+        );
+      case AnalyticsPeriodKind.quarter:
+        return AnalyticsPeriod.fromAnchor(
+          kind,
+          DateTime(anchor.year, anchor.month + amount * 3),
+        );
+      case AnalyticsPeriodKind.year:
+        return AnalyticsPeriod.fromAnchor(
+          kind,
+          DateTime(anchor.year + amount),
+        );
+    }
+  }
+
+  AnalyticsPeriod get previous => shift(-1);
+
+  int get calendarDays =>
+      DateTime(end.year, end.month, end.day)
+          .difference(DateTime(start.year, start.month, start.day))
+          .inDays +
+      1;
+}
+
+class AmountComparison {
+  const AmountComparison({required this.current, required this.previous});
+
+  final int current;
+  final int previous;
+
+  int get difference => current - previous;
+
+  double? get changeRate {
+    if (previous == 0) return current == 0 ? 0 : null;
+    return difference / previous;
+  }
+}
+
+class RatioComparison {
+  const RatioComparison({required this.current, required this.previous});
+
+  final double current;
+  final double previous;
+
+  double get difference => current - previous;
+}
+
+class AnalyticsSeriesPoint {
+  const AnalyticsSeriesPoint({
+    required this.start,
+    required this.end,
+    required this.label,
+    required this.expense,
+    required this.income,
+    required this.reimbursed,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final String label;
+  final int expense;
+  final int income;
+  final int reimbursed;
+
+  int get netExpense => max(0, expense - reimbursed);
+
+  int get cashFlow => income + reimbursed - expense;
+}
+
+class CategoryAnalytics {
+  const CategoryAnalytics({
+    required this.categoryId,
+    required this.name,
+    required this.amount,
+    required this.previousAmount,
+    required this.count,
+    required this.share,
+    required this.average,
+  });
+
+  final String categoryId;
+  final String name;
+  final int amount;
+  final int previousAmount;
+  final int count;
+  final double share;
+  final int average;
+
+  int get difference => amount - previousAmount;
+
+  double? get changeRate {
+    if (previousAmount == 0) return amount == 0 ? 0 : null;
+    return difference / previousAmount;
+  }
+}
+
+class WalletAnalytics {
+  const WalletAnalytics({
+    required this.walletId,
+    required this.name,
+    required this.color,
+    required this.balance,
+    required this.expense,
+    required this.income,
+    required this.reimbursed,
+    required this.expenseShare,
+  });
+
+  final String walletId;
+  final String name;
+  final int color;
+  final int balance;
+  final int expense;
+  final int income;
+  final int reimbursed;
+  final double expenseShare;
+
+  int get netFlow => income + reimbursed - expense;
+}
+
+class BudgetAnalytics {
+  const BudgetAnalytics({
+    required this.budget,
+    required this.spent,
+    required this.allocated,
+    required this.elapsedRatio,
+    required this.forecast,
+  });
+
+  final Budget budget;
+  final int spent;
+  final int allocated;
+  final double elapsedRatio;
+  final int forecast;
+
+  int get remaining => budget.totalAmount - spent;
+
+  double get spentRatio =>
+      budget.totalAmount <= 0 ? 0 : spent / budget.totalAmount;
+
+  double get forecastRatio =>
+      budget.totalAmount <= 0 ? 0 : forecast / budget.totalAmount;
+
+  double get allocationRatio =>
+      budget.totalAmount <= 0 ? 0 : allocated / budget.totalAmount;
+
+  bool get isOverBudget => spent > budget.totalAmount;
+
+  bool get isForecastOverBudget => forecast > budget.totalAmount;
+}
+
+class HeatmapDay {
+  const HeatmapDay({
+    required this.date,
+    required this.expense,
+    required this.income,
+    required this.count,
+  });
+
+  final DateTime date;
+  final int expense;
+  final int income;
+  final int count;
+}
+
+class FinancialInsight {
+  const FinancialInsight({
+    required this.title,
+    required this.detail,
+    required this.tone,
+    required this.code,
+  });
+
+  final String title;
+  final String detail;
+  final InsightTone tone;
+  final String code;
+}
+
+class AnalyticsSnapshot {
+  const AnalyticsSnapshot({
+    required this.period,
+    required this.previousPeriod,
+    required this.expense,
+    required this.netExpense,
+    required this.income,
+    required this.reimbursed,
+    required this.pendingReimbursement,
+    required this.cashFlow,
+    required this.savingsRate,
+    required this.transactionCount,
+    required this.expenseCount,
+    required this.averageExpense,
+    required this.medianExpense,
+    required this.averageDailyExpense,
+    required this.noSpendDays,
+    required this.expenseVolatility,
+    required this.healthScore,
+    required this.largestExpense,
+    required this.highestSpendDay,
+    required this.expenseComparison,
+    required this.netExpenseComparison,
+    required this.incomeComparison,
+    required this.cashFlowComparison,
+    required this.savingsRateComparison,
+    required this.series,
+    required this.categories,
+    required this.wallets,
+    required this.budgets,
+    required this.heatmap,
+    required this.insights,
+  });
+
+  final AnalyticsPeriod period;
+  final AnalyticsPeriod previousPeriod;
+  final int expense;
+  final int netExpense;
+  final int income;
+  final int reimbursed;
+  final int pendingReimbursement;
+  final int cashFlow;
+  final double savingsRate;
+  final int transactionCount;
+  final int expenseCount;
+  final int averageExpense;
+  final int medianExpense;
+  final int averageDailyExpense;
+  final int noSpendDays;
+  final double expenseVolatility;
+  final int healthScore;
+  final LedgerEntry? largestExpense;
+  final HeatmapDay? highestSpendDay;
+  final AmountComparison expenseComparison;
+  final AmountComparison netExpenseComparison;
+  final AmountComparison incomeComparison;
+  final AmountComparison cashFlowComparison;
+  final RatioComparison savingsRateComparison;
+  final List<AnalyticsSeriesPoint> series;
+  final List<CategoryAnalytics> categories;
+  final List<WalletAnalytics> wallets;
+  final List<BudgetAnalytics> budgets;
+  final List<HeatmapDay> heatmap;
+  final List<FinancialInsight> insights;
+
+  int get balanceAfterPeriod => cashFlow;
+
+  CategoryAnalytics? get topCategory =>
+      categories.isEmpty ? null : categories.first;
+
+  BudgetAnalytics? get highestRiskBudget {
+    if (budgets.isEmpty) return null;
+    final sorted = [...budgets]
+      ..sort((left, right) =>
+          right.forecastRatio.compareTo(left.forecastRatio));
+    return sorted.first;
+  }
+}
+
+class AnalyticsEngine {
+  const AnalyticsEngine._();
+
+  static AnalyticsSnapshot build({
+    required AnalyticsPeriod period,
+    required List<LedgerEntry> entries,
+    required List<Category> categories,
+    required List<Wallet> wallets,
+    required List<Budget> budgets,
+    required List<BudgetItem> budgetItems,
+    DateTime? now,
+  }) {
+    final currentEntries = _entriesIn(entries, period.start, period.end);
+    final previousPeriod = period.previous;
+    final previousEntries =
+        _entriesIn(entries, previousPeriod.start, previousPeriod.end);
+
+    final currentTotals = _totals(currentEntries);
+    final previousTotals = _totals(previousEntries);
+
+    final categoryName = <String, String>{
+      for (final category in categories) category.id: category.name,
+    };
+
+    final categoryRows = _categoryRows(
+      currentEntries: currentEntries,
+      previousEntries: previousEntries,
+      categoryName: categoryName,
+      totalExpense: currentTotals.expense,
+    );
+
+    final walletRows = _walletRows(
+      currentEntries: currentEntries,
+      wallets: wallets,
+      totalExpense: currentTotals.expense,
+    );
+
+    final effectiveNow = now ?? DateTime.now();
+    final budgetRows = _budgetRows(
+      period: period,
+      entries: entries,
+      budgets: budgets,
+      budgetItems: budgetItems,
+      now: effectiveNow,
+    );
+
+    final series = _seriesFor(period, currentEntries);
+    final heatmap = _heatmapFor(period, currentEntries);
+    final expenseAmounts = currentEntries
+        .where((entry) => entry.type == EntryType.expense)
+        .map((entry) => entry.amount)
+        .toList()
+      ..sort();
+
+    final activeDays = heatmap.where((day) => day.expense > 0).length;
+    final averageDailyExpense = period.calendarDays == 0
+        ? 0
+        : (currentTotals.expense / period.calendarDays).round();
+    final noSpendDays = max(0, period.calendarDays - activeDays);
+    final averageExpense = expenseAmounts.isEmpty
+        ? 0
+        : (expenseAmounts.fold<int>(0, (sum, value) => sum + value) /
+                expenseAmounts.length)
+            .round();
+    final medianExpense = _median(expenseAmounts);
+    final volatility = _coefficientOfVariation(
+      heatmap.map((day) => day.expense).toList(),
+    );
+    final largestExpense = _largestExpense(currentEntries);
+    final highestSpendDay = heatmap.isEmpty
+        ? null
+        : heatmap.reduce(
+            (left, right) => left.expense >= right.expense ? left : right,
+          );
+
+    final savingsRate = _savingsRate(
+      currentTotals.income,
+      currentTotals.netExpense,
+    );
+    final previousSavingsRate = _savingsRate(
+      previousTotals.income,
+      previousTotals.netExpense,
+    );
+
+    final healthScore = _healthScore(
+      income: currentTotals.income,
+      netExpense: currentTotals.netExpense,
+      savingsRate: savingsRate,
+      noSpendDays: noSpendDays,
+      calendarDays: period.calendarDays,
+      volatility: volatility,
+      budgetRows: budgetRows,
+    );
+
+    final expenseComparison = AmountComparison(
+      current: currentTotals.expense,
+      previous: previousTotals.expense,
+    );
+    final netExpenseComparison = AmountComparison(
+      current: currentTotals.netExpense,
+      previous: previousTotals.netExpense,
+    );
+    final incomeComparison = AmountComparison(
+      current: currentTotals.income,
+      previous: previousTotals.income,
+    );
+    final cashFlowComparison = AmountComparison(
+      current: currentTotals.cashFlow,
+      previous: previousTotals.cashFlow,
+    );
+
+    final insights = _insights(
+      period: period,
+      totals: currentTotals,
+      previousTotals: previousTotals,
+      categoryRows: categoryRows,
+      budgetRows: budgetRows,
+      noSpendDays: noSpendDays,
+      volatility: volatility,
+      highestSpendDay: highestSpendDay,
+      largestExpense: largestExpense,
+      savingsRate: savingsRate,
+    );
+
+    return AnalyticsSnapshot(
+      period: period,
+      previousPeriod: previousPeriod,
+      expense: currentTotals.expense,
+      netExpense: currentTotals.netExpense,
+      income: currentTotals.income,
+      reimbursed: currentTotals.reimbursed,
+      pendingReimbursement: currentTotals.pendingReimbursement,
+      cashFlow: currentTotals.cashFlow,
+      savingsRate: savingsRate,
+      transactionCount: currentEntries.length,
+      expenseCount: expenseAmounts.length,
+      averageExpense: averageExpense,
+      medianExpense: medianExpense,
+      averageDailyExpense: averageDailyExpense,
+      noSpendDays: noSpendDays,
+      expenseVolatility: volatility,
+      healthScore: healthScore,
+      largestExpense: largestExpense,
+      highestSpendDay: highestSpendDay,
+      expenseComparison: expenseComparison,
+      netExpenseComparison: netExpenseComparison,
+      incomeComparison: incomeComparison,
+      cashFlowComparison: cashFlowComparison,
+      savingsRateComparison: RatioComparison(
+        current: savingsRate,
+        previous: previousSavingsRate,
+      ),
+      series: series,
+      categories: categoryRows,
+      wallets: walletRows,
+      budgets: budgetRows,
+      heatmap: heatmap,
+      insights: insights,
+    );
+  }
+
+  static List<LedgerEntry> _entriesIn(
+    List<LedgerEntry> entries,
+    DateTime start,
+    DateTime end,
+  ) {
+    return entries
+        .where((entry) =>
+            !entry.excludeFromAnalytics &&
+            !entry.date.isBefore(start) &&
+            !entry.date.isAfter(end))
+        .toList(growable: false);
+  }
+
+  static _PeriodTotals _totals(List<LedgerEntry> entries) {
+    var expense = 0;
+    var income = 0;
+    var reimbursed = 0;
+    var pending = 0;
+
+    for (final entry in entries) {
+      if (entry.type == EntryType.expense) {
+        expense += entry.amount;
+        reimbursed += entry.reimbursedAmount;
+        pending += entry.reimbursementRemaining;
+      } else if (entry.isRefund) {
+        reimbursed += entry.amount;
+      } else {
+        income += entry.amount;
+      }
+    }
+
+    return _PeriodTotals(
+      expense: expense,
+      income: income,
+      reimbursed: reimbursed,
+      pendingReimbursement: pending,
+    );
+  }
+
+  static List<CategoryAnalytics> _categoryRows({
+    required List<LedgerEntry> currentEntries,
+    required List<LedgerEntry> previousEntries,
+    required Map<String, String> categoryName,
+    required int totalExpense,
+  }) {
+    final currentAmount = <String, int>{};
+    final previousAmount = <String, int>{};
+    final count = <String, int>{};
+
+    for (final entry in currentEntries) {
+      if (entry.type != EntryType.expense) continue;
+      currentAmount[entry.categoryId] =
+          (currentAmount[entry.categoryId] ?? 0) + entry.amount;
+      count[entry.categoryId] = (count[entry.categoryId] ?? 0) + 1;
+    }
+    for (final entry in previousEntries) {
+      if (entry.type != EntryType.expense) continue;
+      previousAmount[entry.categoryId] =
+          (previousAmount[entry.categoryId] ?? 0) + entry.amount;
+    }
+
+    final ids = {...currentAmount.keys, ...previousAmount.keys};
+    final rows = ids.map((id) {
+      final amount = currentAmount[id] ?? 0;
+      final itemCount = count[id] ?? 0;
+      return CategoryAnalytics(
+        categoryId: id,
+        name: categoryName[id] ?? '未分类',
+        amount: amount,
+        previousAmount: previousAmount[id] ?? 0,
+        count: itemCount,
+        share: totalExpense <= 0 ? 0 : amount / totalExpense,
+        average: itemCount == 0 ? 0 : (amount / itemCount).round(),
+      );
+    }).where((row) => row.amount > 0 || row.previousAmount > 0).toList();
+
+    rows.sort((left, right) => right.amount.compareTo(left.amount));
+    return rows;
+  }
+
+  static List<WalletAnalytics> _walletRows({
+    required List<LedgerEntry> currentEntries,
+    required List<Wallet> wallets,
+    required int totalExpense,
+  }) {
+    final expense = <String, int>{};
+    final income = <String, int>{};
+    final reimbursed = <String, int>{};
+
+    for (final entry in currentEntries) {
+      if (entry.type == EntryType.expense) {
+        expense[entry.walletId] =
+            (expense[entry.walletId] ?? 0) + entry.amount;
+        if (entry.reimbursedAmount > 0) {
+          final walletId = entry.reimburseWalletId ?? entry.walletId;
+          reimbursed[walletId] =
+              (reimbursed[walletId] ?? 0) + entry.reimbursedAmount;
+        }
+      } else if (entry.isRefund) {
+        reimbursed[entry.walletId] =
+            (reimbursed[entry.walletId] ?? 0) + entry.amount;
+      } else {
+        income[entry.walletId] =
+            (income[entry.walletId] ?? 0) + entry.amount;
+      }
+    }
+
+    final rows = wallets.map((wallet) {
+      final walletExpense = expense[wallet.id] ?? 0;
+      return WalletAnalytics(
+        walletId: wallet.id,
+        name: wallet.name,
+        color: wallet.color,
+        balance: wallet.balance,
+        expense: walletExpense,
+        income: income[wallet.id] ?? 0,
+        reimbursed: reimbursed[wallet.id] ?? 0,
+        expenseShare:
+            totalExpense <= 0 ? 0 : walletExpense / totalExpense,
+      );
+    }).toList();
+
+    rows.sort((left, right) => right.expense.compareTo(left.expense));
+    return rows;
+  }
+
+  static List<BudgetAnalytics> _budgetRows({
+    required AnalyticsPeriod period,
+    required List<LedgerEntry> entries,
+    required List<Budget> budgets,
+    required List<BudgetItem> budgetItems,
+    required DateTime now,
+  }) {
+    final rows = <BudgetAnalytics>[];
+    for (final budget in budgets) {
+      if (budget.status != BudgetStatus.active) continue;
+      if (budget.end.isBefore(period.start) || budget.start.isAfter(period.end)) {
+        continue;
+      }
+
+      final itemIds = budgetItems
+          .where((item) => item.budgetId == budget.id)
+          .map((item) => item.id)
+          .toSet();
+      var spent = 0;
+      for (final entry in entries) {
+        if (entry.type != EntryType.expense) continue;
+        if (entry.date.isBefore(budget.start) || entry.date.isAfter(budget.end)) {
+          continue;
+        }
+        if (entry.budgetId == budget.id || itemIds.contains(entry.budgetItemId)) {
+          spent += entry.budgetImpact;
+        }
+      }
+
+      final allocated = budgetItems
+          .where((item) => item.budgetId == budget.id)
+          .fold<int>(0, (sum, item) => sum + item.amount);
+      final totalDays = max(
+        1,
+        DateTime(budget.end.year, budget.end.month, budget.end.day)
+                .difference(
+                  DateTime(budget.start.year, budget.start.month, budget.start.day),
+                )
+                .inDays +
+            1,
+      );
+      final effectiveDate = now.isBefore(budget.start)
+          ? budget.start
+          : now.isAfter(budget.end)
+              ? budget.end
+              : now;
+      final elapsedDays = max(
+        1,
+        DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day)
+                .difference(
+                  DateTime(budget.start.year, budget.start.month, budget.start.day),
+                )
+                .inDays +
+            1,
+      );
+      final elapsedRatio =
+          (elapsedDays / totalDays).clamp(0.0, 1.0).toDouble();
+      final forecast = elapsedRatio <= 0
+          ? spent
+          : (spent / elapsedRatio).round();
+
+      rows.add(
+        BudgetAnalytics(
+          budget: budget,
+          spent: spent,
+          allocated: allocated,
+          elapsedRatio: elapsedRatio,
+          forecast: forecast,
+        ),
+      );
+    }
+
+    rows.sort(
+      (left, right) => right.forecastRatio.compareTo(left.forecastRatio),
+    );
+    return rows;
+  }
+
+  static List<AnalyticsSeriesPoint> _seriesFor(
+    AnalyticsPeriod period,
+    List<LedgerEntry> entries,
+  ) {
+    final buckets = <_Bucket>[];
+    switch (period.kind) {
+      case AnalyticsPeriodKind.month:
+        for (var day = 1; day <= period.calendarDays; day++) {
+          final start = DateTime(period.start.year, period.start.month, day);
+          buckets.add(
+            _Bucket(
+              start: start,
+              end: start
+                  .add(const Duration(days: 1))
+                  .subtract(const Duration(microseconds: 1)),
+              label: '$day日',
+            ),
+          );
+        }
+        break;
+      case AnalyticsPeriodKind.quarter:
+        var cursor = period.start;
+        var index = 1;
+        while (!cursor.isAfter(period.end)) {
+          final proposedEnd = cursor
+              .add(const Duration(days: 7))
+              .subtract(const Duration(microseconds: 1));
+          final end = proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
+          buckets.add(
+            _Bucket(
+              start: cursor,
+              end: end,
+              label: '第$index周',
+            ),
+          );
+          cursor = DateTime(end.year, end.month, end.day)
+              .add(const Duration(days: 1));
+          index++;
+        }
+        break;
+      case AnalyticsPeriodKind.year:
+        for (var month = 1; month <= 12; month++) {
+          final start = DateTime(period.start.year, month);
+          buckets.add(
+            _Bucket(
+              start: start,
+              end: DateTime(period.start.year, month + 1)
+                  .subtract(const Duration(microseconds: 1)),
+              label: '$month月',
+            ),
+          );
+        }
+        break;
+    }
+
+    return buckets.map((bucket) {
+      var expense = 0;
+      var income = 0;
+      var reimbursed = 0;
+      for (final entry in entries) {
+        if (entry.date.isBefore(bucket.start) || entry.date.isAfter(bucket.end)) {
+          continue;
+        }
+        if (entry.type == EntryType.expense) {
+          expense += entry.amount;
+          reimbursed += entry.reimbursedAmount;
+        } else if (entry.isRefund) {
+          reimbursed += entry.amount;
+        } else {
+          income += entry.amount;
+        }
+      }
+      return AnalyticsSeriesPoint(
+        start: bucket.start,
+        end: bucket.end,
+        label: bucket.label,
+        expense: expense,
+        income: income,
+        reimbursed: reimbursed,
+      );
+    }).toList(growable: false);
+  }
+
+  static List<HeatmapDay> _heatmapFor(
+    AnalyticsPeriod period,
+    List<LedgerEntry> entries,
+  ) {
+    final expense = <DateTime, int>{};
+    final income = <DateTime, int>{};
+    final count = <DateTime, int>{};
+
+    for (final entry in entries) {
+      final day = DateTime(entry.date.year, entry.date.month, entry.date.day);
+      count[day] = (count[day] ?? 0) + 1;
+      if (entry.type == EntryType.expense) {
+        expense[day] = (expense[day] ?? 0) + entry.amount;
+      } else if (!entry.isRefund) {
+        income[day] = (income[day] ?? 0) + entry.amount;
+      }
+    }
+
+    final result = <HeatmapDay>[];
+    var cursor = DateTime(period.start.year, period.start.month, period.start.day);
+    final last = DateTime(period.end.year, period.end.month, period.end.day);
+    while (!cursor.isAfter(last)) {
+      result.add(
+        HeatmapDay(
+          date: cursor,
+          expense: expense[cursor] ?? 0,
+          income: income[cursor] ?? 0,
+          count: count[cursor] ?? 0,
+        ),
+      );
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return result;
+  }
+
+  static int _median(List<int> sortedValues) {
+    if (sortedValues.isEmpty) return 0;
+    final middle = sortedValues.length ~/ 2;
+    if (sortedValues.length.isOdd) return sortedValues[middle];
+    return ((sortedValues[middle - 1] + sortedValues[middle]) / 2).round();
+  }
+
+  static double _coefficientOfVariation(List<int> values) {
+    if (values.isEmpty) return 0;
+    final mean = values.fold<int>(0, (sum, value) => sum + value) / values.length;
+    if (mean == 0) return 0;
+    var squared = 0.0;
+    for (final value in values) {
+      final delta = value - mean;
+      squared += delta * delta;
+    }
+    final standardDeviation = sqrt(squared / values.length);
+    return standardDeviation / mean;
+  }
+
+  static LedgerEntry? _largestExpense(List<LedgerEntry> entries) {
+    LedgerEntry? result;
+    for (final entry in entries) {
+      if (entry.type != EntryType.expense) continue;
+      if (result == null || entry.amount > result.amount) result = entry;
+    }
+    return result;
+  }
+
+  static double _savingsRate(int income, int netExpense) {
+    if (income <= 0) return netExpense <= 0 ? 1 : 0;
+    return ((income - netExpense) / income)
+        .clamp(-9.99, 1.0)
+        .toDouble();
+  }
+
+  static int _healthScore({
+    required int income,
+    required int netExpense,
+    required double savingsRate,
+    required int noSpendDays,
+    required int calendarDays,
+    required double volatility,
+    required List<BudgetAnalytics> budgetRows,
+  }) {
+    var score = 55.0;
+
+    if (income > 0) {
+      score += savingsRate.clamp(-1.0, 1.0) * 28;
+    } else if (netExpense == 0) {
+      score += 12;
+    } else {
+      score -= 8;
+    }
+
+    final noSpendRatio = calendarDays <= 0 ? 0 : noSpendDays / calendarDays;
+    score += min(8.0, noSpendRatio * 16);
+    score -= min(12.0, volatility * 4);
+
+    if (budgetRows.isNotEmpty) {
+      final riskCount = budgetRows
+          .where((row) => row.isForecastOverBudget || row.isOverBudget)
+          .length;
+      score -= riskCount * 6;
+      final stableCount = budgetRows
+          .where((row) => !row.isForecastOverBudget && row.spentRatio <= 1)
+          .length;
+      score += min(6.0, stableCount * 2);
+    }
+
+    return score.round().clamp(0, 100).toInt();
+  }
+
+  static List<FinancialInsight> _insights({
+    required AnalyticsPeriod period,
+    required _PeriodTotals totals,
+    required _PeriodTotals previousTotals,
+    required List<CategoryAnalytics> categoryRows,
+    required List<BudgetAnalytics> budgetRows,
+    required int noSpendDays,
+    required double volatility,
+    required HeatmapDay? highestSpendDay,
+    required LedgerEntry? largestExpense,
+    required double savingsRate,
+  }) {
+    final result = <FinancialInsight>[];
+
+    if (totals.expense == 0 && totals.income == 0) {
+      return const [
+        FinancialInsight(
+          title: '本期尚无流水',
+          detail: '记录几笔收支后，这里会自动生成结构、趋势和预算洞察。',
+          tone: InsightTone.neutral,
+          code: 'empty',
+        ),
+      ];
+    }
+
+    if (previousTotals.expense > 0) {
+      final change = (totals.expense - previousTotals.expense) /
+          previousTotals.expense;
+      if (change >= .2) {
+        result.add(
+          FinancialInsight(
+            title: '支出明显上升',
+            detail:
+                '总支出较上一${_periodWord(period.kind)}增加 ${(change * 100).toStringAsFixed(0)}%，建议重点检查增长最快的分类。',
+            tone: InsightTone.warning,
+            code: 'expense-up',
+          ),
+        );
+      } else if (change <= -.15) {
+        result.add(
+          FinancialInsight(
+            title: '支出得到控制',
+            detail:
+                '总支出较上一${_periodWord(period.kind)}下降 ${(-change * 100).toStringAsFixed(0)}%，当前节奏更稳定。',
+            tone: InsightTone.positive,
+            code: 'expense-down',
+          ),
+        );
+      }
+    }
+
+    if (savingsRate >= .2) {
+      result.add(
+        FinancialInsight(
+          title: '结余表现良好',
+          detail: '净结余率达到 ${(savingsRate * 100).toStringAsFixed(1)}%，收入对净支出的覆盖较充分。',
+          tone: InsightTone.positive,
+          code: 'savings-good',
+        ),
+      );
+    } else if (totals.income > 0 && savingsRate < 0) {
+      result.add(
+        FinancialInsight(
+          title: '本期出现负结余',
+          detail: '净支出超过收入 ${moneyText(totals.netExpense - totals.income)}，需要关注可延后或可压缩的消费。',
+          tone: InsightTone.danger,
+          code: 'negative-cashflow',
+        ),
+      );
+    }
+
+    if (categoryRows.isNotEmpty) {
+      final top = categoryRows.first;
+      if (top.share >= .4) {
+        result.add(
+          FinancialInsight(
+            title: '${top.name}占比较高',
+            detail:
+                '该分类贡献了 ${(top.share * 100).toStringAsFixed(1)}% 的支出，共 ${top.count} 笔，笔均 ${moneyText(top.average)}。',
+            tone: InsightTone.warning,
+            code: 'category-concentration',
+          ),
+        );
+      }
+      final rising = categoryRows.where((row) {
+        final rate = row.changeRate;
+        return rate != null && rate >= .3 && row.amount > 0;
+      }).toList();
+      if (rising.isNotEmpty) {
+        final item = rising.first;
+        result.add(
+          FinancialInsight(
+            title: '${item.name}增长最快',
+            detail:
+                '较上一${_periodWord(period.kind)}增长 ${(item.changeRate! * 100).toStringAsFixed(0)}%，增加 ${moneyText(item.difference)}。',
+            tone: InsightTone.warning,
+            code: 'category-rising',
+          ),
+        );
+      }
+    }
+
+    final riskyBudgets = budgetRows
+        .where((row) => row.isForecastOverBudget || row.isOverBudget)
+        .toList();
+    if (riskyBudgets.isNotEmpty) {
+      final row = riskyBudgets.first;
+      result.add(
+        FinancialInsight(
+          title: '${row.budget.name}存在超支风险',
+          detail:
+              '按当前节奏预计支出 ${moneyText(row.forecast)}，约为预算的 ${(row.forecastRatio * 100).toStringAsFixed(0)}%。',
+          tone: row.isOverBudget ? InsightTone.danger : InsightTone.warning,
+          code: 'budget-risk',
+        ),
+      );
+    }
+
+    if (totals.pendingReimbursement > 0) {
+      result.add(
+        FinancialInsight(
+          title: '有待回收报销款',
+          detail: '尚有 ${moneyText(totals.pendingReimbursement)} 未到账，到账后净支出和预算占用会同步下降。',
+          tone: InsightTone.neutral,
+          code: 'reimbursement-pending',
+        ),
+      );
+    }
+
+    if (highestSpendDay != null && highestSpendDay.expense > 0) {
+      result.add(
+        FinancialInsight(
+          title: '支出峰值出现在${highestSpendDay.date.month}月${highestSpendDay.date.day}日',
+          detail:
+              '当天支出 ${moneyText(highestSpendDay.expense)}，共 ${highestSpendDay.count} 笔流水。',
+          tone: InsightTone.neutral,
+          code: 'peak-day',
+        ),
+      );
+    }
+
+    if (largestExpense != null && totals.expense > 0) {
+      final share = largestExpense.amount / totals.expense;
+      if (share >= .25) {
+        result.add(
+          FinancialInsight(
+            title: '单笔大额支出影响明显',
+            detail:
+                '“${largestExpense.description.isEmpty ? '未命名支出' : largestExpense.description}”占本期支出的 ${(share * 100).toStringAsFixed(1)}%。',
+            tone: InsightTone.neutral,
+            code: 'largest-expense',
+          ),
+        );
+      }
+    }
+
+    if (noSpendDays >= max(3, period.calendarDays ~/ 4)) {
+      result.add(
+        FinancialInsight(
+          title: '无支出日较多',
+          detail: '本期有 $noSpendDays 天没有支出记录，有助于降低日常消费频率。',
+          tone: InsightTone.positive,
+          code: 'no-spend-days',
+        ),
+      );
+    }
+
+    if (volatility >= 2.2) {
+      result.add(
+        FinancialInsight(
+          title: '日支出波动较大',
+          detail: '消费主要集中在少数日期。查看趋势图中的峰值，可判断是否属于必要的大额支出。',
+          tone: InsightTone.warning,
+          code: 'high-volatility',
+        ),
+      );
+    }
+
+    return result.take(8).toList(growable: false);
+  }
+
+  static String _periodWord(AnalyticsPeriodKind kind) {
+    switch (kind) {
+      case AnalyticsPeriodKind.month:
+        return '月';
+      case AnalyticsPeriodKind.quarter:
+        return '季度';
+      case AnalyticsPeriodKind.year:
+        return '年度';
+    }
+  }
+}
+
+class _PeriodTotals {
+  const _PeriodTotals({
+    required this.expense,
+    required this.income,
+    required this.reimbursed,
+    required this.pendingReimbursement,
+  });
+
+  final int expense;
+  final int income;
+  final int reimbursed;
+  final int pendingReimbursement;
+
+  int get netExpense => max(0, expense - reimbursed);
+
+  int get cashFlow => income + reimbursed - expense;
+}
+
+class _Bucket {
+  const _Bucket({
+    required this.start,
+    required this.end,
+    required this.label,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final String label;
+}

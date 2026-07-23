@@ -1,0 +1,7 @@
+Java parser syntax precheck
+===========================
+Command: javac -XDrawDiagnostics -proc:none MainActivity.java
+Result: no syntax-like diagnostics (no unclosed token, illegal start, missing semicolon, or unexpected EOF).
+Expected unresolved-symbol diagnostics remain because this sandbox does not provide the Android and Flutter embedding classpath.
+This check is a parser-level supplement only; it is not an Android compilation result.
+javac exit code: 1
