@@ -21,10 +21,10 @@
 
 随后根据 `lib/core/qinghe_icons.dart` 的实际 glyph codepoint 生成字体子集。当前内置：
 
-- Regular：108 个字形
+- Regular：221 个字形
 - Bold：11 个字形
 - Fill：5 个字形
-- 合计：124 个字形
+- 合计：237 个字形
 
 完整清单位于 `assets/fonts/ICON_SUBSET_MANIFEST.json`。原始 47 MB 图标归档和无关 PNG/SVG 不进入工程 ZIP。
 
@@ -47,7 +47,7 @@
 
 ### 3.3 自定义分类目录
 
-`QingheIconCatalog.categoryChoices` 只暴露 36 个与财务分类相关的图标，不把分析、删除、导航等系统图标暴露给用户。
+`QingheIconCatalog.categoryChoices` 暴露 170 个与财务、生活和收入分类相关的图标，不把分析、删除、导航等系统图标暴露给用户。
 
 `lib/widgets/qinghe_icon_picker.dart` 提供：
 

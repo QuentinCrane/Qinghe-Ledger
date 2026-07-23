@@ -275,14 +275,7 @@ class _TrendChartPainter extends CustomPainter {
       ..lineTo(points.first.dx, chart.bottom)
       ..close();
     final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          color.withValues(alpha: .22),
-          color.withValues(alpha: .015),
-        ],
-      ).createShader(chart);
+      ..color = color.withValues(alpha: .075);
     final linePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -456,15 +449,7 @@ class _CumulativePainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: .24),
-            color.withValues(alpha: .02),
-          ],
-        ).createShader(chart),
+      Paint()..color = color.withValues(alpha: .08),
     );
     canvas.drawPath(
       path,
@@ -937,13 +922,7 @@ class _FlowBar extends StatelessWidget {
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: ratio.clamp(0.0, 1.0).toDouble(),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [color.withValues(alpha: .65), color],
-                      ),
-                    ),
-                  ),
+                  child: ColoredBox(color: color),
                 ),
               ],
             ),

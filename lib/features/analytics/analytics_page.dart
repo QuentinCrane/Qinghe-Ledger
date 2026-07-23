@@ -8,10 +8,24 @@ import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
+import 'analytics_detail_page.dart';
 import 'analytics_engine.dart';
 import 'deep_dive_page.dart';
 
 enum _AnalyticsSection { overview, trend, structure, budget }
+
+void _openAnalyticsDetail(
+  BuildContext context,
+  AnalyticsPeriod period,
+  AnalyticsDetailKind kind,
+) {
+  Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => AnalyticsDetailPage(kind: kind, period: period),
+    ),
+  );
+}
 
 class AnalyticsPage extends StatefulWidget {
   const AnalyticsPage({super.key});
@@ -41,9 +55,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '数据洞察',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -82,28 +96,12 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             onNext: () => setState(() => anchor = period.shift(1).anchor),
           ),
           const SizedBox(height: 14),
-          Semantics(
-            button: true,
-            label: '进入高级分析工作台',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _openDeepDive(context),
-              child: _FinancialPulseHero(
-                snapshot: snapshot,
-                showHealthScore: store.showHealthScore,
-              ),
-            ),
+          _FinancialPulseHero(
+            snapshot: snapshot,
+            showHealthScore: store.showHealthScore,
           ),
           const SizedBox(height: 12),
-          Semantics(
-            button: true,
-            label: '查看指标明细',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _openDeepDive(context),
-              child: _KpiGrid(snapshot: snapshot),
-            ),
-          ),
+          _KpiGrid(snapshot: snapshot),
           const SizedBox(height: 16),
           _SectionSelector(
             value: section,
@@ -128,15 +126,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             ),
             child: KeyedSubtree(
               key: ValueKey('${period.label}-${section.name}'),
-              child: Semantics(
-                button: true,
-                label: '打开高级分析明细',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () => _openDeepDive(context),
-                  child: _buildSection(context, snapshot),
-                ),
-              ),
+              child: _buildSection(context, snapshot),
             ),
           ),
         ],
@@ -170,13 +160,6 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         return _BudgetSection(snapshot: snapshot);
     }
   }
-}
-
-void _openDeepDive(BuildContext context) {
-  Navigator.push<void>(
-    context,
-    MaterialPageRoute(builder: (_) => const DeepDiveAnalyticsPage()),
-  );
 }
 
 class _PeriodSelector extends StatelessWidget {
@@ -284,28 +267,26 @@ class _FinancialPulseHero extends StatelessWidget {
                 ? '存在可优化空间'
                 : '需要重点关注';
 
-    return Container(
-          padding: const EdgeInsets.all(20),
+    return GestureDetector(
+      onTap: () => _openAnalyticsDetail(
+        context,
+        snapshot.period,
+        AnalyticsDetailKind.cashFlow,
+      ),
+      child: RepaintBoundary(
+        child: Container(
+        padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: .55),
             ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                scheme.primaryContainer.withValues(alpha: .88),
-                scheme.surface.withValues(alpha: .78),
-                pulseColor.withValues(alpha: .10),
-              ],
-              stops: const [0, .62, 1],
-            ),
+            color: scheme.surfaceContainerLowest,
             boxShadow: [
               BoxShadow(
-                color: scheme.primary.withValues(alpha: .08),
-                blurRadius: 28,
-                offset: const Offset(0, 14),
+                color: Colors.black.withValues(alpha: .025),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -320,7 +301,7 @@ class _FinancialPulseHero extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: scheme.surface.withValues(alpha: .55),
+                      color: scheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Row(
@@ -361,8 +342,8 @@ class _FinancialPulseHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: AnimatedMoneyText(
-                      snapshot.cashFlow.abs(),
+                    child: Text(
+                      moneyText(snapshot.cashFlow.abs()),
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: -1.4,
@@ -402,7 +383,9 @@ class _FinancialPulseHero extends StatelessWidget {
               ),
             ],
           ),
-        );
+        ),
+      ),
+    );
   }
 }
 
@@ -414,36 +397,30 @@ class _HealthRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reducedMotion = LedgerScope.of(context).reducedMotion;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: score.toDouble()),
-      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 560),
-      curve: Curves.easeOutCubic,
-      builder: (context, animatedScore, child) => SizedBox(
-        width: 62,
-        height: 62,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CircularProgressIndicator(
-              value: animatedScore / 100,
-              strokeWidth: 7,
-              strokeCap: StrokeCap.round,
-              color: color,
-              backgroundColor: color.withValues(alpha: .15),
-            ),
-            Center(
-              child: Text(
-                '${animatedScore.round()}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
+    return SizedBox(
+      width: 62,
+      height: 62,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CircularProgressIndicator(
+            value: score / 100,
+            strokeWidth: 7,
+            strokeCap: StrokeCap.round,
+            color: color,
+            backgroundColor: color.withValues(alpha: .15),
+          ),
+          Center(
+            child: Text(
+              '$score',
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -509,6 +486,8 @@ class _KpiGrid extends StatelessWidget {
                 color: AnalyticsPalette.expense,
                 comparison: snapshot.expenseComparison,
                 higherIsBetter: false,
+                period: snapshot.period,
+                detailKind: AnalyticsDetailKind.expense,
               ),
             ),
             SizedBox(
@@ -521,6 +500,8 @@ class _KpiGrid extends StatelessWidget {
                 color: AnalyticsPalette.warning,
                 comparison: snapshot.netExpenseComparison,
                 higherIsBetter: false,
+                period: snapshot.period,
+                detailKind: AnalyticsDetailKind.expense,
               ),
             ),
             SizedBox(
@@ -533,6 +514,8 @@ class _KpiGrid extends StatelessWidget {
                 color: AnalyticsPalette.income,
                 comparison: snapshot.incomeComparison,
                 higherIsBetter: true,
+                period: snapshot.period,
+                detailKind: AnalyticsDetailKind.income,
               ),
             ),
             SizedBox(
@@ -543,6 +526,7 @@ class _KpiGrid extends StatelessWidget {
                 previous: snapshot.savingsRateComparison.previous,
                 icon: QingheIcons.donut_large_rounded,
                 color: AnalyticsPalette.positive,
+                period: snapshot.period,
               ),
             ),
           ],
@@ -561,6 +545,8 @@ class _MetricCard extends StatelessWidget {
     required this.color,
     required this.comparison,
     required this.higherIsBetter,
+    required this.period,
+    required this.detailKind,
   });
 
   final String label;
@@ -570,10 +556,13 @@ class _MetricCard extends StatelessWidget {
   final Color color;
   final AmountComparison comparison;
   final bool higherIsBetter;
+  final AnalyticsPeriod period;
+  final AnalyticsDetailKind detailKind;
 
   @override
   Widget build(BuildContext context) {
     return GlassPanel(
+      onTap: () => _openAnalyticsDetail(context, period, detailKind),
       padding: const EdgeInsets.all(14),
       radius: 22,
       blur: 14,
@@ -588,7 +577,7 @@ class _MetricCard extends StatelessWidget {
                   color: color.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(icon, size: 18, color: color),
+                child: AnimatedMetricIcon(icon: icon, size: 18, color: color),
               ),
               const Spacer(),
               _ComparisonBadge(
@@ -598,15 +587,21 @@ class _MetricCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.4,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 240),
+            child: Text(
+              value,
+              key: ValueKey(value),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.4,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+            ),
           ),
           const SizedBox(height: 3),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -630,6 +625,7 @@ class _RatioMetricCard extends StatelessWidget {
     required this.previous,
     required this.icon,
     required this.color,
+    required this.period,
   });
 
   final String label;
@@ -637,12 +633,14 @@ class _RatioMetricCard extends StatelessWidget {
   final double previous;
   final IconData icon;
   final Color color;
+  final AnalyticsPeriod period;
 
   @override
   Widget build(BuildContext context) {
     final difference = value - previous;
     final positive = difference >= 0;
     return GlassPanel(
+      onTap: () => _openAnalyticsDetail(context, period, AnalyticsDetailKind.savings),
       padding: const EdgeInsets.all(14),
       radius: 22,
       blur: 14,
@@ -657,7 +655,7 @@ class _RatioMetricCard extends StatelessWidget {
                   color: color.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(icon, size: 18, color: color),
+                child: AnimatedMetricIcon(icon: icon, size: 18, color: color),
               ),
               const Spacer(),
               _RawDeltaBadge(
@@ -667,13 +665,19 @@ class _RatioMetricCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            _percent(value),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.4,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 240),
+            child: Text(
+              _percent(value),
+              key: ValueKey(value),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.4,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+            ),
           ),
           const SizedBox(height: 3),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -811,21 +815,23 @@ class _OverviewSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('现金流构成'),
+        SectionHeader('现金流构成', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.cashFlow)),
         GlassPanel(
+          onTap: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.cashFlow),
           child: CashFlowBridgeChart(
             income: snapshot.income,
             expense: snapshot.expense,
             reimbursed: snapshot.reimbursed,
           ),
         ),
-        const SectionHeader('消费节奏'),
+        SectionHeader('消费节奏', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.pace)),
         _BehaviorGrid(snapshot: snapshot),
-        const SectionHeader('支出日历'),
+        SectionHeader('支出日历', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.heatmap)),
         GlassPanel(
+          onTap: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.heatmap),
           child: SpendingHeatmap(days: snapshot.heatmap),
         ),
-        const SectionHeader('自动洞察'),
+        SectionHeader('自动洞察', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.insights)),
         if (snapshot.insights.isEmpty)
           const GlassPanel(child: Text('当前数据尚不足以生成洞察。'))
         else
@@ -834,7 +840,7 @@ class _OverviewSection extends StatelessWidget {
                 .map(
                   (insight) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _InsightCard(insight: insight),
+                    child: _InsightCard(insight: insight, period: snapshot.period),
                   ),
                 )
                 .toList(growable: false),
@@ -867,6 +873,7 @@ class _BehaviorGrid extends StatelessWidget {
                 label: '日均支出',
                 value: moneyText(snapshot.averageDailyExpense),
                 detail: '${snapshot.period.calendarDays}个自然日',
+                period: snapshot.period,
               ),
             ),
             SizedBox(
@@ -876,6 +883,7 @@ class _BehaviorGrid extends StatelessWidget {
                 label: '支出中位数',
                 value: moneyText(snapshot.medianExpense),
                 detail: '比平均数更抗大额干扰',
+                period: snapshot.period,
               ),
             ),
             SizedBox(
@@ -889,6 +897,7 @@ class _BehaviorGrid extends StatelessWidget {
                 detail: highest == null
                     ? '尚无支出'
                     : moneyText(highest.expense),
+                period: snapshot.period,
               ),
             ),
             SizedBox(
@@ -902,6 +911,7 @@ class _BehaviorGrid extends StatelessWidget {
                     : (largest.description.isEmpty
                         ? '未命名支出'
                         : largest.description),
+                period: snapshot.period,
               ),
             ),
           ],
@@ -910,30 +920,40 @@ class _BehaviorGrid extends StatelessWidget {
     );
   }
 }
-
 class _BehaviorTile extends StatelessWidget {
   const _BehaviorTile({
     required this.icon,
     required this.label,
     required this.value,
     required this.detail,
+    required this.period,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final String detail;
+  final AnalyticsPeriod period;
 
   @override
   Widget build(BuildContext context) {
     return GlassPanel(
+      onTap: () => _openAnalyticsDetail(
+        context,
+        period,
+        AnalyticsDetailKind.pace,
+      ),
       radius: 20,
       blur: 12,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+          AnimatedMetricIcon(
+            icon: icon,
+            size: 20,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           const SizedBox(height: 12),
           Text(
             value,
@@ -960,9 +980,10 @@ class _BehaviorTile extends StatelessWidget {
 }
 
 class _InsightCard extends StatelessWidget {
-  const _InsightCard({required this.insight});
+  const _InsightCard({required this.insight, required this.period});
 
   final FinancialInsight insight;
+  final AnalyticsPeriod period;
 
   @override
   Widget build(BuildContext context) {
@@ -974,6 +995,7 @@ class _InsightCard extends StatelessWidget {
       InsightTone.danger => QingheIcons.error_outline_rounded,
     };
     return GlassPanel(
+      onTap: () => _openAnalyticsDetail(context, period, AnalyticsDetailKind.insights),
       radius: 20,
       blur: 12,
       padding: const EdgeInsets.all(14),
@@ -1033,7 +1055,7 @@ class _TrendSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('收支趋势'),
+        SectionHeader('收支趋势', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.expense)),
         GlassPanel(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
           child: Column(
@@ -1075,7 +1097,7 @@ class _TrendSection extends StatelessWidget {
             ],
           ),
         ),
-        const SectionHeader('累计净现金流'),
+        SectionHeader('累计净现金流', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.cashFlow)),
         GlassPanel(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
           child: Column(
@@ -1105,7 +1127,7 @@ class _TrendSection extends StatelessWidget {
             ],
           ),
         ),
-        const SectionHeader('节奏诊断'),
+        SectionHeader('节奏诊断', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.pace)),
         GlassPanel(
           child: Column(
             children: [
@@ -1199,7 +1221,7 @@ class _StructureSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('分类结构'),
+        SectionHeader('分类结构', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.categories)),
         GlassPanel(
           padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
           child: Column(
@@ -1237,7 +1259,7 @@ class _StructureSection extends StatelessWidget {
             ],
           ),
         ),
-        const SectionHeader('分类排行'),
+        SectionHeader('分类排行', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.categories)),
         if (snapshot.categories.isEmpty)
           const GlassPanel(child: Text('本期暂无支出分类数据。'))
         else
@@ -1256,12 +1278,15 @@ class _StructureSection extends StatelessWidget {
               }).toList(growable: false),
             ),
           ),
-        const SectionHeader('钱包流向'),
+        SectionHeader('钱包流向', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.wallets)),
         if (snapshot.wallets.isEmpty)
           const GlassPanel(child: Text('暂无钱包数据。'))
         else
-          GlassPanel(child: WalletFlowBars(wallets: snapshot.wallets)),
-        const SectionHeader('钱包余额结构'),
+          GlassPanel(
+            onTap: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.wallets),
+            child: WalletFlowBars(wallets: snapshot.wallets),
+          ),
+        SectionHeader('钱包余额结构', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.wallets)),
         GlassPanel(
           child: _WalletBalanceList(wallets: snapshot.wallets),
         ),
@@ -1512,7 +1537,7 @@ class _BudgetSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('预算进度与预测'),
+        SectionHeader('预算进度与预测', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.budgets)),
         if (snapshot.budgets.isEmpty)
           const GlassPanel(
             child: Text('当前周期没有覆盖中的活动预算。'),
@@ -1528,9 +1553,9 @@ class _BudgetSection extends StatelessWidget {
                 )
                 .toList(growable: false),
           ),
-        const SectionHeader('报销 / 退款扣回'),
+        SectionHeader('报销 / 退款扣回', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.reimbursements)),
         _ReimbursementPanel(snapshot: snapshot),
-        const SectionHeader('储蓄目标'),
+        SectionHeader('储蓄目标', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.goals)),
         if (store.goals.isEmpty)
           const GlassPanel(child: Text('尚未设置储蓄目标。'))
         else

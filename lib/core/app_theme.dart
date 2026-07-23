@@ -34,10 +34,41 @@ ThemeData qingheTheme(
   bool subtle = false,
 }) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
+  final generatedScheme = ColorScheme.fromSeed(
     seedColor: seedColor,
     brightness: brightness,
-    surface: dark ? const Color(0xFF101A17) : QingheColors.cloud,
+  );
+  final scheme = generatedScheme.copyWith(
+    surface: dark ? const Color(0xFF121513) : const Color(0xFFF6F7F5),
+    surfaceContainerLowest:
+        dark ? const Color(0xFF0E100F) : const Color(0xFFFFFFFF),
+    surfaceContainerLow:
+        dark ? const Color(0xFF171A18) : const Color(0xFFFBFCFA),
+    surfaceContainer:
+        dark ? const Color(0xFF1D211F) : const Color(0xFFF1F3F0),
+    surfaceContainerHigh:
+        dark ? const Color(0xFF242925) : const Color(0xFFEAEDE9),
+    surfaceContainerHighest:
+        dark ? const Color(0xFF2D332F) : const Color(0xFFE2E6E1),
+  );
+
+  final baseText = ThemeData(brightness: brightness).textTheme;
+  final textTheme = baseText.copyWith(
+    displayLarge: baseText.displayLarge?.copyWith(fontSize: 42, letterSpacing: -1.4),
+    displayMedium: baseText.displayMedium?.copyWith(fontSize: 34, letterSpacing: -1.0),
+    displaySmall: baseText.displaySmall?.copyWith(fontSize: 28, letterSpacing: -.7),
+    headlineLarge: baseText.headlineLarge?.copyWith(fontSize: 26),
+    headlineMedium: baseText.headlineMedium?.copyWith(fontSize: 23),
+    headlineSmall: baseText.headlineSmall?.copyWith(fontSize: 20),
+    titleLarge: baseText.titleLarge?.copyWith(fontSize: 18),
+    titleMedium: baseText.titleMedium?.copyWith(fontSize: 15),
+    titleSmall: baseText.titleSmall?.copyWith(fontSize: 13),
+    bodyLarge: baseText.bodyLarge?.copyWith(fontSize: 15),
+    bodyMedium: baseText.bodyMedium?.copyWith(fontSize: 13.5),
+    bodySmall: baseText.bodySmall?.copyWith(fontSize: 12),
+    labelLarge: baseText.labelLarge?.copyWith(fontSize: 13),
+    labelMedium: baseText.labelMedium?.copyWith(fontSize: 11.5),
+    labelSmall: baseText.labelSmall?.copyWith(fontSize: 10.5),
   );
 
   return ThemeData(
@@ -45,28 +76,19 @@ ThemeData qingheTheme(
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    canvasColor: scheme.surface,
+    dialogBackgroundColor: scheme.surface,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+    ),
+    textTheme: textTheme,
     fontFamilyFallback: const [
       'Noto Sans CJK SC',
       'Microsoft YaHei',
       'sans-serif',
     ],
-    textTheme: const TextTheme(
-      displayLarge: TextStyle(fontSize: 42, height: 1.08),
-      displayMedium: TextStyle(fontSize: 36, height: 1.10),
-      displaySmall: TextStyle(fontSize: 30, height: 1.12),
-      headlineLarge: TextStyle(fontSize: 27, height: 1.16),
-      headlineMedium: TextStyle(fontSize: 24, height: 1.18),
-      headlineSmall: TextStyle(fontSize: 21, height: 1.20),
-      titleLarge: TextStyle(fontSize: 18, height: 1.25),
-      titleMedium: TextStyle(fontSize: 16, height: 1.28),
-      titleSmall: TextStyle(fontSize: 14, height: 1.30),
-      bodyLarge: TextStyle(fontSize: 15, height: 1.42),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.42),
-      bodySmall: TextStyle(fontSize: 12, height: 1.38),
-      labelLarge: TextStyle(fontSize: 14, height: 1.25),
-      labelMedium: TextStyle(fontSize: 12, height: 1.25),
-      labelSmall: TextStyle(fontSize: 11, height: 1.22),
-    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
@@ -76,7 +98,7 @@ ThemeData qingheTheme(
       elevation: 0,
       color: dark
           ? const Color(0xFF18231F)
-          : Colors.white.withValues(alpha: subtle ? .78 : .88),
+          : subtle ? const Color(0xFFF8F9F7) : const Color(0xFFFFFFFF),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(

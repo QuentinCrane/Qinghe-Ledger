@@ -6,8 +6,20 @@
   "families": {
     "regular": {
       "font": "QinghePhosphor-Regular-subset.ttf",
-      "glyphCount": 108,
+      "glyphCount": 221,
       "glyphs": [
+        {
+          "name": "airplane",
+          "codepoint": "U+E002"
+        },
+        {
+          "name": "airplane-landing",
+          "codepoint": "U+E502"
+        },
+        {
+          "name": "airplane-takeoff",
+          "codepoint": "U+E504"
+        },
         {
           "name": "airplane-tilt",
           "codepoint": "U+E5D6"
@@ -33,32 +45,120 @@
           "codepoint": "U+E0A0"
         },
         {
+          "name": "avocado",
+          "codepoint": "U+EE04"
+        },
+        {
+          "name": "baby",
+          "codepoint": "U+E774"
+        },
+        {
+          "name": "baby-carriage",
+          "codepoint": "U+E818"
+        },
+        {
           "name": "bank",
           "codepoint": "U+E0B4"
+        },
+        {
+          "name": "barbell",
+          "codepoint": "U+E0B6"
+        },
+        {
+          "name": "basket",
+          "codepoint": "U+E964"
+        },
+        {
+          "name": "basketball",
+          "codepoint": "U+E724"
+        },
+        {
+          "name": "bathtub",
+          "codepoint": "U+E81E"
         },
         {
           "name": "bed",
           "codepoint": "U+E0CC"
         },
         {
+          "name": "beer-bottle",
+          "codepoint": "U+E7B0"
+        },
+        {
+          "name": "beer-stein",
+          "codepoint": "U+EB62"
+        },
+        {
           "name": "bicycle",
           "codepoint": "U+E0D6"
+        },
+        {
+          "name": "boat",
+          "codepoint": "U+E786"
+        },
+        {
+          "name": "book-open",
+          "codepoint": "U+E0E6"
+        },
+        {
+          "name": "bookmark-simple",
+          "codepoint": "U+E0EA"
         },
         {
           "name": "books",
           "codepoint": "U+E758"
         },
         {
+          "name": "bowl-food",
+          "codepoint": "U+EAA4"
+        },
+        {
+          "name": "bowl-steam",
+          "codepoint": "U+E8E4"
+        },
+        {
+          "name": "bowling-ball",
+          "codepoint": "U+EA34"
+        },
+        {
           "name": "brain",
           "codepoint": "U+E74E"
+        },
+        {
+          "name": "bread",
+          "codepoint": "U+E81C"
         },
         {
           "name": "briefcase",
           "codepoint": "U+E0EE"
         },
         {
+          "name": "briefcase-metal",
+          "codepoint": "U+E5F2"
+        },
+        {
+          "name": "broom",
+          "codepoint": "U+EC54"
+        },
+        {
+          "name": "building-apartment",
+          "codepoint": "U+E0FE"
+        },
+        {
+          "name": "building-office",
+          "codepoint": "U+E0FF"
+        },
+        {
+          "name": "buildings",
+          "codepoint": "U+E102"
+        },
+        {
           "name": "bus",
           "codepoint": "U+E106"
+        },
+        {
+          "name": "cake",
+          "codepoint": "U+E780"
         },
         {
           "name": "calculator",
@@ -85,8 +185,36 @@
           "codepoint": "U+E112"
         },
         {
+          "name": "car-profile",
+          "codepoint": "U+E8CC"
+        },
+        {
+          "name": "caret-down",
+          "codepoint": "U+E136"
+        },
+        {
+          "name": "carrot",
+          "codepoint": "U+ED38"
+        },
+        {
           "name": "cash-register",
           "codepoint": "U+ED80"
+        },
+        {
+          "name": "cat",
+          "codepoint": "U+E748"
+        },
+        {
+          "name": "certificate",
+          "codepoint": "U+E766"
+        },
+        {
+          "name": "chair",
+          "codepoint": "U+E950"
+        },
+        {
+          "name": "charging-station",
+          "codepoint": "U+E8D0"
         },
         {
           "name": "chart-bar",
@@ -113,6 +241,10 @@
           "codepoint": "U+E16C"
         },
         {
+          "name": "check-circle",
+          "codepoint": "U+E184"
+        },
+        {
           "name": "checks",
           "codepoint": "U+E53A"
         },
@@ -133,12 +265,32 @@
           "codepoint": "U+E1C2"
         },
         {
+          "name": "coin",
+          "codepoint": "U+E60E"
+        },
+        {
           "name": "coins",
           "codepoint": "U+E78E"
         },
         {
+          "name": "confetti",
+          "codepoint": "U+E81A"
+        },
+        {
+          "name": "cookie",
+          "codepoint": "U+E6CA"
+        },
+        {
           "name": "copy",
           "codepoint": "U+E1CA"
+        },
+        {
+          "name": "couch",
+          "codepoint": "U+E7F6"
+        },
+        {
+          "name": "credit-card",
+          "codepoint": "U+E1D2"
         },
         {
           "name": "currency-circle-dollar",
@@ -153,8 +305,24 @@
           "codepoint": "U+E1DE"
         },
         {
+          "name": "desktop",
+          "codepoint": "U+E560"
+        },
+        {
           "name": "device-mobile",
           "codepoint": "U+E1E0"
+        },
+        {
+          "name": "devices",
+          "codepoint": "U+EBA4"
+        },
+        {
+          "name": "dice-five",
+          "codepoint": "U+E1EE"
+        },
+        {
+          "name": "dog",
+          "codepoint": "U+E74A"
         },
         {
           "name": "dots-three",
@@ -165,12 +333,28 @@
           "codepoint": "U+E20C"
         },
         {
+          "name": "egg",
+          "codepoint": "U+E812"
+        },
+        {
+          "name": "envelope",
+          "codepoint": "U+E214"
+        },
+        {
           "name": "eye",
           "codepoint": "U+E220"
         },
         {
           "name": "eye-slash",
           "codepoint": "U+E224"
+        },
+        {
+          "name": "factory",
+          "codepoint": "U+E760"
+        },
+        {
+          "name": "fan",
+          "codepoint": "U+E9F2"
         },
         {
           "name": "file-csv",
@@ -185,8 +369,24 @@
           "codepoint": "U+EB22"
         },
         {
+          "name": "film-reel",
+          "codepoint": "U+E8C0"
+        },
+        {
+          "name": "fire",
+          "codepoint": "U+E242"
+        },
+        {
           "name": "first-aid",
           "codepoint": "U+E56E"
+        },
+        {
+          "name": "fish",
+          "codepoint": "U+E728"
+        },
+        {
+          "name": "flag",
+          "codepoint": "U+E244"
         },
         {
           "name": "floppy-disk",
@@ -201,6 +401,10 @@
           "codepoint": "U+E6CC"
         },
         {
+          "name": "flower-tulip",
+          "codepoint": "U+EACC"
+        },
+        {
           "name": "fork-knife",
           "codepoint": "U+E262"
         },
@@ -211,6 +415,10 @@
         {
           "name": "game-controller",
           "codepoint": "U+E26E"
+        },
+        {
+          "name": "gas-pump",
+          "codepoint": "U+E768"
         },
         {
           "name": "gauge",
@@ -229,8 +437,32 @@
           "codepoint": "U+E62C"
         },
         {
+          "name": "hamburger",
+          "codepoint": "U+E790"
+        },
+        {
+          "name": "hammer",
+          "codepoint": "U+E80E"
+        },
+        {
+          "name": "hand-coins",
+          "codepoint": "U+EA8C"
+        },
+        {
+          "name": "hand-heart",
+          "codepoint": "U+E810"
+        },
+        {
+          "name": "handbag",
+          "codepoint": "U+E29C"
+        },
+        {
           "name": "hands-clapping",
           "codepoint": "U+E6A0"
+        },
+        {
+          "name": "headphones",
+          "codepoint": "U+E2A6"
         },
         {
           "name": "heart",
@@ -241,6 +473,10 @@
           "codepoint": "U+E2AC"
         },
         {
+          "name": "hospital",
+          "codepoint": "U+E844"
+        },
+        {
           "name": "house",
           "codepoint": "U+E2C2"
         },
@@ -249,8 +485,16 @@
           "codepoint": "U+E2C4"
         },
         {
+          "name": "ice-cream",
+          "codepoint": "U+E804"
+        },
+        {
           "name": "info",
           "codepoint": "U+E2CE"
+        },
+        {
+          "name": "lamp",
+          "codepoint": "U+E638"
         },
         {
           "name": "laptop",
@@ -273,6 +517,10 @@
           "codepoint": "U+E2DE"
         },
         {
+          "name": "list",
+          "codepoint": "U+E2F0"
+        },
+        {
           "name": "list-checks",
           "codepoint": "U+EADC"
         },
@@ -285,36 +533,84 @@
           "codepoint": "U+E30C"
         },
         {
+          "name": "map-pin",
+          "codepoint": "U+E316"
+        },
+        {
+          "name": "medal",
+          "codepoint": "U+E320"
+        },
+        {
+          "name": "microphone",
+          "codepoint": "U+E326"
+        },
+        {
           "name": "money",
           "codepoint": "U+E588"
+        },
+        {
+          "name": "money-wavy",
+          "codepoint": "U+EE68"
         },
         {
           "name": "moon-stars",
           "codepoint": "U+E58E"
         },
         {
+          "name": "motorcycle",
+          "codepoint": "U+E80A"
+        },
+        {
           "name": "music-notes",
           "codepoint": "U+E340"
+        },
+        {
+          "name": "navigation-arrow",
+          "codepoint": "U+EADE"
         },
         {
           "name": "note-pencil",
           "codepoint": "U+E34C"
         },
         {
+          "name": "notebook",
+          "codepoint": "U+E34E"
+        },
+        {
           "name": "package",
           "codepoint": "U+E390"
+        },
+        {
+          "name": "paint-brush",
+          "codepoint": "U+E6F0"
         },
         {
           "name": "palette",
           "codepoint": "U+E6C8"
         },
         {
+          "name": "pants",
+          "codepoint": "U+EC88"
+        },
+        {
           "name": "paw-print",
           "codepoint": "U+E648"
         },
         {
+          "name": "pencil-ruler",
+          "codepoint": "U+E906"
+        },
+        {
           "name": "pencil-simple",
           "codepoint": "U+E3B4"
+        },
+        {
+          "name": "person",
+          "codepoint": "U+E3A8"
+        },
+        {
+          "name": "person-simple-run",
+          "codepoint": "U+E730"
         },
         {
           "name": "person-simple-tai-chi",
@@ -325,8 +621,36 @@
           "codepoint": "U+EA04"
         },
         {
+          "name": "pill",
+          "codepoint": "U+E700"
+        },
+        {
+          "name": "pizza",
+          "codepoint": "U+E796"
+        },
+        {
+          "name": "plant",
+          "codepoint": "U+EBAE"
+        },
+        {
+          "name": "plug",
+          "codepoint": "U+E946"
+        },
+        {
           "name": "plus-circle",
           "codepoint": "U+E3D6"
+        },
+        {
+          "name": "potted-plant",
+          "codepoint": "U+EC22"
+        },
+        {
+          "name": "presentation-chart",
+          "codepoint": "U+E656"
+        },
+        {
+          "name": "printer",
+          "codepoint": "U+E3DC"
         },
         {
           "name": "receipt",
@@ -341,8 +665,20 @@
           "codepoint": "U+E5A2"
         },
         {
+          "name": "sailboat",
+          "codepoint": "U+E78A"
+        },
+        {
           "name": "scales",
           "codepoint": "U+E750"
+        },
+        {
+          "name": "scissors",
+          "codepoint": "U+EAE0"
+        },
+        {
+          "name": "scooter",
+          "codepoint": "U+E820"
         },
         {
           "name": "seal-check",
@@ -357,12 +693,32 @@
           "codepoint": "U+E40C"
         },
         {
+          "name": "shirt-folded",
+          "codepoint": "U+EA92"
+        },
+        {
           "name": "shopping-bag",
           "codepoint": "U+E416"
         },
         {
+          "name": "shopping-cart",
+          "codepoint": "U+E41E"
+        },
+        {
+          "name": "shower",
+          "codepoint": "U+E776"
+        },
+        {
           "name": "sliders-horizontal",
           "codepoint": "U+E434"
+        },
+        {
+          "name": "sneaker",
+          "codepoint": "U+E80C"
+        },
+        {
+          "name": "soccer-ball",
+          "codepoint": "U+E716"
         },
         {
           "name": "sort-ascending",
@@ -385,6 +741,38 @@
           "codepoint": "U+E466"
         },
         {
+          "name": "star",
+          "codepoint": "U+E46A"
+        },
+        {
+          "name": "stethoscope",
+          "codepoint": "U+E7EA"
+        },
+        {
+          "name": "storefront",
+          "codepoint": "U+E470"
+        },
+        {
+          "name": "student",
+          "codepoint": "U+E73E"
+        },
+        {
+          "name": "sun",
+          "codepoint": "U+E472"
+        },
+        {
+          "name": "sunglasses",
+          "codepoint": "U+E816"
+        },
+        {
+          "name": "swimming-pool",
+          "codepoint": "U+ECB6"
+        },
+        {
+          "name": "syringe",
+          "codepoint": "U+E968"
+        },
+        {
           "name": "t-shirt",
           "codepoint": "U+E670"
         },
@@ -397,12 +785,44 @@
           "codepoint": "U+E47C"
         },
         {
+          "name": "taxi",
+          "codepoint": "U+E902"
+        },
+        {
+          "name": "television",
+          "codepoint": "U+E754"
+        },
+        {
           "name": "text-t",
           "codepoint": "U+E48A"
         },
         {
+          "name": "ticket",
+          "codepoint": "U+E490"
+        },
+        {
+          "name": "tooth",
+          "codepoint": "U+E9CC"
+        },
+        {
+          "name": "train",
+          "codepoint": "U+E496"
+        },
+        {
+          "name": "train-regional",
+          "codepoint": "U+E49E"
+        },
+        {
+          "name": "train-simple",
+          "codepoint": "U+E4A0"
+        },
+        {
           "name": "trash",
           "codepoint": "U+E4A6"
+        },
+        {
+          "name": "tree",
+          "codepoint": "U+E6DA"
         },
         {
           "name": "trend-down",
@@ -413,8 +833,24 @@
           "codepoint": "U+E4AE"
         },
         {
+          "name": "truck",
+          "codepoint": "U+E4B4"
+        },
+        {
+          "name": "umbrella",
+          "codepoint": "U+E684"
+        },
+        {
           "name": "user-circle",
           "codepoint": "U+E4C4"
+        },
+        {
+          "name": "users",
+          "codepoint": "U+E4D6"
+        },
+        {
+          "name": "users-four",
+          "codepoint": "U+E68C"
         },
         {
           "name": "users-three",
@@ -425,6 +861,10 @@
           "codepoint": "U+E68A"
         },
         {
+          "name": "warehouse",
+          "codepoint": "U+ECD4"
+        },
+        {
           "name": "warning",
           "codepoint": "U+E4E0"
         },
@@ -433,8 +873,20 @@
           "codepoint": "U+E4E2"
         },
         {
+          "name": "watch",
+          "codepoint": "U+E4E6"
+        },
+        {
           "name": "wave-sine",
           "codepoint": "U+EA9A"
+        },
+        {
+          "name": "wifi-high",
+          "codepoint": "U+E4EA"
+        },
+        {
+          "name": "wine",
+          "codepoint": "U+E6B2"
         },
         {
           "name": "wrench",
@@ -521,40 +973,174 @@
   },
   "categoryPickerKeys": [
     "category",
+    "more_horiz",
+    "star",
+    "bookmark",
+    "flag",
+    "check",
     "restaurant",
     "coffee",
-    "shopping_bag",
-    "checkroom",
-    "home",
-    "utilities",
-    "phone",
-    "bed",
+    "bowl_food",
+    "bowl_steam",
+    "hamburger",
+    "pizza",
+    "cookie",
+    "ice_cream",
+    "beer",
+    "beer_stein",
+    "wine",
+    "carrot",
+    "fish",
+    "egg",
+    "bread",
+    "avocado",
     "directions_bus",
     "bicycle",
     "car",
+    "car_profile",
+    "taxi",
+    "motorcycle",
+    "scooter",
+    "train",
+    "train_regional",
+    "subway",
+    "airplane",
+    "airplane_takeoff",
+    "airplane_landing",
     "travel",
-    "school",
-    "books",
+    "boat",
+    "sailboat",
+    "gas_pump",
+    "charging_station",
+    "map_pin",
+    "navigation",
+    "shopping_bag",
+    "shopping_cart",
+    "basket",
+    "storefront",
+    "package",
+    "checkroom",
+    "shirt",
+    "pants",
+    "sneaker",
+    "watch",
+    "handbag",
+    "sunglasses",
+    "device_mobile",
     "laptop",
+    "devices",
+    "home",
+    "house_line",
+    "building_apartment",
+    "building_office",
+    "buildings",
+    "warehouse",
+    "bed",
+    "chair",
+    "couch",
+    "bathtub",
+    "shower",
+    "lamp",
+    "lightbulb",
+    "plug",
+    "wifi",
+    "fan",
+    "fire",
+    "broom",
+    "school",
+    "student",
+    "books",
+    "book_open",
+    "notebook",
+    "pencil_ruler",
+    "certificate",
+    "desktop",
+    "printer",
+    "code",
+    "presentation",
     "work",
+    "briefcase_metal",
+    "factory",
+    "tools",
+    "hammer",
+    "paint_brush",
+    "scissors",
+    "truck",
     "health_and_safety",
+    "hospital",
+    "pill",
+    "tooth",
+    "syringe",
+    "stethoscope",
     "heart",
+    "heartbeat",
+    "barbell",
+    "running",
+    "swimming",
+    "basketball",
+    "soccer",
+    "wellbeing",
     "sports_esports",
     "music",
+    "headphones",
+    "film",
+    "television",
+    "ticket",
+    "microphone",
+    "dice",
+    "bowling",
     "camera",
+    "confetti",
+    "cake",
     "beauty",
-    "pet",
     "family",
+    "users",
+    "users_four",
+    "person",
+    "baby",
+    "baby_carriage",
+    "pet",
+    "dog",
+    "cat",
+    "hand_heart",
     "gift",
+    "flower_lotus",
+    "flower_tulip",
     "payments",
+    "money_wavy",
     "bank",
+    "credit_card",
+    "receipt",
     "savings",
-    "trending_up",
     "coins",
-    "card_giftcard",
-    "package",
+    "coin",
+    "hand_coins",
+    "currency_cny",
+    "trending_up",
+    "chart_line_up",
+    "calculator",
+    "transfer",
+    "refund",
+    "utilities",
+    "phone",
     "repair",
+    "laundry",
+    "delivery",
+    "security",
+    "umbrella",
+    "sun",
+    "moon",
+    "tree",
+    "plant",
+    "potted_plant",
     "globe",
-    "more_horiz"
+    "salary",
+    "bonus",
+    "part_time",
+    "investment",
+    "red_packet",
+    "award",
+    "sell",
+    "other_income"
   ]
 }

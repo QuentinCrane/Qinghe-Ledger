@@ -1,15 +1,12 @@
-Phosphor embedded subset validation
+Phosphor embedded icon validation
 ========================================
 source=https://phosphoricons.com
-version=2.1
 license=MIT
-regular: manifest=108 cmap=108 size=33972 missing=0 extra=0
-bold: manifest=11 cmap=11 size=3236 missing=0 extra=0
-fill: manifest=5 cmap=5 size=2484 missing=0 extra=0
-total_glyphs=124
+regular: glyphs=221 cmap=221 bytes=69976 missing=0
+bold: glyphs=11 cmap=11 bytes=3236 missing=0
+fill: glyphs=5 cmap=5 bytes=2484 missing=0
+total_glyphs=237
+category_picker_choices=170
+decorative_gradient_refs=0
 direct_material_icon_refs=0
-runtime_package_refs=0
-category_picker_choices=36
-readme_acknowledgement=True
-settings_acknowledgement=True
 result=PASS

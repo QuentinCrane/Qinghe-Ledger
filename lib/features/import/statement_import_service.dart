@@ -12,7 +12,6 @@ abstract final class StatementImportService {
     var duplicateCount = 0;
     var invalidCount = 0;
     var excludedNeutralCount = 0;
-    var excludedDateCount = 0;
     final localKeys = <String>{...existingImportKeys};
 
     for (final row in parsed.rows) {
@@ -23,10 +22,6 @@ abstract final class StatementImportService {
       }
       if (row.neutral && !options.includeNeutral) {
         excludedNeutralCount++;
-        continue;
-      }
-      if (!_isInsideDateRange(row.date!, options.startDate, options.endDate)) {
-        excludedDateCount++;
         continue;
       }
 
@@ -52,15 +47,15 @@ abstract final class StatementImportService {
         if (row.isRefund) '退款',
         if (row.neutral) '不计收支',
       }..removeWhere((tag) => tag.isEmpty);
-      final descriptionParts = <String>[
-        row.title,
-        if (row.displayDescription != row.title) row.displayDescription,
-      ];
+      final displayName = row.counterparty.trim().isNotEmpty &&
+              row.counterparty.trim() != '/'
+          ? row.counterparty.trim()
+          : row.title;
       final entry = LedgerEntry(
         id: newId(),
         walletId: options.walletId,
         amount: row.amount,
-        description: descriptionParts.join(' · '),
+        description: displayName,
         date: row.date!,
         createdAt: DateTime.now(),
         type: type,
@@ -99,18 +94,7 @@ abstract final class StatementImportService {
       duplicateCount: duplicateCount,
       invalidCount: invalidCount,
       excludedNeutralCount: excludedNeutralCount,
-      excludedDateCount: excludedDateCount,
     );
-  }
-
-  static bool _isInsideDateRange(
-    DateTime date,
-    DateTime? start,
-    DateTime? end,
-  ) {
-    if (start != null && date.isBefore(start)) return false;
-    if (end != null && date.isAfter(end)) return false;
-    return true;
   }
 
   static String importKey(LedgerEntry entry) {
@@ -127,13 +111,7 @@ abstract final class StatementImportService {
   }
 
   static String? _rawNote(ParsedStatementRow row) {
-    final parts = <String>[];
-    if (row.merchantOrderId.trim().isNotEmpty && row.merchantOrderId != '/') {
-      parts.add('商户单号：${row.merchantOrderId.trim()}');
-    }
-    if (row.note.trim().isNotEmpty && row.note != '/') {
-      parts.add(row.note.trim());
-    }
-    return parts.isEmpty ? null : parts.join('；');
+    final note = row.note.trim();
+    return note.isEmpty || note == '/' ? null : note;
   }
 }

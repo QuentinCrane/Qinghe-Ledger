@@ -4,6 +4,8 @@ import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
+import '../analytics/analytics_detail_page.dart';
+import '../analytics/analytics_engine.dart';
 import '../goals/goals_page.dart';
 import '../reports/reports_page.dart';
 import '../transactions/entry_editor.dart';
@@ -19,10 +21,25 @@ class HomePage extends StatelessWidget {
     final start = DateTime(now.year, now.month);
     final end = DateTime(now.year, now.month + 1)
         .subtract(const Duration(microseconds: 1));
-    final expense = store.expenseIn(start, end);
-    final income = store.incomeIn(start, end);
-    final recent = [...store.entries]
-      ..sort((left, right) => right.date.compareTo(left.date));
+    var expense = 0;
+    var income = 0;
+    for (final entry in store.entries) {
+      if (entry.excludeFromAnalytics ||
+          entry.date.isBefore(start) ||
+          entry.date.isAfter(end)) {
+        continue;
+      }
+      if (entry.type == EntryType.expense) {
+        expense += entry.amount;
+      } else if (!entry.isRefund) {
+        income += entry.amount;
+      }
+    }
+    final recent = _latestEntries(store.entries, 3);
+    final period = AnalyticsPeriod.fromAnchor(
+      AnalyticsPeriodKind.month,
+      now,
+    );
     final activeBudgets = store.budgets
         .where((budget) => budget.status == BudgetStatus.active)
         .toList();
@@ -30,7 +47,7 @@ class HomePage extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverAppBar(
-          backgroundColor: Colors.transparent,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           pinned: true,
           title: const Text(
             '青荷记账',
@@ -56,7 +73,7 @@ class HomePage extends StatelessWidget {
           ],
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
           sliver: SliverList(
             delegate: SliverChildListDelegate(
               [
@@ -70,28 +87,33 @@ class HomePage extends StatelessWidget {
                       builder: (_) => const EntryEditorPage(),
                     ),
                   ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const WalletsPage()),
+                  ),
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatCard(
-                        label: '本月支出',
-                        value: moneyText(expense),
-                        icon: QingheIcons.north_east_rounded,
-                        color: const Color(0xFFD95F59),
+                const SizedBox(height: 12),
+                _MonthlyFlowStrip(
+                  expense: expense,
+                  income: income,
+                  onExpenseTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AnalyticsDetailPage(
+                        kind: AnalyticsDetailKind.expense,
+                        period: period,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: StatCard(
-                        label: '本月收入',
-                        value: moneyText(income),
-                        icon: QingheIcons.south_west_rounded,
-                        color: const Color(0xFF287CC2),
+                  ),
+                  onIncomeTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AnalyticsDetailPage(
+                        kind: AnalyticsDetailKind.income,
+                        period: period,
                       ),
                     ),
-                  ],
+                  ),
                 ),
                 SectionHeader(
                   '预算进度',
@@ -105,6 +127,7 @@ class HomePage extends StatelessWidget {
                     (budget) => _BudgetOverview(
                       budget: budget,
                       spent: store.spentForBudget(budget.id),
+                      onTap: () => store.setTab(2),
                     ),
                   ),
                 const SectionHeader('快捷入口'),
@@ -171,25 +194,23 @@ class HomePage extends StatelessWidget {
                     ),
                     child: Column(
                       children: recent
-                          .take(6)
                           .map(
-                            (entry) => EntryTile(
-                              entry: entry,
-                              categoryName:
-                                  store.categoryById(entry.categoryId)?.name ??
-                                      '未分类',
-                              walletName:
-                                  store.walletById(entry.walletId)?.name ??
-                                      '未知钱包',
-                              onTap: () => Navigator.push(
+                            (entry) {
+                              final category =
+                                  store.categoryById(entry.categoryId);
+                              return _HomeEntryRow(
+                                entry: entry,
+                                categoryName: category?.name ?? '未分类',
+                                categoryIcon: category?.icon ?? 'category',
+                                onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) =>
                                       EntryEditorPage(existing: entry),
                                 ),
-                              ),
-                              onDelete: () => store.deleteEntry(entry.id),
-                            ),
+                                ),
+                              );
+                            },
                           )
                           .toList(),
                     ),
@@ -205,6 +226,15 @@ class HomePage extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               leading: const CircleAvatar(
                                 child: Icon(QingheIcons.request_quote_outlined),
+                              ),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => AnalyticsDetailPage(
+                                    kind: AnalyticsDetailKind.reimbursements,
+                                    period: period,
+                                  ),
+                                ),
                               ),
                               title: Text(
                                 entry.description.isEmpty
@@ -319,10 +349,15 @@ class HomePage extends StatelessWidget {
 }
 
 class _BudgetOverview extends StatelessWidget {
-  const _BudgetOverview({required this.budget, required this.spent});
+  const _BudgetOverview({
+    required this.budget,
+    required this.spent,
+    required this.onTap,
+  });
 
   final Budget budget;
   final int spent;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -330,6 +365,7 @@ class _BudgetOverview extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassPanel(
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -363,85 +399,273 @@ class _BudgetOverview extends StatelessWidget {
   }
 }
 
+List<LedgerEntry> _latestEntries(List<LedgerEntry> entries, int limit) {
+  final result = <LedgerEntry>[];
+  for (final entry in entries) {
+    var insertAt = result.indexWhere((item) => entry.date.isAfter(item.date));
+    if (insertAt < 0) insertAt = result.length;
+    if (insertAt < limit) {
+      result.insert(insertAt, entry);
+      if (result.length > limit) result.removeLast();
+    } else if (result.length < limit) {
+      result.add(entry);
+    }
+  }
+  return result;
+}
+
 class _BalanceHero extends StatelessWidget {
   const _BalanceHero({
     required this.balance,
     required this.expense,
     required this.income,
     required this.onAdd,
+    required this.onTap,
   });
 
   final int balance;
   final int expense;
   final int income;
   final VoidCallback onAdd;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('净资产余额', style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 8),
-        AnimatedMoneyText(
-          balance,
-          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1.5,
-              ),
+    final scheme = Theme.of(context).colorScheme;
+    return RepaintBoundary(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(28),
+          child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .025),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        const SizedBox(height: 22),
-        Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                '本月结余\n${moneyText(income - expense)}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  height: 1.5,
-                ),
+            Container(
+              width: 34,
+              height: 3,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(99),
               ),
             ),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(QingheIcons.add_rounded),
-              label: const Text('记一笔'),
+            const SizedBox(height: 14),
+            Text('净资产余额', style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 6),
+            MoneyText(
+              balance,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.8,
+                  ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '本月结余  ${moneyText(income - expense)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(QingheIcons.add_rounded, size: 18),
+                  label: const Text('记一笔'),
+                ),
+              ],
             ),
           ],
         ),
-      ],
+          ),
+        ),
+      ),
     );
+  }
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: .52),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Theme.of(context)
-                .colorScheme
-                .primaryContainer
-                .withValues(alpha: .82),
-            Theme.of(context).colorScheme.surface.withValues(alpha: .96),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: .07),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+}
+
+class _MonthlyFlowStrip extends StatelessWidget {
+  const _MonthlyFlowStrip({
+    required this.expense,
+    required this.income,
+    required this.onExpenseTap,
+    required this.onIncomeTap,
+  });
+
+  final int expense;
+  final int income;
+  final VoidCallback onExpenseTap;
+  final VoidCallback onIncomeTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: _FlowInlineItem(
+              icon: QingheIcons.expense,
+              label: '本月支出',
+              value: expense,
+              color: const Color(0xFFD95F59),
+              onTap: onExpenseTap,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 36,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          Expanded(
+            child: _FlowInlineItem(
+              icon: QingheIcons.income,
+              label: '本月收入',
+              value: income,
+              color: const Color(0xFF287CC2),
+              onTap: onIncomeTap,
+            ),
           ),
         ],
       ),
-      child: content,
+    );
+  }
+}
+
+class _FlowInlineItem extends StatelessWidget {
+  const _FlowInlineItem({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final int value;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(
+          children: [
+            AnimatedMetricIcon(icon: icon, size: 18, color: color),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.labelSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    moneyText(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(QingheIcons.chevron_right, size: 14),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeEntryRow extends StatelessWidget {
+  const _HomeEntryRow({
+    required this.entry,
+    required this.categoryName,
+    required this.categoryIcon,
+    required this.onTap,
+  });
+
+  final LedgerEntry entry;
+  final String categoryName;
+  final String categoryIcon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = entry.type == EntryType.income;
+    final color = income ? const Color(0xFF287CC2) : const Color(0xFFD95F59);
+    final source = switch (entry.source) {
+      'wechat' => '微信',
+      'alipay' => '支付宝',
+      _ => null,
+    };
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        child: Row(
+          children: [
+            Icon(
+              iconFromName(categoryIcon),
+              size: 18,
+              color: color,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.description.isEmpty ? categoryName : entry.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    '${entry.date.month}/${entry.date.day}'
+                    '${source == null ? '' : ' · $source'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${income ? '+' : '-'}${moneyText(entry.amount)}',
+              style: TextStyle(fontWeight: FontWeight.w900, color: color),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

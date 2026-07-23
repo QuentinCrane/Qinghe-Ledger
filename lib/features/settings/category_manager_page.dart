@@ -14,7 +14,10 @@ class CategoryManagerPage extends StatefulWidget {
 }
 
 class _CategoryManagerPageState extends State<CategoryManagerPage> {
+  static const int _tagPageSize = 18;
+
   EntryType type = EntryType.expense;
+  int tagPage = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +32,24 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       }
     }
     final sortedTags = tagCounts.entries.toList()
-      ..sort((left, right) => right.value.compareTo(left.value));
+      ..sort((left, right) {
+        final byCount = right.value.compareTo(left.value);
+        return byCount == 0 ? left.key.compareTo(right.key) : byCount;
+      });
+    final tagPageCount = sortedTags.isEmpty
+        ? 1
+        : (sortedTags.length / _tagPageSize).ceil();
+    final resolvedTagPage = tagPage.clamp(0, tagPageCount - 1);
+    final tagStart = resolvedTagPage * _tagPageSize;
+    final pageTags = sortedTags
+        .skip(tagStart)
+        .take(_tagPageSize)
+        .toList(growable: false);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '分类与标签',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -123,7 +138,13 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
             icon: const Icon(QingheIcons.addCircle),
             label: Text('新增${type == EntryType.expense ? '支出' : '收入'}分类'),
           ),
-          const SectionHeader('标签使用情况'),
+          const SizedBox(height: 18),
+          const CompactSectionTitle(
+            title: '标签使用情况',
+            infoTitle: '标签如何管理？',
+            infoMessage: '标签直接保存在流水中，不维护独立主表。这里按使用次数分页展示；如需删除某个标签，请编辑使用该标签的流水。',
+          ),
+          const SizedBox(height: 8),
           if (sortedTags.isEmpty)
             const GlassPanel(
               child: Center(
@@ -133,26 +154,59 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
           else
             GlassPanel(
               padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: sortedTags
-                    .map(
-                      (entry) => Chip(
-                        avatar: CircleAvatar(
-                          child: Text('${entry.value}'),
+              child: Column(
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: pageTags
+                        .map(
+                          (entry) => Chip(
+                            avatar: CircleAvatar(
+                              child: Text('${entry.value}'),
+                            ),
+                            label: Text(entry.key),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  if (tagPageCount > 1) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: '上一页',
+                          onPressed: resolvedTagPage == 0
+                              ? null
+                              : () => setState(() => tagPage = resolvedTagPage - 1),
+                          icon: const Icon(QingheIcons.chevron_left),
                         ),
-                        label: Text(entry.key),
-                      ),
-                    )
-                    .toList(),
+                        Expanded(
+                          child: Text(
+                            '第 ${resolvedTagPage + 1} / $tagPageCount 页 · '
+                            '共 ${sortedTags.length} 个标签',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '下一页',
+                          onPressed: resolvedTagPage >= tagPageCount - 1
+                              ? null
+                              : () => setState(() => tagPage = resolvedTagPage + 1),
+                          icon: const Icon(QingheIcons.chevron_right),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
             ),
-          const SectionHeader('管理规则'),
-          const GlassPanel(
-            child: Text(
-              '内置分类用于保证旧备份和默认统计口径稳定，因此不能删除。自定义分类在仍被流水、预算小项或预算模板使用时也不会被删除。标签直接保存在流水中，不维护独立主表；删除标签需要编辑对应流水。',
-            ),
+          const SizedBox(height: 18),
+          const CompactSectionTitle(
+            title: '管理规则',
+            infoTitle: '为什么有些分类不能删除？',
+            infoMessage: '内置分类用于保证旧备份和默认统计口径稳定。自定义分类若仍被流水、预算小项或预算模板引用，也会被保护，避免数据出现悬空引用。',
           ),
         ],
       ),

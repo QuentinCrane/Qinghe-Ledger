@@ -33,9 +33,9 @@ SOFTWARE.''';
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '鸣谢与开源许可',
           style: TextStyle(fontWeight: FontWeight.w900),

@@ -16,9 +16,9 @@ class BudgetTemplatesPage extends StatelessWidget {
     final templates = [...store.budgetTemplates]
       ..sort((left, right) => right.createdAt.compareTo(left.createdAt));
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '预算模板',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -336,9 +336,9 @@ class _BudgetTemplateEditorPageState extends State<BudgetTemplateEditorPage> {
         .where((category) => category.type == EntryType.expense)
         .toList();
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text(widget.existing == null ? '新建预算模板' : '编辑预算模板'),
         actions: [
           TextButton(onPressed: _save, child: const Text('保存')),

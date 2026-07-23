@@ -1,19 +1,20 @@
 Qinghe offline static check
 ================================
-[PASS] Required project files present (43)
+[PASS] Required project files present (46)
 [PASS] pubspec.yaml parsed and core dependency versions verified
 [PASS] Valora-derived lockfile baseline verified
 [PASS] Android XML parsed successfully (11 files)
 [PASS] Android toolchain versions match the Valora baseline
-[PASS] Dart/Java delimiter and string scan passed (46 Dart, 4 Java)
+[PASS] Dart/Java delimiter and string scan passed (48 Dart, 4 Java)
 [PASS] All relative Dart imports resolve
 [PASS] Launcher resources and privacy manifest settings verified
 [PASS] Core money, rollback, import and atomic-write safety markers present
-[PASS] Major Qinghe feature pages present (26)
-[PASS] Embedded Phosphor subset verified (124 glyphs; no Material icon references)
+[PASS] Major Qinghe feature pages present (28)
+[PASS] Embedded Phosphor subset verified (237 glyphs; no Material icon references)
+[PASS] 1.7 filters, import guide, targeted analytics, pagination and flat visuals verified
 [PASS] Feature matrix and original-repository audit cover restored, removed and bounded capabilities
 [PASS] Source tests cover rollback, period filtering, schema preferences, settlement and analytics
 [PASS] No TODO/FIXME/unimplemented placeholders in runtime source
 [PASS] README final report references resolve to real files
 --------------------------------
-passes=15 warnings=0 failures=0
+passes=16 warnings=0 failures=0

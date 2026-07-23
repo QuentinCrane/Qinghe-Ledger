@@ -44,9 +44,9 @@ class ReportDetailPage extends StatelessWidget {
     final peakHour = stats['peakHourStr']?.toString();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '报告详情',
           style: TextStyle(fontWeight: FontWeight.w900),

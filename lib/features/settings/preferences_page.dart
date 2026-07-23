@@ -19,9 +19,9 @@ class PreferencesPage extends StatelessWidget {
         .toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '记账与分析偏好',
           style: TextStyle(fontWeight: FontWeight.w900),

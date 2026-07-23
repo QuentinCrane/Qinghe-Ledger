@@ -59,9 +59,9 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '生成财务报告',
           style: TextStyle(fontWeight: FontWeight.w900),

@@ -36,22 +36,19 @@ qinghe_ledger.bak   // 提交期间的旧快照
 Flutter 调用：
 
 ```text
-PlatformStorage.exportFile(exportJson())  // Android 层写入压缩 QHB
+PlatformStorage.exportFile(exportJson())
 ```
 
 Android 使用 `ACTION_CREATE_DOCUMENT`：
 
 - 用户选择保存位置；
-- 默认 MIME 为 `application/octet-stream`；
-- JSON 在 Android 原生层使用 GZIP 压缩；
+- MIME 为 `application/json`；
 - 不需要传统存储权限；
-- 默认文件名 `qinghe-ledger-backup.qhb`。
-
-`.qhb` 不是私有二进制数据库：解压后仍是带 `schemaVersion` 的 UTF-8 JSON，便于迁移、兼容和故障恢复。
+- 默认文件名 `qinghe-ledger-backup.json`。
 
 ## 4. 导入
 
-Android 使用 `ACTION_OPEN_DOCUMENT` 读取文件；若检测到 GZIP 文件头则先解压，否则按旧版纯 JSON 读取。Flutter 层随后执行：
+Android 使用 `ACTION_OPEN_DOCUMENT` 读取 JSON 字符串，Flutter 层执行：
 
 1. `jsonDecode`；
 2. 检测 `schemaVersion`；
@@ -70,7 +67,7 @@ Android 使用 `ACTION_OPEN_DOCUMENT` 读取文件；若检测到 GZIP 文件头
 {
   "schemaVersion": 6,
   "meta": {
-    "version": "1.0.0",
+    "version": "1.7.0",
     "exportDate": "2026-07-23T00:00:00.000Z",
     "platform": "mobile",
     "moneyUnit": "cent"

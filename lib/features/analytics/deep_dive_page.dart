@@ -11,10 +11,19 @@ import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
 import 'deep_dive_engine.dart';
 
-enum _DeepDiveSection { overview, behavior, risk, quality }
+enum DeepDiveSection { overview, behavior, risk, quality }
 
 class DeepDiveAnalyticsPage extends StatefulWidget {
-  const DeepDiveAnalyticsPage({super.key});
+  const DeepDiveAnalyticsPage({
+    super.key,
+    this.initialStart,
+    this.initialEnd,
+    this.initialSection = DeepDiveSection.overview,
+  });
+
+  final DateTime? initialStart;
+  final DateTime? initialEnd;
+  final DeepDiveSection initialSection;
 
   @override
   State<DeepDiveAnalyticsPage> createState() => _DeepDiveAnalyticsPageState();
@@ -29,15 +38,17 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
   final Set<String> sourceIds = <String>{};
   bool useNetExpense = true;
   bool preferencesApplied = false;
-  _DeepDiveSection section = _DeepDiveSection.overview;
+  late DeepDiveSection section;
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
-    start = DateTime(now.year, now.month - 2, 1);
-    end = DateTime(now.year, now.month + 1)
-        .subtract(const Duration(microseconds: 1));
+    start = widget.initialStart ?? DateTime(now.year, now.month - 2, 1);
+    end = widget.initialEnd ??
+        DateTime(now.year, now.month + 1)
+            .subtract(const Duration(microseconds: 1));
+    section = widget.initialSection;
   }
 
   @override
@@ -46,9 +57,11 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
     if (preferencesApplied) return;
     final store = LedgerScope.read(context);
     final now = DateTime.now();
-    start = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: store.analyticsRangeDays - 1));
-    end = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+    if (widget.initialStart == null && widget.initialEnd == null) {
+      start = DateTime(now.year, now.month, now.day)
+          .subtract(Duration(days: store.analyticsRangeDays - 1));
+      end = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+    }
     useNetExpense = store.analyticsUseNetExpense;
     preferencesApplied = true;
   }
@@ -87,9 +100,9 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
       ..sort();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '高级分析工作台',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -154,19 +167,19 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
             child: KeyedSubtree(
               key: ValueKey(section),
               child: switch (section) {
-                _DeepDiveSection.overview => _OverviewSection(
+                DeepDiveSection.overview => _OverviewSection(
                     snapshot: snapshot,
                     store: store,
                   ),
-                _DeepDiveSection.behavior => _BehaviorSection(
+                DeepDiveSection.behavior => _BehaviorSection(
                     snapshot: snapshot,
                     store: store,
                   ),
-                _DeepDiveSection.risk => _RiskSection(
+                DeepDiveSection.risk => _RiskSection(
                     snapshot: snapshot,
                     store: store,
                   ),
-                _DeepDiveSection.quality => _QualitySection(
+                DeepDiveSection.quality => _QualitySection(
                     snapshot: snapshot,
                   ),
               },
@@ -260,34 +273,46 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selectedCount = walletIds.length +
+        categoryIds.length +
+        tags.length +
+        sourceIds.length;
+    final dateLabel = '${_date(start)} — ${_date(end)}';
     return GlassPanel(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        leading: const Icon(QingheIcons.tune_rounded, size: 20),
+        title: const Text(
+          '分析范围与口径',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+        subtitle: Text(
+          '$dateLabel · ${useNetExpense ? '净支出' : '原始支出'}'
+          '${selectedCount == 0 ? '' : ' · $selectedCount 个筛选'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InfoIconButton(
+              title: '分析范围与口径',
+              message: '日期决定分析区间；净支出会扣除报销和平台退款，原始支出保留消费发生时的完整金额。钱包、分类、标签与来源可以多选。',
+              iconSize: 13,
+            ),
+            SizedBox(width: 6),
+            Icon(QingheIcons.chevron_down, size: 16),
+          ],
+        ),
         children: [
-          Row(
-            children: [
-              const Icon(QingheIcons.tune_rounded, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  '分析范围与口径',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: onReset,
-                icon: const Icon(QingheIcons.restart_alt_rounded, size: 18),
-                label: const Text('重置'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
                 child: _DateButton(
-                  label: '开始日期',
+                  label: '开始',
                   value: start,
                   onChanged: onStartChanged,
                   firstDate: DateTime(2000),
@@ -297,11 +322,9 @@ class _FilterPanel extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _DateButton(
-                  label: '结束日期',
+                  label: '结束',
                   value: end,
-                  onChanged: (value) => onEndChanged(
-                    DateTime(value.year, value.month, value.day, 23, 59, 59, 999),
-                  ),
+                  onChanged: onEndChanged,
                   firstDate: start,
                   lastDate: DateTime(2100),
                 ),
@@ -309,80 +332,90 @@ class _FilterPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              ActionChip(
+                label: const Text('近30天'),
+                onPressed: () {
+                  final today = DateTime.now();
+                  onEndChanged(DateTime(today.year, today.month, today.day, 23, 59, 59, 999));
+                  onStartChanged(DateTime(today.year, today.month, today.day).subtract(const Duration(days: 29)));
+                },
+              ),
+              ActionChip(
+                label: const Text('近3个月'),
+                onPressed: () {
+                  final today = DateTime.now();
+                  onEndChanged(DateTime(today.year, today.month, today.day, 23, 59, 59, 999));
+                  onStartChanged(DateTime(today.year, today.month - 3, today.day));
+                },
+              ),
+              ActionChip(
+                label: const Text('今年'),
+                onPressed: () {
+                  final today = DateTime.now();
+                  onStartChanged(DateTime(today.year));
+                  onEndChanged(DateTime(today.year, 12, 31, 23, 59, 59, 999));
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: true, label: Text('净支出口径')),
-              ButtonSegment(value: false, label: Text('原始支出口径')),
+              ButtonSegment(value: true, label: Text('净支出')),
+              ButtonSegment(value: false, label: Text('原始支出')),
             ],
             selected: {useNetExpense},
             onSelectionChanged: (values) => onNetChanged(values.first),
           ),
-          if (wallets.length > 1) ...[
-            const SizedBox(height: 12),
-            _FilterWrap(
-              title: '钱包',
-              children: wallets
-                  .map(
-                    (wallet) => FilterChip(
-                      label: Text(wallet.name),
-                      selected: walletIds.contains(wallet.id),
-                      onSelected: (_) => onWalletChanged(wallet.id),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
           const SizedBox(height: 12),
           _FilterWrap(
-            title: '支出分类',
-            children: categories
-                .where((category) => category.type == EntryType.expense)
-                .map(
-                  (category) => FilterChip(
-                    avatar: Icon(iconFromName(category.icon), size: 16),
-                    label: Text(category.name),
-                    selected: categoryIds.contains(category.id),
-                    onSelected: (_) => onCategoryChanged(category.id),
-                  ),
-                )
-                .toList(),
+            title: '钱包',
+            values: wallets.map((wallet) => (wallet.id, wallet.name)).toList(),
+            selected: walletIds,
+            onChanged: onWalletChanged,
           ),
-          if (allSources.length > 1 ||
-              (allSources.isNotEmpty && allSources.first != 'manual')) ...[
-            const SizedBox(height: 12),
-            _FilterWrap(
-              title: '流水来源',
-              children: allSources
-                  .map(
-                    (source) => FilterChip(
-                      label: Text(_sourceLabel(source)),
-                      selected: sourceIds.contains(source),
-                      onSelected: (_) => onSourceChanged(source),
-                    ),
-                  )
-                  .toList(),
+          _FilterWrap(
+            title: '分类',
+            values: categories.map((category) => (category.id, category.name)).toList(),
+            selected: categoryIds,
+            onChanged: onCategoryChanged,
+          ),
+          _FilterWrap(
+            title: '来源',
+            values: allSources.map((source) => (source, _sourceLabel(source))).toList(),
+            selected: sourceIds,
+            onChanged: onSourceChanged,
+          ),
+          _FilterWrap(
+            title: '标签',
+            values: allTags.map((tag) => (tag, tag)).toList(),
+            selected: tags,
+            onChanged: onTagChanged,
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onReset,
+              icon: const Icon(QingheIcons.restart_alt_rounded, size: 17),
+              label: const Text('重置全部筛选'),
             ),
-          ],
-          if (allTags.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _FilterWrap(
-              title: '标签（满足任一）',
-              children: allTags
-                  .map(
-                    (tag) => FilterChip(
-                      label: Text(tag),
-                      selected: tags.contains(tag),
-                      onSelected: (_) => onTagChanged(tag),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
+          ),
         ],
       ),
     );
   }
+
+  static String _sourceLabel(String source) => switch (source) {
+        'wechat' => '微信支付',
+        'alipay' => '支付宝',
+        'manual' => '手动记账',
+        _ => source,
+      };
 }
 
 class _DateButton extends StatelessWidget {
@@ -431,32 +464,64 @@ class _DateButton extends StatelessWidget {
 }
 
 class _FilterWrap extends StatelessWidget {
-  const _FilterWrap({required this.title, required this.children});
+  const _FilterWrap({
+    required this.title,
+    required this.values,
+    required this.selected,
+    required this.onChanged,
+  });
 
   final String title;
-  final List<Widget> children;
+  final List<(String, String)> values;
+  final Set<String> selected;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 6),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: children
-                .map(
-                  (child) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: child,
-                  ),
-                )
-                .toList(),
+    if (values.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (selected.isNotEmpty)
+                Text(
+                  '${selected.length}项',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: values.map((value) {
+                final isSelected = selected.contains(value.$1);
+                return Padding(
+                  padding: const EdgeInsets.only(right: 7),
+                  child: FilterChip(
+                    selected: isSelected,
+                    showCheckmark: false,
+                    label: Text(value.$2),
+                    onSelected: (_) => onChanged(value.$1),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -559,18 +624,18 @@ class _InlineMetric extends StatelessWidget {
 class _SectionSelector extends StatelessWidget {
   const _SectionSelector({required this.value, required this.onChanged});
 
-  final _DeepDiveSection value;
-  final ValueChanged<_DeepDiveSection> onChanged;
+  final DeepDiveSection value;
+  final ValueChanged<DeepDiveSection> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<_DeepDiveSection>(
+    return SegmentedButton<DeepDiveSection>(
       showSelectedIcon: false,
       segments: const [
-        ButtonSegment(value: _DeepDiveSection.overview, label: Text('总览')),
-        ButtonSegment(value: _DeepDiveSection.behavior, label: Text('行为')),
-        ButtonSegment(value: _DeepDiveSection.risk, label: Text('风险')),
-        ButtonSegment(value: _DeepDiveSection.quality, label: Text('质量')),
+        ButtonSegment(value: DeepDiveSection.overview, label: Text('总览')),
+        ButtonSegment(value: DeepDiveSection.behavior, label: Text('行为')),
+        ButtonSegment(value: DeepDiveSection.risk, label: Text('风险')),
+        ButtonSegment(value: DeepDiveSection.quality, label: Text('质量')),
       ],
       selected: {value},
       onSelectionChanged: (values) => onChanged(values.first),
@@ -621,22 +686,38 @@ class _OverviewSection extends StatelessWidget {
             ),
           ],
         ),
+        const SectionHeader('现金流桥'),
+        GlassPanel(
+          child: CashFlowBridgeChart(
+            income: snapshot.income,
+            expense: snapshot.grossExpense,
+            reimbursed: snapshot.reimbursed,
+          ),
+        ),
         const SectionHeader('收支趋势'),
         GlassPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '长区间自动按月聚合，短区间按日展示；拖动图表查看节点。',
-                style: Theme.of(context).textTheme.bodySmall,
+              const CompactSectionTitle(
+                title: '趋势曲线',
+                infoTitle: '趋势聚合',
+                infoMessage: '短区间按日展示，长区间自动按月聚合；拖动图表可以查看每个节点。',
               ),
               const SizedBox(height: 12),
-              InteractiveTrendChart(series: snapshot.series, height: 260),
+              InteractiveTrendChart(series: snapshot.series, height: 270),
             ],
           ),
         ),
+        const SectionHeader('累计现金流'),
+        GlassPanel(
+          child: CumulativeCashFlowChart(
+            series: snapshot.series,
+            height: 220,
+          ),
+        ),
         const SectionHeader('分类结构'),
-        _NamedAmountList(
+        _NamedAmountColumns(
           items: snapshot.categories,
           emptyText: '当前筛选范围内暂无支出分类数据',
         ),
@@ -646,7 +727,7 @@ class _OverviewSection extends StatelessWidget {
           emptyText: '当前筛选范围内暂无钱包支出数据',
         ),
         const SectionHeader('流水来源构成'),
-        _NamedAmountList(
+        _CompositionStrip(
           items: snapshot.sources,
           emptyText: '当前筛选范围内暂无来源数据',
         ),
@@ -675,7 +756,7 @@ class _BehaviorSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('星期分布'),
-        _DistributionCard(items: snapshot.weekdays),
+        _DistributionColumns(items: snapshot.weekdays),
         const SectionHeader('时段分布'),
         _DistributionCard(items: snapshot.dayParts),
         const SectionHeader('标签交叉分析'),
@@ -841,6 +922,193 @@ class _QualitySection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _NamedAmountColumns extends StatelessWidget {
+  const _NamedAmountColumns({required this.items, required this.emptyText});
+
+  final List<NamedAmount> items;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return GlassPanel(child: Center(child: Text(emptyText)));
+    final visible = items.take(8).toList(growable: false);
+    final maximum = max(1, visible.map((item) => item.amount).reduce(max));
+    return GlassPanel(
+      child: SizedBox(
+        height: 210,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: visible.map((item) {
+            final ratio = item.amount / maximum;
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      moneyText(item.amount),
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    const SizedBox(height: 5),
+                    AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 420),
+                      height: 22 + 105 * ratio,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary
+                            .withValues(alpha: .25 + ratio * .65),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(9),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompositionStrip extends StatelessWidget {
+  const _CompositionStrip({required this.items, required this.emptyText});
+
+  final List<NamedAmount> items;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return GlassPanel(child: Center(child: Text(emptyText)));
+    final total = items.fold<int>(0, (sum, item) => sum + item.amount);
+    final colors = AnalyticsPalette.categories;
+    return GlassPanel(
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: SizedBox(
+              height: 18,
+              child: Row(
+                children: List.generate(items.length, (index) {
+                  final item = items[index];
+                  return Expanded(
+                    flex: max(1, item.amount),
+                    child: ColoredBox(color: colors[index % colors.length]),
+                  );
+                }),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...List.generate(items.length, (index) {
+            final item = items[index];
+            final share = total <= 0 ? 0.0 : item.amount / total;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: colors[index % colors.length],
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(item.label)),
+                  Text('${(share * 100).toStringAsFixed(1)}%'),
+                  const SizedBox(width: 8),
+                  Text(
+                    moneyText(item.amount),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _DistributionColumns extends StatelessWidget {
+  const _DistributionColumns({required this.items});
+
+  final List<DistributionBucket> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final maximum = max(
+      1,
+      items.fold<int>(0, (value, item) => max(value, item.amount)),
+    );
+    return GlassPanel(
+      child: SizedBox(
+        height: 190,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: items.map((item) {
+            final ratio = item.amount / maximum;
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text('${item.count}', style: Theme.of(context).textTheme.labelSmall),
+                    const SizedBox(height: 5),
+                    Container(
+                      width: 5,
+                      height: 18 + 88 * ratio,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    Transform.translate(
+                      offset: const Offset(0, -3),
+                      child: Container(
+                        width: 13,
+                        height: 13,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(item.label, style: Theme.of(context).textTheme.labelSmall),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
     );
   }
 }

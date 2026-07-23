@@ -41,6 +41,7 @@ def check_required_files() -> None:
         'lib/state/ledger_store.dart',
         'lib/features/analytics/deep_dive_engine.dart',
         'lib/features/analytics/deep_dive_page.dart',
+        'lib/features/analytics/analytics_detail_page.dart',
         'lib/features/reports/report_composer_page.dart',
         'lib/features/reports/report_detail_page.dart',
         'lib/features/settings/preferences_page.dart',
@@ -63,6 +64,8 @@ def check_required_files() -> None:
         'docs/19_Phosphor图标系统桌面图标与许可.md',
         'docs/20_微信支付宝流水导入实施计划与验收报告.md',
         'docs/21_Phosphor内置图标迁移与验收.md',
+        'docs/22_导入设置性能与备份优化.md',
+        'docs/23_流水筛选分析跳转与纯色视觉重构.md',
         'assets/fonts/QinghePhosphor-Regular-subset.ttf',
         'assets/fonts/QinghePhosphor-Bold-subset.ttf',
         'assets/fonts/QinghePhosphor-Fill-subset.ttf',
@@ -100,8 +103,8 @@ def check_yaml() -> None:
     required_families = {'QinghePhosphorRegular', 'QinghePhosphorBold', 'QinghePhosphorFill'}
     if not required_families.issubset(families):
         error('Embedded Phosphor font families are not fully registered')
-    if 'liquid_glass_easy' in deps:
-        error('liquid_glass_easy should be removed after the low-performance rendering refactor')
+    if deps.get('liquid_glass_easy') != '2.0.1':
+        error('liquid_glass_easy is not pinned to 2.0.1')
     sdk = pubspec.get('environment', {}).get('sdk', '')
     if sdk != '>=3.3.0 <4.0.0':
         warn(f'pubspec SDK range differs from Valora pubspec: {sdk}')
@@ -110,8 +113,8 @@ def check_yaml() -> None:
 
 def check_lockfile() -> None:
     text = (ROOT / 'pubspec.lock').read_text(encoding='utf-8')
-    if 'liquid_glass_easy:' in text:
-        error('pubspec.lock still contains the removed liquid_glass_easy package')
+    if not re.search(r'liquid_glass_easy:\s+dependency: "direct main".*?version: "2\.0\.1"', text, re.S):
+        error('pubspec.lock does not lock liquid_glass_easy 2.0.1')
     if 'dart: ">=3.10.0-0 <4.0.0"' not in text:
         warn('pubspec.lock Dart SDK marker differs from copied Valora baseline')
     else:
@@ -339,10 +342,12 @@ def check_feature_files() -> None:
         'features/analytics/analytics_page.dart',
         'features/analytics/deep_dive_engine.dart',
         'features/analytics/deep_dive_page.dart',
+        'features/analytics/analytics_detail_page.dart',
         'features/reports/report_composer_page.dart',
         'features/reports/report_detail_page.dart',
         'features/reports/reports_page.dart',
         'features/settings/settings_page.dart',
+        'features/settings/settings_hubs.dart',
         'features/settings/preferences_page.dart',
         'features/settings/category_manager_page.dart',
         'features/settings/data_health_page.dart',
@@ -402,7 +407,7 @@ def check_embedded_icons() -> None:
     counts = {name: data.get('glyphCount', 0) for name, data in manifest.get('families', {}).items()}
     if set(counts) != {'regular', 'bold', 'fill'} or any(value <= 0 for value in counts.values()):
         error(f'Icon subset family manifest is incomplete: {counts}')
-    if sum(counts.values()) > 160:
+    if sum(counts.values()) > 280:
         error(f'Icon subset unexpectedly large: {sum(counts.values())} glyphs')
     readme = (ROOT / 'README.md').read_text(encoding='utf-8')
     settings = (ROOT / 'lib/features/settings/acknowledgements_page.dart').read_text(encoding='utf-8')
@@ -410,6 +415,32 @@ def check_embedded_icons() -> None:
         error('Phosphor acknowledgement is missing from README or settings')
     if not direct_material and not package_refs and not ERRORS:
         ok(f'Embedded Phosphor subset verified ({sum(counts.values())} glyphs; no Material icon references)')
+
+
+def check_v17_interaction_and_visuals() -> None:
+    transactions = (ROOT / 'lib/features/transactions/transactions_page.dart').read_text(encoding='utf-8')
+    import_page = (ROOT / 'lib/features/import/statement_import_page.dart').read_text(encoding='utf-8')
+    analytics = (ROOT / 'lib/features/analytics/analytics_page.dart').read_text(encoding='utf-8')
+    detail = (ROOT / 'lib/features/analytics/analytics_detail_page.dart').read_text(encoding='utf-8')
+    deep_dive = (ROOT / 'lib/features/analytics/deep_dive_page.dart').read_text(encoding='utf-8')
+    category = (ROOT / 'lib/features/settings/category_manager_page.dart').read_text(encoding='utf-8')
+    runtime = '\n'.join(path.read_text(encoding='utf-8') for path in (ROOT / 'lib').rglob('*.dart'))
+    required = {
+        'amount filter': all(item in transactions for item in ('minimumAmount', 'maximumAmount', '_showAmountFilter')),
+        'filter launch row': all(item in transactions for item in ("label: '类型'", "label: '来源'", "label: '金额'", "label: '分类'", "label: '标签'")),
+        'transaction import entry': all(item in transactions for item in ('_ImportEntryBar', '_showImportGuide', 'StatementSource.wechat', 'StatementSource.alipay')),
+        'import quick ranges': all(item in import_page for item in ('最近 1 个月', '最近 3 个月', '最近 6 个月', '本年度')),
+        'fixed visible import guide': 'ExpansionTile' not in import_page[import_page.index('class _GuideCard'):import_page.index('class _FileSummary')],
+        'targeted analytics details': 'enum AnalyticsDetailKind' in detail and analytics.count('AnalyticsDetailKind.') >= 12,
+        'collapsed deep-dive filter': 'ExpansionTile' in deep_dive and '分析范围与口径' in deep_dive,
+        'tag pagination': '_tagPageSize = 18' in category and 'tagPageCount' in category,
+        'no decorative gradients': not any(item in runtime for item in ('LinearGradient(', 'RadialGradient(', 'SweepGradient(')),
+    }
+    for label, present in required.items():
+        if not present:
+            error(f'1.7 interaction/visual marker missing: {label}')
+    if all(required.values()):
+        ok('1.7 filters, import guide, targeted analytics, pagination and flat visuals verified')
 
 
 def check_documentation_consistency() -> None:
@@ -426,6 +457,8 @@ def check_documentation_consistency() -> None:
         '19_Phosphor图标系统桌面图标与许可.md',
         '20_微信支付宝流水导入实施计划与验收报告.md',
         '21_Phosphor内置图标迁移与验收.md',
+        '22_导入设置性能与备份优化.md',
+        '23_流水筛选分析跳转与纯色视觉重构.md',
     ))
     required_terms = [
         '预算模板', '预算结算', 'WidgetUpdater', 'Supabase',
@@ -497,6 +530,7 @@ def main() -> int:
     check_business_markers()
     check_feature_files()
     check_embedded_icons()
+    check_v17_interaction_and_visuals()
     check_documentation_consistency()
     check_test_coverage_markers()
     check_for_placeholders()

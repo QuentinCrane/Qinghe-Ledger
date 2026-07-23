@@ -18,9 +18,9 @@ class DataHealthPage extends StatelessWidget {
     final audit = DataHealthAudit.fromStore(store);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '数据健康与维护',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -119,7 +119,7 @@ class DataHealthPage extends StatelessWidget {
                 ListTile(
                   leading: const Icon(QingheIcons.file_upload_outlined),
                   title: const Text('立即导出完整备份'),
-                  subtitle: const Text('维护前建议先保存一份 JSON 备份'),
+                  subtitle: const Text('维护前建议先保存一份 .qinghe 完整备份'),
                   trailing: const Icon(QingheIcons.chevron_right_rounded),
                   onTap: () => _export(context),
                 ),

@@ -6,21 +6,12 @@ import '../../widgets/qinghe_widgets.dart';
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
-  static const appVersion = String.fromEnvironment(
-    'FLUTTER_BUILD_NAME',
-    defaultValue: '1.6.0',
-  );
-  static const appBuildNumber = String.fromEnvironment(
-    'FLUTTER_BUILD_NUMBER',
-    defaultValue: '160',
-  );
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '关于青荷记账',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -37,12 +28,8 @@ class AboutPage extends StatelessWidget {
                   width: 76,
                   height: 76,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF2F9A78), Color(0xFF8ED4B9)],
-                    ),
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(22),
                   ),
                   child: const Icon(
                     QingheIcons.eco_rounded,
@@ -58,7 +45,7 @@ class AboutPage extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 4),
-                const Text('Flutter 完整重写版 · $appVersion+$appBuildNumber'),
+                const Text('Flutter 完整重写版 · 1.7.0+170'),
                 const SizedBox(height: 12),
                 const Text(
                   'Android 优先、本地优先、无账号、无云端依赖。',
@@ -113,7 +100,7 @@ class AboutPage extends StatelessWidget {
                 ListTile(
                   leading: Icon(QingheIcons.storage_rounded),
                   title: Text('本地数据'),
-                  subtitle: Text('原子 JSON 文件写入与系统文件选择器备份'),
+                  subtitle: Text('原子版本化 JSON 内核与 .qinghe 专属备份'),
                 ),
                 ListTile(
                   leading: Icon(QingheIcons.blur_on_rounded),
@@ -135,7 +122,7 @@ class AboutPage extends StatelessWidget {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: '青荷记账',
-                    applicationVersion: '$appVersion+$appBuildNumber',
+                    applicationVersion: '1.1.0+110',
                     applicationLegalese: '本地优先的个人财务记录工具',
                   ),
                 ),
@@ -179,8 +166,7 @@ class _Principle extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(detail),
               ],

@@ -158,8 +158,8 @@
 根据用户提供的 `phosphor-icons(1).zip`，导航、操作、分析、报告、设置、导入和分类图标已统一替换为 Phosphor Icons。工程直接内置裁剪后的 Regular、Bold、Fill 字体子集，不再依赖第三方 Flutter 图标包。
 
 - 运行时代码中直接 Material `Icons.*` 引用：0；
-- 内置字形总数：124；
-- 自定义分类可选择 36 个经过筛选的财务相关图标；
+- 内置字形总数：237；
+- 自定义分类可选择 170 个经过筛选的财务与生活相关图标；
 - 旧分类 icon key 保持兼容；
 - README 与设置页鸣谢 https://phosphoricons.com；
 - 原始完整图标 ZIP、PNG、SVG 不进入交付包。

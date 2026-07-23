@@ -8,7 +8,7 @@ class AppIconPage extends StatelessWidget {
   const AppIconPage({super.key});
 
   static const _choices = <_LauncherIconChoice>[
-    _LauncherIconChoice('default', '青荷', '荷花轮廓与青绿色玻璃背景', 'assets/launcher_icons/default.png', QingheIcons.lotus),
+    _LauncherIconChoice('default', '青荷', '荷花轮廓与纯色青荷背景', 'assets/launcher_icons/default.png', QingheIcons.lotus),
     _LauncherIconChoice('leaf', '新叶', '更克制的绿色叶片', 'assets/launcher_icons/leaf.png', QingheIcons.leaf),
     _LauncherIconChoice('wallet', '钱包', '强调记账与资产管理', 'assets/launcher_icons/wallet.png', QingheIcons.wallet),
     _LauncherIconChoice('chart', '趋势', '突出分析与可视化', 'assets/launcher_icons/chart.png', QingheIcons.trend),
@@ -22,9 +22,9 @@ class AppIconPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('更换应用图标', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: ListView(

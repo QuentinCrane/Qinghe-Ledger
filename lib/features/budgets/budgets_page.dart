@@ -24,9 +24,9 @@ class BudgetsPage extends StatelessWidget {
       ..sort((left, right) => right.end.compareTo(left.end));
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '预算',
           style: TextStyle(fontWeight: FontWeight.w900),

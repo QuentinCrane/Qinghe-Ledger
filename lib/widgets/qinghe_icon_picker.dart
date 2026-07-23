@@ -15,6 +15,7 @@ class QingheIconPicker extends StatefulWidget {
 class _QingheIconPickerState extends State<QingheIconPicker> {
   final _search = TextEditingController();
   String query = '';
+  String group = '全部';
 
   @override
   void dispose() {
@@ -25,7 +26,13 @@ class _QingheIconPickerState extends State<QingheIconPicker> {
   @override
   Widget build(BuildContext context) {
     final normalized = query.trim().toLowerCase();
+    final groups = <String>{
+      '全部',
+      ...QingheIconCatalog.categoryChoices.map((choice) => choice.group),
+    }.toList();
     final choices = QingheIconCatalog.categoryChoices.where((choice) {
+      final matchesGroup = group == '全部' || choice.group == group;
+      if (!matchesGroup) return false;
       if (normalized.isEmpty) return true;
       return choice.label.toLowerCase().contains(normalized) ||
           choice.group.toLowerCase().contains(normalized) ||
@@ -55,8 +62,24 @@ class _QingheIconPickerState extends State<QingheIconPicker> {
           ),
         ),
         const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: groups.map((item) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 7),
+                child: ChoiceChip(
+                  label: Text(item),
+                  selected: group == item,
+                  onSelected: (_) => setState(() => group = item),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        const SizedBox(height: 8),
         Text(
-          '内置 ${QingheIconCatalog.categoryChoices.length} 个必要的 Phosphor 分类图标',
+          '内置 ${QingheIconCatalog.categoryChoices.length} 个 Phosphor 分类图标 · 当前 ${choices.length} 个',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),

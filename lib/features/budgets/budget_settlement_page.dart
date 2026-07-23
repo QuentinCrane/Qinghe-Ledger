@@ -16,9 +16,9 @@ class BudgetSettlementsPage extends StatelessWidget {
     final settlements = [...store.budgetSettlements]
       ..sort((left, right) => right.settledAt.compareTo(left.settledAt));
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '预算结算档案',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -134,9 +134,9 @@ class BudgetSettlementDetailPage extends StatelessWidget {
     final over = utilization > 1;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('结算详情'),
         actions: [
           IconButton(

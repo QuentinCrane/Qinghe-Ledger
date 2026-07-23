@@ -1,27 +1,30 @@
+## 1.7.0+170 — Compact filtering, targeted analytics and flat visual system
+
+- 流水页新增金额区间筛选，并将类型、来源、金额、分类、标签统一为一排可展开筛选按钮。
+- 微信/支付宝导入入口前移到流水页，下载步骤改为始终可见的编号路径；导入时间保留最近 1/3/6 个月、本年度和自定义日期。
+- 导入流水标题只保留交易对方，订单号继续用于去重但不显示在名称中。
+- 标签使用情况改为每页 18 个的分页展示。
+- Phosphor 分类选择器扩充到 170 个可选图标，字体子集共 237 个字形。
+- 分析卡片、图表、洞察、预算、报销和目标分别进入针对性的详情页面，不再全部跳往同一个工作台。
+- 高级分析的范围与口径默认折叠，保留紧凑摘要；星期分布改为棒棒糖图，继续提供趋势、现金流、构成、热力和风险等不同图形。
+- 首页最近流水缩减为 3 条并减少副信息；月度收入/支出使用同一行的紧凑布局，首页主要区域均可进入对应详情。
+- 移除运行时全部装饰性渐变：背景、首页主卡、分析主卡、关于页和数据柱均改为纯色层级；图表面积填充使用单色低透明度。
+- 主题 Surface 改为暖白/中性深灰，避免页面底部出现纯黑或大面积青绿色染色。
+
+## 1.6.0+160 — Import wizard, settings hierarchy and performance stabilization
+
+- Statement import is now a four-step wizard with source guidance, date-range selection, import rules and paginated record review.
+- Import review shows 20 records per page instead of rendering the entire statement at once.
+- Settings home is reduced to five primary categories with dedicated second-level pages.
+- Analytics cards and section headers now expose detail navigation.
+- Home balance hero no longer depends on real-time liquid-glass capture.
+- Replaced list-wide BackdropFilter surfaces with low-cost opaque/translucent Material surfaces.
+- Floating add action moved from center-docked to bottom-right to avoid covering the budget tab.
+- Reduced typography scale across titles, body text and labels.
+- Backup default extension changed to `.qinghe`; payload remains versioned JSON and old JSON files remain importable.
+- Removed private signing and local SDK files from the delivery artifact.
+
 # Changelog
-
-## 1.6.0+160 — 导入、设置层级与低性能设备优化
-
-### 导入与备份
-
-- 流水预览改为按日期嵌套、每页 12 条的分页展示，避免一次构建全部记录；
-- 可选择导入起止日期，范围外流水会明确计入跳过数量；
-- 默认备份改为 gzip 压缩的 `.qhb` 文件，底层仍为可迁移的版本化 JSON，并继续兼容旧 `.json` 备份。
-
-### 页面结构与交互
-
-- 设置页改为“账本与数据、外观与交互、备份与恢复、帮助与维护”四个一级分类，并使用统一二级页面；
-- 分析页主要卡片、指标和图表区域均可进入高级分析；
-- 首页新增稳定的余额卡与数字过渡动画，统计图标和进度条补充轻量加载动画；
-- 缩小全局标题、正文与导航字号，降低界面拥挤感；
-- 新增全局低成本背景，修复透明页面底部偶发黑色背景。
-
-### 性能与导航
-
-- 移除 `liquid_glass_easy`、实时背景采样与大面积模糊；
-- 将底部中央悬浮按钮移到右下方，避免遮挡“预算”导航入口；
-- 减少滚动列表中的透明叠层和重绘范围，改善旧设备滑动性能；
-- 首页顶部卡片不再依赖液态玻璃捕获，降低卡片加载失败概率。
 
 ## 1.5.0+150 — Embedded Phosphor icon subset
 

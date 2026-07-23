@@ -1443,7 +1443,7 @@ class LedgerStore extends ChangeNotifier {
   Map<String, dynamic> toJsonMap() => {
         'schemaVersion': 6,
         'meta': {
-          'version': '1.0.0',
+          'version': '1.7.0',
           'exportDate': DateTime.now().toIso8601String(),
           'platform': 'mobile',
           'moneyUnit': 'cent',

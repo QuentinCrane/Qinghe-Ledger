@@ -2,7 +2,7 @@
 
 ## 当前版本
 
-`1.6.0+160`
+`1.7.0+170`
 
 ## 必读文件
 
@@ -21,8 +21,8 @@
 - 使用用户提供的 Phosphor Icons 2.1 ZIP；
 - 移除第三方 `phosphoricons_flutter` 依赖；
 - 全部 Feature 页面统一通过 `QingheIcons` 使用图标；
-- 内置 Regular 108、Bold 11、Fill 5，共 124 个字形；
-- 自定义分类提供 36 个必要图标的搜索选择器；
+- 内置 Regular 221、Bold 11、Fill 5，共 237 个字形；
+- 自定义分类提供 170 个财务与生活图标的搜索选择器；
 - README 与设置页鸣谢 https://phosphoricons.com；
 - 完整 ZIP、无关 PNG/SVG 未进入工程。
 
@@ -49,3 +49,22 @@
 - Linux/macOS：`build_android.sh`
 
 当前沙盒无 Flutter/Dart/Android SDK，未实际生成 APK；请在能够编译 Valora 的本机环境执行构建脚本。
+
+## 体验优化基线
+
+- 导入：四步向导、日期范围、分页记录审查；
+- 设置：一级分类与二级页面；
+- 分析：卡片和分区均提供详情入口；
+- 性能：取消列表内实时模糊和首页实时液态玻璃；
+- 导航：新增按钮移到右下角；
+- 备份：`.qinghe` 专属扩展名，内部为带 Schema 版本的 JSON。
+
+
+## 1.7.0 本轮交互与视觉
+
+- 流水金额筛选和五类展开式筛选按钮；
+- 导入快捷日期、分页记录、直观编号下载引导；
+- 标签分页和大幅扩充的 Phosphor 分类图标；
+- 分析模块针对性详情页面与折叠高级筛选；
+- 首页信息密度与跳转重构；
+- 全局纯色中性 Surface，运行时不含 LinearGradient/RadialGradient/SweepGradient。

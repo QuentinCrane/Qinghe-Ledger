@@ -189,8 +189,6 @@ class StatementImportOptions {
     required this.affectsBalance,
     required this.duplicatePolicy,
     required this.batchNote,
-    this.startDate,
-    this.endDate,
   });
 
   final String walletId;
@@ -205,8 +203,6 @@ class StatementImportOptions {
   final bool affectsBalance;
   final DuplicatePolicy duplicatePolicy;
   final String batchNote;
-  final DateTime? startDate;
-  final DateTime? endDate;
 }
 
 class StatementImportPreview {
@@ -215,12 +211,10 @@ class StatementImportPreview {
     required this.duplicateCount,
     required this.invalidCount,
     required this.excludedNeutralCount,
-    required this.excludedDateCount,
   });
 
   final List<LedgerEntry> entries;
   final int duplicateCount;
   final int invalidCount;
   final int excludedNeutralCount;
-  final int excludedDateCount;
 }

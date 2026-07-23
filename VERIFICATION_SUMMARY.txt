@@ -1,0 +1,16 @@
+Qinghe Ledger Flutter 1.7.0 verification
+========================================
+version=1.7.0+170
+baseline=user uploaded Qinghe-Ledger-Flutter.zip via 1.6.0 optimized branch
+static_checks=16 passed, 0 warnings, 0 failures
+markdown_links=31 checked, 0 failures
+runtime_decorative_gradients=0
+phosphor_embedded_glyphs=237
+phosphor_category_picker_choices=170
+material_icon_refs=0
+flutter_dart_files=48
+flutter_dart_lines=25673
+numbered_docs=24
+flutter_compile=not executed; Flutter/Dart/complete Android SDK unavailable in sandbox
+archive_integrity=verified after packaging
+extracted_checksum_validation=verified after packaging

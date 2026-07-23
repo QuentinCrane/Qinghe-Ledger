@@ -39,9 +39,9 @@ class _ReportsPageState extends State<ReportsPage> {
     final reports = _filteredReports(store.reports);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '报告中心',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -572,9 +572,9 @@ class _ReportComparisonPage extends StatelessWidget {
       ..sort((a, b) => b.right.compareTo(a.right));
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '报告对比',
           style: TextStyle(fontWeight: FontWeight.w900),

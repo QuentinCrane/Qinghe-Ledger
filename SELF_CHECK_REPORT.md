@@ -235,9 +235,9 @@ build_windows.bat
 - 输入来源：用户提供的 `phosphor-icons(1).zip`；
 - 运行时依赖：已移除 `phosphoricons_flutter`；
 - Material Icons：`lib/` 中直接引用为 0；
-- 内置字形：Regular 108、Bold 11、Fill 5，共 124；
+- 内置字形：Regular 221、Bold 11、Fill 5，共 237；
 - 字体文件总大小约 40 KB；
-- 自定义分类：36 个财务相关图标，可搜索、选择并保持旧 key 兼容；
+- 自定义分类：170 个财务与生活相关图标，可搜索、选择并保持旧 key 兼容；
 - 鸣谢：README 与设置页均展示 `https://phosphoricons.com`；
 - 许可：保留 MIT License 与逐字形清单。
 
@@ -248,21 +248,22 @@ build_windows.bat
 ```text
 Qinghe offline static check
 ================================
-[PASS] Required project files present (43)
+[PASS] Required project files present (46)
 [PASS] pubspec.yaml parsed and core dependency versions verified
 [PASS] Valora-derived lockfile baseline verified
-[PASS] Android XML parsed successfully (12 files)
+[PASS] Android XML parsed successfully (11 files)
 [PASS] Android toolchain versions match the Valora baseline
-[PASS] Dart/Java delimiter and string scan passed (46 Dart, 3 Java)
+[PASS] Dart/Java delimiter and string scan passed (48 Dart, 4 Java)
 [PASS] All relative Dart imports resolve
 [PASS] Launcher resources and privacy manifest settings verified
 [PASS] Core money, rollback, import and atomic-write safety markers present
-[PASS] Major Qinghe feature pages present (26)
-[PASS] Embedded Phosphor subset verified (124 glyphs; no Material icon references)
+[PASS] Major Qinghe feature pages present (28)
+[PASS] Embedded Phosphor subset verified (237 glyphs; no Material icon references)
+[PASS] 1.7 filters, import guide, targeted analytics, pagination and flat visuals verified
 [PASS] Feature matrix and original-repository audit cover restored, removed and bounded capabilities
 [PASS] Source tests cover rollback, period filtering, schema preferences, settlement and analytics
 [PASS] No TODO/FIXME/unimplemented placeholders in runtime source
 [PASS] README final report references resolve to real files
 --------------------------------
-passes=15 warnings=0 failures=0
+passes=16 warnings=0 failures=0
 ```
