@@ -4,6 +4,7 @@ import 'core/app_theme.dart';
 import 'features/shell.dart';
 import 'state/ledger_scope.dart';
 import 'state/ledger_store.dart';
+import 'widgets/qinghe_widgets.dart';
 
 class QingheApp extends StatelessWidget {
   const QingheApp({
@@ -45,6 +46,9 @@ class QingheApp extends StatelessWidget {
               subtle: subtle,
             ),
             themeMode: mode,
+            builder: (context, child) => AmbientBackground(
+              child: child ?? const SizedBox.shrink(),
+            ),
             home: const AppShell(),
           );
         },

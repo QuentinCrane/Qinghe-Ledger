@@ -12,6 +12,7 @@ abstract final class StatementImportService {
     var duplicateCount = 0;
     var invalidCount = 0;
     var excludedNeutralCount = 0;
+    var excludedDateCount = 0;
     final localKeys = <String>{...existingImportKeys};
 
     for (final row in parsed.rows) {
@@ -22,6 +23,10 @@ abstract final class StatementImportService {
       }
       if (row.neutral && !options.includeNeutral) {
         excludedNeutralCount++;
+        continue;
+      }
+      if (!_isInsideDateRange(row.date!, options.startDate, options.endDate)) {
+        excludedDateCount++;
         continue;
       }
 
@@ -94,7 +99,18 @@ abstract final class StatementImportService {
       duplicateCount: duplicateCount,
       invalidCount: invalidCount,
       excludedNeutralCount: excludedNeutralCount,
+      excludedDateCount: excludedDateCount,
     );
+  }
+
+  static bool _isInsideDateRange(
+    DateTime date,
+    DateTime? start,
+    DateTime? end,
+  ) {
+    if (start != null && date.isBefore(start)) return false;
+    if (end != null && date.isAfter(end)) return false;
+    return true;
   }
 
   static String importKey(LedgerEntry entry) {

@@ -9,14 +9,14 @@
 | Android Gradle Plugin | 8.11.1 | Valora `settings.gradle` |
 | Kotlin Gradle Plugin | 2.2.20 | Valora `settings.gradle` |
 | JVM target | 17 | Valora 技术说明及 Android 配置 |
-| liquid_glass_easy | 2.0.1 | Valora `pubspec.yaml` / lock |
+| 渲染策略 | Flutter SDK 原生组件 | 为低性能 Windows/Android 设备移除实时液态玻璃依赖 |
 | Phosphor Icons | 2.1 精简字体子集 | 用户提供图标归档；非 pub 依赖 |
 | Dart pubspec 范围 | `>=3.3.0 <4.0.0` | Valora `pubspec.yaml` |
 | 实际 lockfile 下限 | Dart `>=3.10.0-0` | Valora 当前 `pubspec.lock` |
 
 ## 为什么保留 Valora 的 lockfile
 
-用户的目标是让本项目尽可能复用当前能够编译 Valora 的环境。因此本工程保留了 Valora 当前锁定的依赖解析结果，其中 `liquid_glass_easy` 精确为 `2.0.1`。
+用户的目标是让本项目尽可能复用当前能够编译 Valora 的环境。因此本工程沿用 Valora 的 Android 构建版本基线。原先锁定的 `liquid_glass_easy 2.0.1` 已在 1.6.0 中移除，以避免实时背景采样和模糊导致的页面加载失败与滑动掉帧；其余 lockfile 仍按当前工程依赖维护。
 
 需要注意：Valora 的 `pubspec.yaml` 给出的是宽泛 Dart 范围，但它当前提交的 `pubspec.lock` 是在较新的 Dart/Flutter 上生成的，lockfile 标记 Dart 下限为 `3.10.0-0`。这意味着：
 
@@ -49,4 +49,4 @@ android/app/build.gradle
 3. 先交付能够完整运行的本地账本闭环；
 4. 将未来数据库升级封装在状态与存储边界之后。
 
-当前除 Flutter SDK 自带库外，主运行依赖只有 `liquid_glass_easy 2.0.1`。Phosphor Icons 以本地字体资源形式内置，不参与 pub 依赖解析，因此不会增加新环境配置。
+当前主运行代码仅依赖 Flutter SDK；原 `liquid_glass_easy 2.0.1` 已因低性能设备适配而移除。Phosphor Icons 继续以本地字体资源形式内置。

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
@@ -65,7 +64,6 @@ class HomePage extends StatelessWidget {
                   balance: store.totalBalance,
                   expense: expense,
                   income: income,
-                  useAdvancedGlass: !store.reducedMotion,
                   onAdd: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -371,14 +369,12 @@ class _BalanceHero extends StatelessWidget {
     required this.expense,
     required this.income,
     required this.onAdd,
-    required this.useAdvancedGlass,
   });
 
   final int balance;
   final int expense;
   final int income;
   final VoidCallback onAdd;
-  final bool useAdvancedGlass;
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +383,7 @@ class _BalanceHero extends StatelessWidget {
       children: [
         Text('净资产余额', style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 8),
-        MoneyText(
+        AnimatedMoneyText(
           balance,
           style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w900,
@@ -416,63 +412,36 @@ class _BalanceHero extends StatelessWidget {
       ],
     );
 
-    if (!useAdvancedGlass) {
-      return GlassPanel(
-        radius: 30,
-        padding: const EdgeInsets.all(22),
-        child: content,
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width - 32;
-        return SizedBox(
-          height: 190,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(30),
-            child: LiquidGlassView(
-              pixelRatio: .65,
-              useSync: false,
-              realTimeCapture: true,
-              backgroundWidget: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Theme.of(context).colorScheme.primaryContainer,
-                      Theme.of(context).colorScheme.surfaceContainerHigh,
-                    ],
-                  ),
-                ),
-              ),
-              children: [
-                LiquidGlass(
-                  width: width,
-                  height: 190,
-                  magnification: 1.01,
-                  distortion: .06,
-                  distortionWidth: 42,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surface
-                      .withValues(alpha: .10),
-                  position: LiquidGlassAlignPosition(
-                    alignment: Alignment.center,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: content,
-                  ),
-                ),
-              ],
-            ),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: Theme.of(context)
+              .colorScheme
+              .outlineVariant
+              .withValues(alpha: .52),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Theme.of(context)
+                .colorScheme
+                .primaryContainer
+                .withValues(alpha: .82),
+            Theme.of(context).colorScheme.surface.withValues(alpha: .96),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .07),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
-        );
-      },
+        ],
+      ),
+      child: content,
     );
   }
 }

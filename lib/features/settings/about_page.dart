@@ -6,6 +6,15 @@ import '../../widgets/qinghe_widgets.dart';
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
+  static const appVersion = String.fromEnvironment(
+    'FLUTTER_BUILD_NAME',
+    defaultValue: '1.6.0',
+  );
+  static const appBuildNumber = String.fromEnvironment(
+    'FLUTTER_BUILD_NUMBER',
+    defaultValue: '160',
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,7 +58,7 @@ class AboutPage extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 4),
-                const Text('Flutter 完整重写版 · 1.1.0+110'),
+                const Text('Flutter 完整重写版 · $appVersion+$appBuildNumber'),
                 const SizedBox(height: 12),
                 const Text(
                   'Android 优先、本地优先、无账号、无云端依赖。',
@@ -126,7 +135,7 @@ class AboutPage extends StatelessWidget {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: '青荷记账',
-                    applicationVersion: '1.1.0+110',
+                    applicationVersion: '$appVersion+$appBuildNumber',
                     applicationLegalese: '本地优先的个人财务记录工具',
                   ),
                 ),
@@ -170,7 +179,8 @@ class _Principle extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(detail),
               ],

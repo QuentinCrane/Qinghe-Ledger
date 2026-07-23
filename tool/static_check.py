@@ -100,8 +100,8 @@ def check_yaml() -> None:
     required_families = {'QinghePhosphorRegular', 'QinghePhosphorBold', 'QinghePhosphorFill'}
     if not required_families.issubset(families):
         error('Embedded Phosphor font families are not fully registered')
-    if deps.get('liquid_glass_easy') != '2.0.1':
-        error('liquid_glass_easy is not pinned to 2.0.1')
+    if 'liquid_glass_easy' in deps:
+        error('liquid_glass_easy should be removed after the low-performance rendering refactor')
     sdk = pubspec.get('environment', {}).get('sdk', '')
     if sdk != '>=3.3.0 <4.0.0':
         warn(f'pubspec SDK range differs from Valora pubspec: {sdk}')
@@ -110,8 +110,8 @@ def check_yaml() -> None:
 
 def check_lockfile() -> None:
     text = (ROOT / 'pubspec.lock').read_text(encoding='utf-8')
-    if not re.search(r'liquid_glass_easy:\s+dependency: "direct main".*?version: "2\.0\.1"', text, re.S):
-        error('pubspec.lock does not lock liquid_glass_easy 2.0.1')
+    if 'liquid_glass_easy:' in text:
+        error('pubspec.lock still contains the removed liquid_glass_easy package')
     if 'dart: ">=3.10.0-0 <4.0.0"' not in text:
         warn('pubspec.lock Dart SDK marker differs from copied Valora baseline')
     else:

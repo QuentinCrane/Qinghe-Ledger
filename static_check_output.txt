@@ -3,9 +3,9 @@ Qinghe offline static check
 [PASS] Required project files present (43)
 [PASS] pubspec.yaml parsed and core dependency versions verified
 [PASS] Valora-derived lockfile baseline verified
-[PASS] Android XML parsed successfully (12 files)
+[PASS] Android XML parsed successfully (11 files)
 [PASS] Android toolchain versions match the Valora baseline
-[PASS] Dart/Java delimiter and string scan passed (46 Dart, 3 Java)
+[PASS] Dart/Java delimiter and string scan passed (46 Dart, 4 Java)
 [PASS] All relative Dart imports resolve
 [PASS] Launcher resources and privacy manifest settings verified
 [PASS] Core money, rollback, import and atomic-write safety markers present

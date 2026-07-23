@@ -82,12 +82,28 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             onNext: () => setState(() => anchor = period.shift(1).anchor),
           ),
           const SizedBox(height: 14),
-          _FinancialPulseHero(
-            snapshot: snapshot,
-            showHealthScore: store.showHealthScore,
+          Semantics(
+            button: true,
+            label: '进入高级分析工作台',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openDeepDive(context),
+              child: _FinancialPulseHero(
+                snapshot: snapshot,
+                showHealthScore: store.showHealthScore,
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          _KpiGrid(snapshot: snapshot),
+          Semantics(
+            button: true,
+            label: '查看指标明细',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openDeepDive(context),
+              child: _KpiGrid(snapshot: snapshot),
+            ),
+          ),
           const SizedBox(height: 16),
           _SectionSelector(
             value: section,
@@ -112,7 +128,15 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             ),
             child: KeyedSubtree(
               key: ValueKey('${period.label}-${section.name}'),
-              child: _buildSection(context, snapshot),
+              child: Semantics(
+                button: true,
+                label: '打开高级分析明细',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => _openDeepDive(context),
+                  child: _buildSection(context, snapshot),
+                ),
+              ),
             ),
           ),
         ],
@@ -146,6 +170,13 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         return _BudgetSection(snapshot: snapshot);
     }
   }
+}
+
+void _openDeepDive(BuildContext context) {
+  Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => const DeepDiveAnalyticsPage()),
+  );
 }
 
 class _PeriodSelector extends StatelessWidget {
@@ -253,11 +284,7 @@ class _FinancialPulseHero extends StatelessWidget {
                 ? '存在可优化空间'
                 : '需要重点关注';
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
+    return Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
@@ -334,8 +361,8 @@ class _FinancialPulseHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: Text(
-                      moneyText(snapshot.cashFlow.abs()),
+                    child: AnimatedMoneyText(
+                      snapshot.cashFlow.abs(),
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: -1.4,
@@ -375,9 +402,7 @@ class _FinancialPulseHero extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 }
 
@@ -389,30 +414,36 @@ class _HealthRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 62,
-      height: 62,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CircularProgressIndicator(
-            value: score / 100,
-            strokeWidth: 7,
-            strokeCap: StrokeCap.round,
-            color: color,
-            backgroundColor: color.withValues(alpha: .15),
-          ),
-          Center(
-            child: Text(
-              '$score',
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-                fontFeatures: [FontFeature.tabularFigures()],
+    final reducedMotion = LedgerScope.of(context).reducedMotion;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: score.toDouble()),
+      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 560),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedScore, child) => SizedBox(
+        width: 62,
+        height: 62,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CircularProgressIndicator(
+              value: animatedScore / 100,
+              strokeWidth: 7,
+              strokeCap: StrokeCap.round,
+              color: color,
+              backgroundColor: color.withValues(alpha: .15),
+            ),
+            Center(
+              child: Text(
+                '${animatedScore.round()}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

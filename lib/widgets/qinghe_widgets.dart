@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../core/qinghe_icons.dart';
 import '../models/entities.dart';
+import '../state/ledger_scope.dart';
 
 class AmbientBackground extends StatelessWidget {
   const AmbientBackground({super.key, required this.child});
@@ -13,53 +14,25 @@ class AmbientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
-        Positioned(
-          top: -120,
-          right: -80,
-          child: _Glow(
-            size: 300,
-            color: QingheColors.mint.withValues(alpha: dark ? .15 : .28),
-          ),
-        ),
-        Positioned(
-          bottom: 100,
-          left: -120,
-          child: _Glow(
-            size: 280,
-            color: Theme.of(context)
-                .colorScheme
-                .primary
-                .withValues(alpha: dark ? .12 : .18),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            dark
+                ? const Color(0xFF101A17)
+                : scheme.surface,
+            scheme.primaryContainer.withValues(alpha: dark ? .10 : .22),
+            scheme.surface,
+          ],
+          stops: const [0, .42, 1],
         ),
       ),
+      child: child,
     );
   }
 }
@@ -70,7 +43,7 @@ class GlassPanel extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.radius = 24,
-    this.blur = 18,
+    this.blur = 0,
     this.onTap,
   });
 
@@ -83,35 +56,46 @@ class GlassPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final panel = ClipRRect(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final decoration = BoxDecoration(
+      color: dark
+          ? scheme.surfaceContainerHigh.withValues(alpha: .96)
+          : Colors.white.withValues(alpha: .94),
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      border: Border.all(
+        color: scheme.outlineVariant.withValues(alpha: .52),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: dark ? .10 : .035),
+          blurRadius: 16,
+          offset: const Offset(0, 7),
+        ),
+      ],
+    );
+
+    if (onTap == null) {
+      return RepaintBoundary(
         child: Container(
           padding: padding,
-          decoration: BoxDecoration(
-            color: scheme.surface.withValues(alpha: .72),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: .5),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .04),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
+          decoration: decoration,
           child: child,
         ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: decoration,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(radius),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
       ),
-    );
-    if (onTap == null) return panel;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(radius),
-      child: panel,
     );
   }
 }
@@ -172,6 +156,48 @@ class MoneyText extends StatelessWidget {
   }
 }
 
+class AnimatedMoneyText extends StatelessWidget {
+  const AnimatedMoneyText(
+    this.cents, {
+    super.key,
+    this.style,
+    this.signed = false,
+    this.duration = const Duration(milliseconds: 520),
+  });
+
+  final int cents;
+  final TextStyle? style;
+  final bool signed;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = LedgerScope.of(context).reducedMotion;
+    if (reducedMotion) {
+      return MoneyText(cents, style: style, signed: signed);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: cents.toDouble()),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        final rounded = value.round();
+        final prefix = signed && rounded > 0 ? '+' : '';
+        return Text(
+          '$prefix${moneyText(rounded)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style ??
+              Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+        );
+      },
+    );
+  }
+}
+
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -200,19 +226,48 @@ class StatCard extends StatelessWidget {
               color: resolvedColor.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(resolvedColor == QingheColors.income
-                ? QingheIcons.income
-                : icon, color: resolvedColor, size: 19),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: .78, end: 1),
+              duration: LedgerScope.of(context).reducedMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 360),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) => Transform.scale(
+                scale: scale,
+                child: child,
+              ),
+              child: Icon(
+                resolvedColor == QingheColors.income
+                    ? QingheIcons.income
+                    : icon,
+                color: resolvedColor,
+                size: 19,
+              ),
+            ),
           ),
           const SizedBox(height: 16),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.w900),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: LedgerScope.of(context).reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 440),
+            curve: Curves.easeOutCubic,
+            builder: (context, opacity, child) => Opacity(
+              opacity: opacity,
+              child: Transform.translate(
+                offset: Offset(0, 5 * (1 - opacity)),
+                child: child,
+              ),
+            ),
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
           ),
           const SizedBox(height: 3),
           Text(label, style: Theme.of(context).textTheme.bodySmall),
@@ -377,13 +432,19 @@ class ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: LinearProgressIndicator(
-        value: value.clamp(0, 1).toDouble(),
-        minHeight: 9,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        color: color ?? Theme.of(context).colorScheme.primary,
+    final reducedMotion = LedgerScope.of(context).reducedMotion;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.clamp(0, 1).toDouble()),
+      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 480),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedValue, child) => ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: LinearProgressIndicator(
+          value: animatedValue,
+          minHeight: 9,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: color ?? Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }

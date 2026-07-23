@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 
 import '../models/entities.dart';
@@ -406,7 +406,8 @@ class LedgerStore extends ChangeNotifier {
     await _changed();
   }
 
-  Future<void> reimburse(String id, int amount, String requestedWalletId) async {
+  Future<void> reimburse(
+      String id, int amount, String requestedWalletId) async {
     final index = entries.indexWhere((entry) => entry.id == id);
     if (index < 0 || amount <= 0) return;
 
@@ -598,7 +599,8 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Future<void> updateBudgetItem(BudgetItem item) async {
-    final index = budgetItems.indexWhere((candidate) => candidate.id == item.id);
+    final index =
+        budgetItems.indexWhere((candidate) => candidate.id == item.id);
     if (index < 0) return;
     budgetItems[index] = item;
     await _changed();
@@ -889,8 +891,7 @@ class LedgerStore extends ChangeNotifier {
           refundAmount,
     );
     final income = scoped
-        .where((entry) =>
-            entry.type == EntryType.income && !entry.isRefund)
+        .where((entry) => entry.type == EntryType.income && !entry.isRefund)
         .fold<int>(0, (sum, entry) => sum + entry.amount);
     final cashFlow = income - netExpense;
     final savingsRate = income == 0 ? 0.0 : cashFlow / income;
@@ -937,7 +938,8 @@ class LedgerStore extends ChangeNotifier {
           (sourceReimbursement[source] ?? 0) + entry.reimbursedAmount;
       sourceCounts[source] = (sourceCounts[source] ?? 0) + 1;
     }
-    for (final entry in scoped.where((entry) => entry.type == EntryType.income)) {
+    for (final entry
+        in scoped.where((entry) => entry.type == EntryType.income)) {
       final source = entry.source.trim().isEmpty ? 'manual' : entry.source;
       sourceCounts[source] = (sourceCounts[source] ?? 0) + 1;
       if (entry.isRefund) {
@@ -949,12 +951,10 @@ class LedgerStore extends ChangeNotifier {
 
     final hasExpense = netExpense > 0;
     final base = income > 0 ? 55 : (hasExpense ? 35 : 65);
-    final cashFlowContribution = income == 0
-        ? (hasExpense ? -15 : 10)
-        : (savingsRate * 45).round();
-    final reimbursementContribution = grossExpense == 0
-        ? 0
-        : ((reimbursed / grossExpense) * 8).round();
+    final cashFlowContribution =
+        income == 0 ? (hasExpense ? -15 : 10) : (savingsRate * 45).round();
+    final reimbursementContribution =
+        grossExpense == 0 ? 0 : ((reimbursed / grossExpense) * 8).round();
     final health = (base + cashFlowContribution + reimbursementContribution)
         .clamp(0, 100)
         .toInt();
@@ -994,8 +994,7 @@ class LedgerStore extends ChangeNotifier {
           previousRefund,
     );
     final previousIncome = previous
-        .where((entry) =>
-            entry.type == EntryType.income && !entry.isRefund)
+        .where((entry) => entry.type == EntryType.income && !entry.isRefund)
         .fold<int>(0, (sum, entry) => sum + entry.amount);
     final previousCount = previous.length;
 
@@ -1025,8 +1024,7 @@ class LedgerStore extends ChangeNotifier {
       row['count'] = (row['count'] ?? 0) + 1;
       if (entry.type == EntryType.expense) {
         row['expense'] = (row['expense'] ?? 0) + entry.amount;
-        row['reimbursed'] =
-            (row['reimbursed'] ?? 0) + entry.reimbursedAmount;
+        row['reimbursed'] = (row['reimbursed'] ?? 0) + entry.reimbursedAmount;
       } else if (entry.isRefund) {
         row['refund'] = (row['refund'] ?? 0) + entry.amount;
       } else {
@@ -1059,8 +1057,7 @@ class LedgerStore extends ChangeNotifier {
       (sum, value) => sum + value,
     );
     if (sortedCategories.isNotEmpty && categorizedNetExpense > 0) {
-      final topShare =
-          sortedCategories.first.value / categorizedNetExpense;
+      final topShare = sortedCategories.first.value / categorizedNetExpense;
       if (topShare >= .35) {
         final name = categoryById(sortedCategories.first.key)?.name ??
             sortedCategories.first.key;
@@ -1103,8 +1100,7 @@ class LedgerStore extends ChangeNotifier {
       ..sort(
         (left, right) => ((right['grossExpense'] as int) +
                 (right['income'] as int))
-            .compareTo((left['grossExpense'] as int) +
-                (left['income'] as int)),
+            .compareTo((left['grossExpense'] as int) + (left['income'] as int)),
       );
 
     final extendedStats = <String, dynamic>{
@@ -1399,7 +1395,12 @@ class LedgerStore extends ChangeNotifier {
       if (parts.length != 2) return fallback;
       final hour = int.tryParse(parts[0]);
       final minute = int.tryParse(parts[1]);
-      if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      if (hour == null ||
+          minute == null ||
+          hour < 0 ||
+          hour > 23 ||
+          minute < 0 ||
+          minute > 59) {
         return fallback;
       }
       return hour * 60 + minute;
@@ -1524,7 +1525,8 @@ class LedgerStore extends ChangeNotifier {
         },
       };
 
-  String exportJson() => const JsonEncoder.withIndent('  ').convert(toJsonMap());
+  String exportJson() =>
+      const JsonEncoder.withIndent('  ').convert(toJsonMap());
 
   Future<void> importJson(String raw, {bool persist = true}) async {
     final decoded = jsonDecode(raw);
@@ -1581,9 +1583,8 @@ class LedgerStore extends ChangeNotifier {
     }).toList();
 
     final nestedBudgets = _list(root['budgetsNested']);
-    final nestedItems = nestedBudgets
-        .expand((budget) => _list(_map(budget)['items']))
-        .toList();
+    final nestedItems =
+        nestedBudgets.expand((budget) => _list(_map(budget)['items'])).toList();
     final itemSource =
         nestedItems.isNotEmpty ? nestedItems : _list(root['budgetItems']);
     final importedBudgetItems = itemSource.map((rawItem) {
@@ -1628,8 +1629,8 @@ class LedgerStore extends ChangeNotifier {
           formula['daily_cost'] = normalizeMoney(formula['daily_cost']);
         }
         templateItem['formula_params'] = formula;
-        templateItem['allocations'] = _list(templateItem['allocations'])
-            .map((rawAllocation) {
+        templateItem['allocations'] =
+            _list(templateItem['allocations']).map((rawAllocation) {
           final allocation = _map(rawAllocation);
           allocation['amount'] = normalizeMoney(allocation['amount']);
           return allocation;
@@ -1712,9 +1713,8 @@ class LedgerStore extends ChangeNotifier {
             return point;
           }).toList();
         }
-        stats['monthIntensity'] = _list(stats['monthIntensity'])
-            .map(normalizeMoney)
-            .toList();
+        stats['monthIntensity'] =
+            _list(stats['monthIntensity']).map(normalizeMoney).toList();
         item['stats'] = stats;
       }
       return ReportSnapshot.fromJson(item);
@@ -1772,12 +1772,12 @@ class LedgerStore extends ChangeNotifier {
     setupCompleted = user['setupCompleted'] != false;
     profileTags = importedTags.toList(growable: false);
     final importedThemeMode = theme['themeMode']?.toString();
-    themeMode = const {'light', 'dark', 'system', 'time'}
-            .contains(importedThemeMode)
-        ? importedThemeMode!
-        : ((theme['darkMode'] == true || theme['isDarkMode'] == true)
-            ? 'dark'
-            : 'light');
+    themeMode =
+        const {'light', 'dark', 'system', 'time'}.contains(importedThemeMode)
+            ? importedThemeMode!
+            : ((theme['darkMode'] == true || theme['isDarkMode'] == true)
+                ? 'dark'
+                : 'light');
     themeColor = nullableStoredString(theme['themeColor']) ?? 'emerald';
     themeIntensity = nullableStoredString(theme['themeIntensity']) ?? 'bold';
     layoutDensity = nullableStoredString(theme['layoutDensity']) ?? 'standard';
@@ -1794,11 +1794,11 @@ class LedgerStore extends ChangeNotifier {
         nullableStoredString(theme['defaultExpenseCategoryId']);
     defaultIncomeCategoryId =
         nullableStoredString(theme['defaultIncomeCategoryId']);
-    defaultEntryType = theme['defaultEntryType'] == 'income' ? 'income' : 'expense';
-    analyticsRangeDays =
-        ((theme['analyticsRangeDays'] as num?)?.toInt() ?? 90)
-            .clamp(7, 1095)
-            .toInt();
+    defaultEntryType =
+        theme['defaultEntryType'] == 'income' ? 'income' : 'expense';
+    analyticsRangeDays = ((theme['analyticsRangeDays'] as num?)?.toInt() ?? 90)
+        .clamp(7, 1095)
+        .toInt();
     analyticsUseNetExpense = theme['analyticsUseNetExpense'] != false;
     showCents = theme['showCents'] != false;
     setMoneyShowCents(showCents);
@@ -1961,9 +1961,8 @@ class LedgerStore extends ChangeNotifier {
     };
 
     entries = entries.map((entry) {
-      final linkedItem = entry.budgetItemId == null
-          ? null
-          : itemById[entry.budgetItemId];
+      final linkedItem =
+          entry.budgetItemId == null ? null : itemById[entry.budgetItemId];
       final hasValidBudget =
           entry.budgetId == null || budgetIds.contains(entry.budgetId);
       final hasValidItem = entry.budgetItemId == null || linkedItem != null;
@@ -1975,8 +1974,9 @@ class LedgerStore extends ChangeNotifier {
 
       return _normalizedEntry(
         entry.copyWith(
-          walletId:
-              walletIds.contains(entry.walletId) ? entry.walletId : defaultWallet,
+          walletId: walletIds.contains(entry.walletId)
+              ? entry.walletId
+              : defaultWallet,
           categoryId: _canonicalCategoryId(entry.categoryId, entry.type),
           clearBudgetId: !hasValidBudget || !associationMatches,
           clearBudgetItemId: !hasValidItem || !associationMatches,
@@ -2006,8 +2006,7 @@ class LedgerStore extends ChangeNotifier {
 
   Future<void> _persist() => _storage.write(jsonEncode(toJsonMap()));
 
-  static List<dynamic> _list(dynamic value) =>
-      value is List ? value : const [];
+  static List<dynamic> _list(dynamic value) => value is List ? value : const [];
 
   static Map<String, dynamic> _map(dynamic value) =>
       value is Map ? value.cast<String, dynamic>() : <String, dynamic>{};

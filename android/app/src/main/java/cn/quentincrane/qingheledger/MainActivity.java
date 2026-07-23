@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import io.flutter.embedding.android.FlutterActivity;
@@ -46,6 +48,7 @@ public class MainActivity extends FlutterActivity {
     private String pendingExportData;
     private String pendingExportMimeType;
     private String pendingExportFileName;
+    private boolean pendingExportCompressed;
 
     @Override
     public void configureFlutterEngine(FlutterEngine flutterEngine) {
@@ -69,8 +72,9 @@ public class MainActivity extends FlutterActivity {
                     beginExport(
                         result,
                         call.argument("data"),
-                        "application/json",
-                        "qinghe-ledger-backup.json"
+                        "application/octet-stream",
+                        "qinghe-ledger-backup.qhb",
+                        true
                     );
                     break;
                 case "exportDocument":
@@ -78,7 +82,8 @@ public class MainActivity extends FlutterActivity {
                         result,
                         call.argument("data"),
                         call.argument("mimeType"),
-                        call.argument("fileName")
+                        call.argument("fileName"),
+                        false
                     );
                     break;
                 case "importBackup":
@@ -107,7 +112,8 @@ public class MainActivity extends FlutterActivity {
         MethodChannel.Result result,
         String data,
         String mimeType,
-        String fileName
+        String fileName,
+        boolean compressed
     ) {
         if (pendingResult != null) {
             result.error("BUSY", "Another file operation is active", null);
@@ -117,6 +123,7 @@ public class MainActivity extends FlutterActivity {
         pendingExportData = data;
         pendingExportMimeType = mimeType;
         pendingExportFileName = fileName;
+        pendingExportCompressed = compressed;
         Intent document = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         document.addCategory(Intent.CATEGORY_OPENABLE);
         document.setType(
@@ -137,7 +144,16 @@ public class MainActivity extends FlutterActivity {
         pendingResult = result;
         Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         open.addCategory(Intent.CATEGORY_OPENABLE);
-        open.setType("application/json");
+        open.setType("*/*");
+        open.putExtra(
+            Intent.EXTRA_MIME_TYPES,
+            new String[] {
+                "application/json",
+                "application/gzip",
+                "application/octet-stream",
+                "text/plain"
+            }
+        );
         startActivityForResult(open, IMPORT_BACKUP_REQUEST);
     }
 
@@ -298,16 +314,15 @@ public class MainActivity extends FlutterActivity {
             if (requestCode == EXPORT_REQUEST) {
                 try (OutputStream output = getContentResolver().openOutputStream(uri)) {
                     if (output == null) throw new IllegalStateException("Cannot open output file");
-                    output.write(
-                        (pendingExportData == null ? "{}" : pendingExportData)
-                            .getBytes(StandardCharsets.UTF_8)
-                    );
+                    byte[] payload = (pendingExportData == null ? "{}" : pendingExportData)
+                        .getBytes(StandardCharsets.UTF_8);
+                    output.write(pendingExportCompressed ? gzip(payload) : payload);
                 }
                 pendingResult.success(uri.toString());
             } else if (requestCode == IMPORT_BACKUP_REQUEST) {
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new IllegalStateException("Cannot open input file");
-                    pendingResult.success(readAllText(input, StandardCharsets.UTF_8));
+                    pendingResult.success(decodeBackup(readAllBytes(input)));
                 }
             } else if (requestCode == IMPORT_STATEMENT_REQUEST) {
                 pendingResult.success(parseStatement(uri));
@@ -316,6 +331,25 @@ public class MainActivity extends FlutterActivity {
             pendingResult.error("FILE_ERROR", error.getMessage(), null);
         }
         clearPending();
+    }
+
+    private byte[] gzip(byte[] input) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzip = new GZIPOutputStream(output)) {
+            gzip.write(input);
+        }
+        return output.toByteArray();
+    }
+
+    private String decodeBackup(byte[] bytes) throws Exception {
+        if (bytes.length >= 2 &&
+            (bytes[0] & 0xFF) == 0x1F &&
+            (bytes[1] & 0xFF) == 0x8B) {
+            try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+                return readAllText(input, StandardCharsets.UTF_8);
+            }
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     private Map<String, Object> parseStatement(Uri uri) throws Exception {
@@ -636,5 +670,6 @@ public class MainActivity extends FlutterActivity {
         pendingExportData = null;
         pendingExportMimeType = null;
         pendingExportFileName = null;
+        pendingExportCompressed = false;
     }
 }

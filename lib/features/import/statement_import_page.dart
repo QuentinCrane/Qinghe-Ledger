@@ -38,6 +38,9 @@ class _StatementImportPageState extends State<StatementImportPage> {
   String? _defaultIncomeCategoryId;
   final Set<String> _tags = {'外部账单'};
   String _rowFilter = 'all';
+  DateTimeRange? _importDateRange;
+  int _previewPage = 0;
+  static const int _previewPageSize = 12;
 
   @override
   void dispose() {
@@ -349,6 +352,8 @@ class _StatementImportPageState extends State<StatementImportPage> {
             onChanged: (value) => setState(() => _walletId = value),
           ),
           const SizedBox(height: 10),
+          _dateRangeSelector(parsed),
+          const SizedBox(height: 10),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('自动识别分类'),
@@ -479,6 +484,120 @@ class _StatementImportPageState extends State<StatementImportPage> {
     );
   }
 
+  Widget _dateRangeSelector(StatementParseResult parsed) {
+    final range = _importDateRange;
+    final selectedCount = parsed.rows
+        .where((row) => row.valid && _matchesDateRange(row))
+        .length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: .46),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('导入时间范围', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(
+            range == null
+                ? '全部有效流水'
+                : '${_shortDate(range.start)} 至 ${_shortDate(range.end)} · $selectedCount 笔',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _pickImportDateRange(parsed),
+                  icon: const Icon(QingheIcons.calendar),
+                  label: const Text('选择日期范围'),
+                ),
+              ),
+              if (range != null) ...[
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: '清除日期限制',
+                  onPressed: () => setState(() {
+                    _importDateRange = null;
+                    _previewPage = 0;
+                  }),
+                  icon: const Icon(QingheIcons.close),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickImportDateRange(StatementParseResult parsed) async {
+    final available = _rangeForRows(parsed.rows);
+    if (available == null) {
+      _showError('账单中没有可识别的交易日期');
+      return;
+    }
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(1970),
+      lastDate: DateTime.now().add(const Duration(days: 366)),
+      initialDateRange: _importDateRange ?? available,
+      helpText: '选择要导入的流水日期',
+      saveText: '应用范围',
+    );
+    if (picked == null) return;
+    setState(() {
+      _importDateRange = picked;
+      _previewPage = 0;
+    });
+  }
+
+  DateTimeRange? _rangeForRows(List<ParsedStatementRow> rows) {
+    final dates = rows
+        .where((row) => row.valid && row.date != null)
+        .map((row) => row.date!)
+        .toList();
+    if (dates.isEmpty) return null;
+    dates.sort();
+    final first = dates.first;
+    final last = dates.last;
+    return DateTimeRange(
+      start: DateTime(first.year, first.month, first.day),
+      end: DateTime(last.year, last.month, last.day),
+    );
+  }
+
+  bool _matchesDateRange(ParsedStatementRow row) {
+    final range = _importDateRange;
+    if (range == null) return true;
+    final date = row.date;
+    if (date == null) return false;
+    final start = DateTime(range.start.year, range.start.month, range.start.day);
+    final end = DateTime(
+      range.end.year,
+      range.end.month,
+      range.end.day,
+      23,
+      59,
+      59,
+      999,
+    );
+    return !date.isBefore(start) && !date.isAfter(end);
+  }
+
+  List<ParsedStatementRow> _filteredRows(StatementParseResult parsed) {
+    return parsed.rows
+        .where(_matchesFilter)
+        .where((row) => !row.valid || _matchesDateRange(row))
+        .toList(growable: false);
+  }
+
   Widget _rowFilters(StatementParseResult parsed) {
     final filters = <String, String>{
       'all': '全部 ${parsed.rows.length}',
@@ -488,7 +607,7 @@ class _StatementImportPageState extends State<StatementImportPage> {
       'neutral': '不计收支 ${parsed.neutralCount}',
       'invalid': '异常 ${parsed.rows.where((row) => !row.valid).length}',
     };
-    final visible = parsed.rows.where(_matchesFilter).where((row) => row.valid).toList();
+    final visible = _filteredRows(parsed).where((row) => row.valid).toList();
     final selectedVisible = visible.where((row) => row.selected).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,7 +622,10 @@ class _StatementImportPageState extends State<StatementImportPage> {
                     child: ChoiceChip(
                       label: Text(entry.value),
                       selected: _rowFilter == entry.key,
-                      onSelected: (_) => setState(() => _rowFilter = entry.key),
+                      onSelected: (_) => setState(() {
+                        _rowFilter = entry.key;
+                        _previewPage = 0;
+                      }),
                     ),
                   ),
                 )
@@ -542,18 +664,96 @@ class _StatementImportPageState extends State<StatementImportPage> {
   }
 
   Widget _rowPreview(LedgerStore store, StatementParseResult parsed) {
-    final rows = parsed.rows.where(_matchesFilter).toList();
+    final rows = _filteredRows(parsed);
     if (rows.isEmpty) {
       return const GlassPanel(child: Center(child: Text('当前筛选条件下没有流水')));
     }
+
+    final pageCount = (rows.length / _previewPageSize).ceil();
+    final safePage = _previewPage.clamp(0, pageCount - 1).toInt();
+    if (safePage != _previewPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _previewPage = safePage);
+      });
+    }
+    final start = safePage * _previewPageSize;
+    final end = (start + _previewPageSize).clamp(0, rows.length).toInt();
+    final pageRows = rows.sublist(start, end);
+    final groups = <String, List<ParsedStatementRow>>{};
+    for (final row in pageRows) {
+      final date = row.date;
+      final key = date == null
+          ? '时间未知'
+          : '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      groups.putIfAbsent(key, () => <ParsedStatementRow>[]).add(row);
+    }
+
     return GlassPanel(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            _statementRow(store, rows[i]),
-            if (i != rows.length - 1) const Divider(height: 1),
-          ],
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一页',
+                onPressed: safePage <= 0
+                    ? null
+                    : () => setState(() => _previewPage = safePage - 1),
+                icon: const Icon(QingheIcons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      '第 ${safePage + 1} / $pageCount 页',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '本页 ${pageRows.length} 笔 · 共 ${rows.length} 笔',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: '下一页',
+                onPressed: safePage >= pageCount - 1
+                    ? null
+                    : () => setState(() => _previewPage = safePage + 1),
+                icon: const Icon(QingheIcons.chevron_right_rounded),
+              ),
+            ],
+          ),
+          const Divider(height: 1),
+          AnimatedSwitcher(
+            duration: LedgerScope.of(context).reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            child: Column(
+              key: ValueKey('preview-$safePage-${_rowFilter}-${_importDateRange?.start}'),
+              children: groups.entries.map((group) {
+                return ExpansionTile(
+                  key: PageStorageKey('statement-${group.key}-$safePage'),
+                  initiallyExpanded: true,
+                  maintainState: false,
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                  childrenPadding: EdgeInsets.zero,
+                  title: Text(
+                    group.key,
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  subtitle: Text('${group.value.length} 笔流水'),
+                  children: [
+                    for (var i = 0; i < group.value.length; i++) ...[
+                      _statementRow(store, group.value[i]),
+                      if (i != group.value.length - 1)
+                        const Divider(height: 1, indent: 44),
+                    ],
+                  ],
+                );
+              }).toList(growable: false),
+            ),
+          ),
         ],
       ),
     );
@@ -705,6 +905,8 @@ class _StatementImportPageState extends State<StatementImportPage> {
         _parsed = parsed;
         _expectedSource = parsed.source;
         _rowFilter = 'all';
+        _previewPage = 0;
+        _importDateRange = _rangeForRows(parsed.rows);
       });
     } on PlatformException catch (error) {
       _showError(error.message ?? '系统文件读取失败');
@@ -742,6 +944,24 @@ class _StatementImportPageState extends State<StatementImportPage> {
       affectsBalance: _affectsBalance,
       duplicatePolicy: _duplicatePolicy,
       batchNote: _noteController.text.trim(),
+      startDate: _importDateRange == null
+          ? null
+          : DateTime(
+              _importDateRange!.start.year,
+              _importDateRange!.start.month,
+              _importDateRange!.start.day,
+            ),
+      endDate: _importDateRange == null
+          ? null
+          : DateTime(
+              _importDateRange!.end.year,
+              _importDateRange!.end.month,
+              _importDateRange!.end.day,
+              23,
+              59,
+              59,
+              999,
+            ),
     );
     final existingKeys = store.entries
         .map(StatementImportService.importKey)
@@ -764,7 +984,7 @@ class _StatementImportPageState extends State<StatementImportPage> {
         content: Text(
           '将导入 ${preview.entries.length} 笔流水。\n'
           '重复跳过 ${preview.duplicateCount} 笔，异常跳过 ${preview.invalidCount} 笔，'
-          '不计收支跳过 ${preview.excludedNeutralCount} 笔。\n\n'
+          '不计收支跳过 ${preview.excludedNeutralCount} 笔，日期范围外跳过 ${preview.excludedDateCount} 笔。\n\n'
           '${_affectsBalance ? '本次会修改目标钱包余额。' : '本次不会修改当前钱包余额。'}',
         ),
         actions: [
@@ -798,19 +1018,23 @@ class _StatementImportPageState extends State<StatementImportPage> {
           refundAmount: 0,
           affectsBalance: _affectsBalance,
           tags: options.tags,
-          startDate: null,
-          endDate: null,
+          startDate: options.startDate,
+          endDate: options.endDate,
           note: options.batchNote,
         ),
         candidates: preview.entries,
         keepDuplicates: _duplicatePolicy == DuplicatePolicy.keepAll,
         preSkippedCount:
-            preview.invalidCount + preview.excludedNeutralCount,
+            preview.invalidCount +
+            preview.excludedNeutralCount +
+            preview.excludedDateCount,
         preDuplicateCount: preview.duplicateCount,
       );
       if (!mounted) return;
       setState(() {
         _parsed = null;
+        _importDateRange = null;
+        _previewPage = 0;
         _noteController.clear();
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1040,6 +1264,9 @@ class _StatementImportPageState extends State<StatementImportPage> {
 
   IconData _iconForType(EntryType type) =>
       type == EntryType.income ? QingheIcons.income : QingheIcons.expense;
+
+  String _shortDate(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   String _dateText(DateTime? date) {
     if (date == null) return '时间未知';

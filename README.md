@@ -1,6 +1,6 @@
 # 青荷记账 Flutter 重写版
 
-这是对 `QuentinCrane/Qinghe-Ledger` 的 Android 优先、离线优先 Flutter 全量重写。工程不依赖 Supabase，不需要账号系统，不申请网络权限，核心数据保存在 Android 应用私有目录，并支持 JSON 文件导入与导出。
+这是对 `QuentinCrane/Qinghe-Ledger` 的 Android 优先、离线优先 Flutter 全量重写。工程不依赖 Supabase，不需要账号系统，不申请网络权限，核心数据保存在 Android 应用私有目录，并支持压缩 `.qhb` 全量备份，同时兼容旧版 JSON 导入。
 
 ## 微信 / 支付宝流水导入
 
@@ -28,7 +28,7 @@
 - 高级分析工作台：自定义日期、钱包/分类/标签筛选、星期与时段分布、周期性消费、异常大额、报销账龄、数据质量；
 - 月度、季度、年度与自定义区间报告快照，支持生成前预览、章节选择、备注、搜索筛选、跨报告对比和 Markdown 文件导出；
 - 自定义分类和标签、本地档案、默认记账值、分析口径偏好、数据健康审计与修复、4种主题模式、12种主题色、隐私模式、声音和减少动态效果；
-- JSON 全量备份、Android 文件选择器导入和旧版 Qinghe JSON 兼容导入；
+- 压缩 `.qhb` 全量备份、Android 文件选择器导入，以及旧版 Qinghe JSON 兼容导入；
 - Android 私有文件原子写入，避免普通覆盖写入中断后直接损坏主文件；
 - Android 桌面概览小组件，展示总资产和本月收支。
 
@@ -54,7 +54,7 @@
 - 交易新增、编辑、删除和报销均集中在 `LedgerStore` 中处理钱包反向回滚；
 - UI 不直接修改余额；
 - 数据默认完全离线；
-- 高成本液态玻璃只用于首页核心视觉区域，并提供减少动态效果的降级路径；
+- 首页与通用卡片已改为低开销渐变/实色面板，避免实时背景采样和大面积模糊；
 - 第三方依赖尽量保持最少，以降低环境与插件冲突。
 
 ## 与 Valora 对齐的构建基线
@@ -64,7 +64,7 @@
 - Android Gradle Plugin `8.11.1`；
 - Kotlin Gradle Plugin `2.2.20`；
 - Java/Kotlin JVM target `17`；
-- `liquid_glass_easy 2.0.1`；
+- 不再依赖第三方液态玻璃运行库；
 - 使用 Valora 仓库的 `pubspec.lock` 作为解析基线。
 
 Valora 没有在仓库中固定唯一 Flutter SDK 版本。因此本项目不额外引入 FVM 版本，以免与你当前能编译 Valora 的 Flutter 安装产生第二套环境。请直接使用当前能够构建 Valora 的 Flutter SDK。
@@ -145,7 +145,7 @@ Android 原生侧保存文件：
 <app-private-files>/qinghe_ledger.json
 ```
 
-导入导出通过 Android Storage Access Framework 完成，不需要存储权限。Manifest 已关闭 Android 自动云备份，避免私人账本被系统默认上传。
+备份导入导出与报表保存通过 Android Storage Access Framework 完成，不需要存储权限。Manifest 已关闭 Android 自动云备份，避免私人账本被系统默认上传。
 
 ## 验证状态
 
@@ -162,7 +162,7 @@ Android 原生侧保存文件：
 
 ## 版本变更
 
-- `CHANGELOG.md`：记录主要版本、流水导入与 1.5.0 内置图标迁移。
+- `CHANGELOG.md`：记录主要版本、流水导入、内置图标迁移与 1.6.0 交互性能重构。
 
 
 ## 图标来源与许可

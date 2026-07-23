@@ -1,0 +1,26 @@
+Qinghe Ledger Flutter 1.6.0+160 validation report
+Date: 2026-07-23
+Baseline: Qinghe-Ledger-Flutter(2).zip
+
+Completed checks:
+- Required project files: PASS
+- pubspec and dependency baseline: PASS
+- Android XML parsing: PASS
+- Android toolchain version markers: PASS
+- Dart/Java delimiter and string scan: PASS
+- Relative Dart imports: PASS
+- Launcher resources and privacy manifest: PASS
+- Money, rollback, import, and atomic-write safety markers: PASS
+- Major feature pages: PASS
+- Embedded icon references: PASS
+- Documentation consistency and links: PASS
+- Runtime TODO/FIXME/unimplemented placeholders: PASS
+
+Project static checker summary: 15 passed, 0 warnings, 0 failures.
+
+Not executed in this sandbox:
+- flutter pub get
+- flutter analyze
+- flutter test
+- flutter build apk
+Reason: Flutter/Dart SDK is not installed in the execution environment.

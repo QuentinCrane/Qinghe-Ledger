@@ -50,6 +50,23 @@ ThemeData qingheTheme(
       'Microsoft YaHei',
       'sans-serif',
     ],
+    textTheme: const TextTheme(
+      displayLarge: TextStyle(fontSize: 42, height: 1.08),
+      displayMedium: TextStyle(fontSize: 36, height: 1.10),
+      displaySmall: TextStyle(fontSize: 30, height: 1.12),
+      headlineLarge: TextStyle(fontSize: 27, height: 1.16),
+      headlineMedium: TextStyle(fontSize: 24, height: 1.18),
+      headlineSmall: TextStyle(fontSize: 21, height: 1.20),
+      titleLarge: TextStyle(fontSize: 18, height: 1.25),
+      titleMedium: TextStyle(fontSize: 16, height: 1.28),
+      titleSmall: TextStyle(fontSize: 14, height: 1.30),
+      bodyLarge: TextStyle(fontSize: 15, height: 1.42),
+      bodyMedium: TextStyle(fontSize: 14, height: 1.42),
+      bodySmall: TextStyle(fontSize: 12, height: 1.38),
+      labelLarge: TextStyle(fontSize: 14, height: 1.25),
+      labelMedium: TextStyle(fontSize: 12, height: 1.25),
+      labelSmall: TextStyle(fontSize: 11, height: 1.22),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),

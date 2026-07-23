@@ -6,7 +6,7 @@
 
 | 原仓库能力 | Flutter 实现 | 状态 | 说明 |
 |---|---|---:|---|
-| Home 首页 | `features/home/home_page.dart` | 已还原并增强 | 总资产、本月收入/支出、预算、最近流水、快捷入口、液态玻璃主卡 |
+| Home 首页 | `features/home/home_page.dart` | 已还原并增强 | 总资产、本月收入/支出、预算、最近流水、快捷入口、低开销渐变主卡 |
 | AddExpense | `features/transactions/entry_editor.dart` | 已还原 | 收入/支出、钱包、分类、日期、描述、预算、预算小项、待报销 |
 | Transactions | `features/transactions/transactions_page.dart` | 已还原 | 搜索、筛选、编辑、删除及余额反向回滚 |
 | Wallets | `features/wallets/wallets_page.dart` | 已还原 | 新增、编辑、删除保护、余额联动 |
@@ -27,7 +27,7 @@
 | Data health | `data_health_page.dart` + Store | 新增增强 | 引用审计、重复流水、非法金额、未来日期、报告区间、修复和诊断摘要 |
 | Sound util | `SystemSound` | 等价替代 | 新增流水时系统提示音，可关闭 |
 | WidgetUpdater | Android `QingheSummaryWidget` | 已还原为原生小组件 | 总资产、本月支出/收入，账本写入后主动刷新 |
-| JSON export/import | Store + MethodChannel | 已还原并增强 | Schema v1–v6、旧字段、原子持久化、SAF 导入导出；报告另支持 Markdown 文档导出 |
+| QHB/JSON backup import/export | Store + MethodChannel | 已还原并增强 | 默认导出 gzip 压缩的 `.qhb`（内容仍为 Schema v1–v6 JSON），兼容旧 JSON、旧字段与 SAF；报告另支持 Markdown 文档导出 |
 | 微信/支付宝官方流水导入 | `features/import/*` + Android MethodChannel | 新增核心能力 | 微信 XLSX、支付宝 GB18030/UTF-8 CSV、动态表头、退款/中性/失败处理、标签分类、去重、批次撤销并接入全部统计 |
 
 ## 2. 主动移除，不属于遗漏

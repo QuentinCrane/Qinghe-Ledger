@@ -1,5 +1,5 @@
 name: qinghe_ledger
-version: 1.5.0+150
+version: 1.6.0+160
 publish_to: 'none'
 description: Qinghe Ledger Flutter rewrite, Android-first and local-first.
 
@@ -11,7 +11,6 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  liquid_glass_easy: 2.0.1
 
 dev_dependencies:
   flutter_test:

@@ -81,7 +81,7 @@ class _CalendarPageState extends State<CalendarPage> {
           GlassPanel(
             child: Column(
               children: [
-                const Row(
+                Row(
                   children: [
                     for (final day in ['一', '二', '三', '四', '五', '六', '日'])
                       Expanded(

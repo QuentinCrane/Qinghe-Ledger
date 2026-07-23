@@ -3,6 +3,7 @@ import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
+import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'budget_settlement_page.dart';
 import 'budget_templates_page.dart';
@@ -225,9 +226,8 @@ class _BudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
     final spent = store.spentForBudget(budget.id);
-    final items = store.budgetItems
-        .where((item) => item.budgetId == budget.id)
-        .toList();
+    final items =
+        store.budgetItems.where((item) => item.budgetId == budget.id).toList();
     final progress = budget.totalAmount == 0 ? 0.0 : spent / budget.totalAmount;
     final settlement = _latestSettlement(store);
 
@@ -267,7 +267,8 @@ class _BudgetCard extends StatelessWidget {
                           if (settlement != null)
                             const Chip(
                               visualDensity: VisualDensity.compact,
-                              avatar: Icon(QingheIcons.verified_outlined, size: 16),
+                              avatar:
+                                  Icon(QingheIcons.verified_outlined, size: 16),
                               label: Text('已结算'),
                             ),
                         ],
@@ -333,7 +334,8 @@ class _BudgetCard extends StatelessWidget {
                         child: Text('查看结算档案'),
                       ),
                     if (budget.status == BudgetStatus.archived)
-                      const PopupMenuItem(value: 'restore', child: Text('恢复预算')),
+                      const PopupMenuItem(
+                          value: 'restore', child: Text('恢复预算')),
                   ],
                 ),
               ],
@@ -584,8 +586,7 @@ Future<BudgetItem?> _showBudgetItemEditor(
   final allocationController = TextEditingController(
     text: existing?.allocations
             .map(
-              (allocation) =>
-                  '${_budgetDate(allocation.date)}, '
+              (allocation) => '${_budgetDate(allocation.date)}, '
                   '${(allocation.amount / 100).toStringAsFixed(2)}',
             )
             .join('\n') ??
@@ -645,8 +646,8 @@ Future<BudgetItem?> _showBudgetItemEditor(
             return null;
           }
           final day = DateTime(date.year, date.month, date.day);
-          if (day.isBefore(DateTime(budget.start.year, budget.start.month,
-                  budget.start.day)) ||
+          if (day.isBefore(DateTime(
+                  budget.start.year, budget.start.month, budget.start.day)) ||
               day.isAfter(DateTime(
                   budget.end.year, budget.end.month, budget.end.day))) {
             error = '分配日期必须位于预算周期内：$line';
