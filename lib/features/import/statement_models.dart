@@ -69,6 +69,7 @@ class ParsedStatementRow {
     required this.excludeFromAnalytics,
     required this.validationMessage,
     this.selected = true,
+    this.excludeFromImport = false,
     this.categoryOverrideId,
     Set<String>? additionalTags,
   }) : additionalTags = additionalTags ?? <String>{};
@@ -91,6 +92,7 @@ class ParsedStatementRow {
   final bool excludeFromAnalytics;
   final String? validationMessage;
   bool selected;
+  bool excludeFromImport;
   String? categoryOverrideId;
   final Set<String> additionalTags;
 

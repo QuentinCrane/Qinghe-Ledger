@@ -843,6 +843,16 @@ class _OverviewSection extends StatelessWidget {
         ),
         SectionHeader('消费节奏', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.pace)),
         _BehaviorGrid(snapshot: snapshot),
+        SectionHeader('分类结构', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.categories)),
+        GlassPanel(
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
+          onTap: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.categories,
+          ),
+          child: DonutBreakdownChart(items: snapshot.categories),
+        ),
         SectionHeader('支出日历', action: '详情', onAction: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.heatmap)),
         GlassPanel(
           onTap: () => _openAnalyticsDetail(context, snapshot.period, AnalyticsDetailKind.heatmap),

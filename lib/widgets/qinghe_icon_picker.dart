@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 import '../core/qinghe_icons.dart';
 
 class QingheIconPicker extends StatefulWidget {
-  const QingheIconPicker({super.key, required this.selectedKey, required this.onSelected});
+  const QingheIconPicker({
+    super.key,
+    required this.selectedKey,
+    required this.onSelected,
+    this.fillAvailableHeight = false,
+  });
 
   final String selectedKey;
   final ValueChanged<String> onSelected;
+  final bool fillAvailableHeight;
 
   @override
   State<QingheIconPicker> createState() => _QingheIconPickerState();
@@ -83,65 +89,82 @@ class _QingheIconPickerState extends State<QingheIconPicker> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 300,
-          child: choices.isEmpty
-              ? const Center(child: Text('没有匹配的图标'))
-              : GridView.builder(
-                  itemCount: choices.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: .92,
-                  ),
-                  itemBuilder: (context, index) {
-                    final choice = choices[index];
-                    final selected = choice.key == widget.selectedKey;
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      label: '${choice.label}图标',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => widget.onSelected(choice.key),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .55),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(choice.icon, size: 24),
-                              const SizedBox(height: 5),
-                              Text(
-                                choice.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
+        if (widget.fillAvailableHeight)
+          Expanded(child: _buildGrid(context, choices))
+        else
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 300),
+            child: _buildGrid(context, choices),
+          ),
       ],
+    );
+  }
+
+  Widget _buildGrid(BuildContext context, List<QingheIconChoice> choices) {
+    if (choices.isEmpty) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Text('没有匹配的图标')),
+      );
+    }
+    return GridView.builder(
+      itemCount: choices.length,
+      shrinkWrap: !widget.fillAvailableHeight,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: .92,
+      ),
+      itemBuilder: (context, index) {
+        final choice = choices[index];
+        final selected = choice.key == widget.selectedKey;
+        return Semantics(
+          button: true,
+          selected: selected,
+          label: '${choice.label}图标',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => widget.onSelected(choice.key),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: selected
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(choice.icon, size: 24),
+                  const SizedBox(height: 5),
+                  Text(
+                    choice.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: selected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -200,6 +223,7 @@ Future<String?> showQingheIconPickerSheet({
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                 child: QingheIconPicker(
                   selectedKey: selectedKey,
+                  fillAvailableHeight: true,
                   onSelected: (value) => Navigator.pop(sheetContext, value),
                 ),
               ),

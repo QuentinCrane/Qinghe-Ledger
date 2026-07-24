@@ -41,6 +41,7 @@ abstract final class StatementParser {
     if (rows.isEmpty) {
       throw const FormatException('找到了表头，但没有解析到任何交易记录。');
     }
+    _excludeRefundsPairedWithClosedAlipayOrders(rows);
 
     return StatementParseResult(
       source: source,
@@ -239,6 +240,66 @@ abstract final class StatementParser {
   static bool _hasInvalidStatus(String status) {
     const invalidKeywords = ['交易关闭', '支付失败', '交易失败', '已撤销'];
     return invalidKeywords.any(status.contains);
+  }
+
+  /// A closed Alipay order did not complete a payment. Some exports then add
+  /// a refund-looking income row for the same order; importing that row alone
+  /// falsely creates income, so the pair is skipped by default.
+  static void _excludeRefundsPairedWithClosedAlipayOrders(
+    List<ParsedStatementRow> rows,
+  ) {
+    final closedOrders = rows.where((row) {
+      return row.source == StatementSource.alipay &&
+          _clean(row.status).contains('交易关闭') &&
+          row.amount > 0;
+    }).toList(growable: false);
+    if (closedOrders.isEmpty) return;
+
+    for (final refund in rows.where((row) => row.isRefund)) {
+      final paired = closedOrders.any(
+        (closed) =>
+            closed.amount == refund.amount &&
+            _sameAlipayOrder(closed, refund),
+      );
+      if (paired) {
+        refund.selected = false;
+        refund.excludeFromImport = true;
+      }
+    }
+  }
+
+  static bool _sameAlipayOrder(
+    ParsedStatementRow left,
+    ParsedStatementRow right,
+  ) {
+    final leftMerchant = _clean(left.merchantOrderId);
+    final rightMerchant = _clean(right.merchantOrderId);
+    if (leftMerchant.isNotEmpty && rightMerchant.isNotEmpty) {
+      return leftMerchant == rightMerchant;
+    }
+
+    final leftExternal = _clean(left.externalId);
+    final rightExternal = _clean(right.externalId);
+    if (leftExternal.isNotEmpty && leftExternal == rightExternal) return true;
+
+    final leftCounterparty = _clean(left.counterparty);
+    final rightCounterparty = _clean(right.counterparty);
+    final leftDescription = _clean(left.description);
+    final rightDescription = _clean(right.description);
+    final leftDate = left.date;
+    final rightDate = right.date;
+    if (leftCounterparty.isNotEmpty &&
+        leftCounterparty == rightCounterparty &&
+        leftDate != null &&
+        rightDate != null &&
+        leftDate.difference(rightDate).abs() <= const Duration(days: 2)) {
+      return true;
+    }
+    return leftDescription.isNotEmpty &&
+        leftDescription == rightDescription &&
+        leftDate != null &&
+        rightDate != null &&
+        leftDate.difference(rightDate).abs() <= const Duration(days: 7);
   }
 
   static String _normalizeAlipayDirection(String raw) => _clean(raw)

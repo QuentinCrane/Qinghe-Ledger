@@ -52,6 +52,9 @@ class _StatementImportPageState extends State<StatementImportPage> {
   String? _defaultIncomeCategoryId;
   final Set<String> _tags = {'外部账单'};
   String _rowFilter = 'all';
+  String _amountFilter = 'all';
+  int? _amountMinCents;
+  int? _amountMaxCents;
 
   @override
   void initState() {
@@ -481,6 +484,45 @@ class _StatementImportPageState extends State<StatementImportPage> {
                 ),
               ),
               const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '金额筛选',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 'all', label: Text('不限')),
+                    ButtonSegment(value: 'under50', label: Text('≤50')),
+                    ButtonSegment(value: '50to200', label: Text('50–200')),
+                    ButtonSegment(value: '200to500', label: Text('200–500')),
+                    ButtonSegment(value: 'over500', label: Text('≥500')),
+                    ButtonSegment(value: 'custom', label: Text('自定义')),
+                  ],
+                  selected: {_amountFilter},
+                  onSelectionChanged: (value) {
+                    final next = value.first;
+                    if (next == 'custom') {
+                      _pickAmountRange();
+                      return;
+                    }
+                    setState(() {
+                      _amountFilter = next;
+                      _amountMinCents = null;
+                      _amountMaxCents = null;
+                      _recordPage = 0;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -625,20 +667,105 @@ class _StatementImportPageState extends State<StatementImportPage> {
 
   List<ParsedStatementRow> _visibleRows(List<ParsedStatementRow> rows) {
     return _rowsInRange(rows).where((row) {
-      return switch (_rowFilter) {
+      final matchesType = switch (_rowFilter) {
         'expense' => row.direction == StatementDirection.expense,
         'income' => row.direction == StatementDirection.income && !row.isRefund,
         'refund' => row.isRefund,
         'neutral' => row.neutral,
         _ => true,
       };
+      if (!matchesType) return false;
+      return switch (_amountFilter) {
+        'under50' => row.amount < 5000,
+        '50to200' => row.amount >= 5000 && row.amount < 20000,
+        '200to500' => row.amount >= 20000 && row.amount < 50000,
+        'over500' => row.amount >= 50000,
+        'custom' =>
+          (_amountMinCents == null || row.amount >= _amountMinCents!) &&
+              (_amountMaxCents == null || row.amount <= _amountMaxCents!),
+        _ => true,
+      };
     }).toList();
+  }
+
+  Future<void> _pickAmountRange() async {
+    final minController = TextEditingController(
+      text: _amountMinCents == null
+          ? ''
+          : (_amountMinCents! / 100).toStringAsFixed(2),
+    );
+    final maxController = TextEditingController(
+      text: _amountMaxCents == null
+          ? ''
+          : (_amountMaxCents! / 100).toStringAsFixed(2),
+    );
+    final result = await showDialog<(int?, int?)>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('自定义金额范围'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: minController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: '最低金额（元）', hintText: '不限'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: maxController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: '最高金额（元）', hintText: '不限'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final min = _parseAmountInput(minController.text);
+              final max = _parseAmountInput(maxController.text);
+              if (min != null && max != null && min > max) return;
+              Navigator.pop(dialogContext, (min, max));
+            },
+            child: const Text('应用'),
+          ),
+        ],
+      ),
+    );
+    minController.dispose();
+    maxController.dispose();
+    if (result == null || !mounted) return;
+    final (min, max) = result;
+    setState(() {
+      if (min == null && max == null) {
+        _amountFilter = 'all';
+        _amountMinCents = null;
+        _amountMaxCents = null;
+      } else {
+        _amountFilter = 'custom';
+        _amountMinCents = min;
+        _amountMaxCents = max;
+      }
+      _recordPage = 0;
+    });
+  }
+
+  static int? _parseAmountInput(String value) {
+    final normalized = value.trim().replaceAll(',', '');
+    if (normalized.isEmpty) return null;
+    final amount = double.tryParse(normalized);
+    if (amount == null || amount < 0) return null;
+    return (amount * 100).round();
   }
 
   void _selectVisible(List<ParsedStatementRow> rows, bool value) {
     setState(() {
       for (final row in rows) {
-        if (row.valid) row.selected = value;
+        if (row.valid && !row.excludeFromImport) row.selected = value;
       }
     });
   }
@@ -664,6 +791,9 @@ class _StatementImportPageState extends State<StatementImportPage> {
         _rangeStart = dates.isEmpty ? null : dates.first;
         _rangeEnd = dates.isEmpty ? null : dates.last;
         _recordPage = 0;
+        _amountFilter = 'all';
+        _amountMinCents = null;
+        _amountMaxCents = null;
       });
     } on PlatformException catch (error) {
       _showError(error.message ?? '系统文件读取失败');
@@ -956,6 +1086,9 @@ class _StatementImportPageState extends State<StatementImportPage> {
       _recordPage = 0;
       _rangeStart = null;
       _rangeEnd = null;
+      _amountFilter = 'all';
+      _amountMinCents = null;
+      _amountMaxCents = null;
     });
     _wizardController.jumpToPage(0);
   }
@@ -1248,13 +1381,85 @@ class _RangeSummary extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
-      childAspectRatio: 1.65,
+      childAspectRatio: 1.42,
       children: [
-        StatCard(label: '范围内记录', value: '${valid.length} 笔', icon: QingheIcons.transactions),
-        StatCard(label: '退款', value: '${valid.where((row) => row.isRefund).length} 笔', icon: QingheIcons.undo),
-        StatCard(label: '支出原额', value: moneyText(expense), icon: QingheIcons.expense),
-        StatCard(label: '普通收入', value: moneyText(income), icon: QingheIcons.income),
+        _ImportStatCard(
+          label: '范围内记录',
+          value: '${valid.length} 笔',
+          icon: QingheIcons.transactions,
+        ),
+        _ImportStatCard(
+          label: '退款',
+          value: '${valid.where((row) => row.isRefund).length} 笔',
+          icon: QingheIcons.undo,
+        ),
+        _ImportStatCard(
+          label: '支出原额',
+          value: moneyText(expense),
+          icon: QingheIcons.expense,
+        ),
+        _ImportStatCard(
+          label: '普通收入',
+          value: moneyText(income),
+          icon: QingheIcons.income,
+        ),
       ],
+    );
+  }
+}
+
+class _ImportStatCard extends StatelessWidget {
+  const _ImportStatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GlassPanel(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1281,8 +1486,10 @@ class _ImportRowTile extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
       child: CheckboxListTile(
-        value: row.selected && row.valid,
-        onChanged: row.valid ? (value) => onChanged(value ?? false) : null,
+        value: row.selected && row.valid && !row.excludeFromImport,
+        onChanged: row.valid && !row.excludeFromImport
+            ? (value) => onChanged(value ?? false)
+            : null,
         controlAffinity: ListTileControlAffinity.leading,
         secondary: IconButton(
           tooltip: '标签',
@@ -1311,7 +1518,7 @@ class _ImportRowTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               '${_date(row.date)} · ${row.originalCategory.isEmpty ? '未分类' : row.originalCategory}'
-              '${row.validationMessage == null ? '' : ' · ${row.validationMessage}'}',
+              '${row.excludeFromImport ? ' · 交易关闭订单对应退款，默认跳过' : row.validationMessage == null ? '' : ' · ${row.validationMessage}'}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

@@ -16,6 +16,10 @@ abstract final class StatementImportService {
 
     for (final row in parsed.rows) {
       if (!row.selected) continue;
+      if (row.excludeFromImport) {
+        invalidCount++;
+        continue;
+      }
       if (!row.valid) {
         invalidCount++;
         continue;

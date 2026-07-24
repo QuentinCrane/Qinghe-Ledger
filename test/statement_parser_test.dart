@@ -430,5 +430,56 @@ void main() {
       expect(result.rows.single.valid, isFalse);
       expect(result.rows.single.validationMessage, contains('交易未成功'));
     });
+
+    test('skips refund paired with a closed Alipay order by default', () {
+      final result = StatementParser.parse(
+        const StatementFilePayload(
+          fileName: '支付宝.csv',
+          mimeType: 'text/csv',
+          rows: [
+            [
+              '交易时间',
+              '交易分类',
+              '交易对方',
+              '商品说明',
+              '收/支',
+              '金额',
+              '交易状态',
+              '交易订单号',
+              '商家订单号',
+            ],
+            [
+              '2026-07-01 12:30:00',
+              '购物',
+              '示例商户',
+              '同一订单',
+              '支出',
+              '9.90',
+              '交易关闭',
+              'ALI-CLOSED',
+              'MERCHANT-1',
+            ],
+            [
+              '2026-07-01 12:31:00',
+              '退款',
+              '示例商户',
+              '同一订单',
+              '不计收支',
+              '9.90',
+              '退款成功',
+              'ALI-REFUND',
+              'MERCHANT-1',
+            ],
+          ],
+        ),
+        expectedSource: StatementSource.alipay,
+      );
+
+      expect(result.rows.first.valid, isFalse);
+      expect(result.rows.last.valid, isTrue);
+      expect(result.rows.last.isRefund, isTrue);
+      expect(result.rows.last.selected, isFalse);
+      expect(result.rows.last.excludeFromImport, isTrue);
+    });
   });
 }
