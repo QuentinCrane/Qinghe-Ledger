@@ -99,6 +99,21 @@ class ReportDetailPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
+          if (store.reportIsStale(report)) ...[
+            GlassPanel(
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: Theme.of(context).colorScheme.error),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('报告生成后账本数据发生过变化，当前内容是冻结快照，请重新生成。'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _ReportCover(
             report: report,
             showHealthScore: store.showHealthScore,

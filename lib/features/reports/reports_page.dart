@@ -286,8 +286,7 @@ class _ReportOverview extends StatelessWidget {
     final positiveCount = reports.where((item) => item.cashFlow >= 0).length;
     final recent = reports.isEmpty
         ? null
-        : ([...reports]
-              ..sort((a, b) => b.generatedAt.compareTo(a.generatedAt)))
+        : ([...reports]..sort((a, b) => b.generatedAt.compareTo(a.generatedAt)))
             .first;
 
     return GlassPanel(
@@ -450,8 +449,10 @@ class _ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
     final positive = report.cashFlow >= 0;
-    final color = positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color =
+        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     final note = report.extendedStats['note']?.toString().trim() ?? '';
     return GlassPanel(
       onTap: onTap,
@@ -479,6 +480,16 @@ class _ReportCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (store.reportIsStale(report)) ...[
+            const SizedBox(height: 8),
+            Text(
+              '数据源已变化 · 请重新生成报告',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             report.title,
@@ -737,7 +748,8 @@ class _ComparisonMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final delta = right - left;
     final favorable = lowerIsBetter ? delta <= 0 : delta >= 0;
-    final color = favorable ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color =
+        favorable ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     return ListTile(
       title: Text(label),
       subtitle: Text('${moneyText(left)} → ${moneyText(right)}'),
@@ -772,15 +784,19 @@ class _ScoreCompare extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            SizedBox(width: 58, child: Text('${left.toStringAsFixed(1)}$suffix')),
-            Expanded(child: ProgressBar(value: (left / maximum).clamp(0.0, 1.0))),
+            SizedBox(
+                width: 58, child: Text('${left.toStringAsFixed(1)}$suffix')),
+            Expanded(
+                child: ProgressBar(value: (left / maximum).clamp(0.0, 1.0))),
           ],
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            SizedBox(width: 58, child: Text('${right.toStringAsFixed(1)}$suffix')),
-            Expanded(child: ProgressBar(value: (right / maximum).clamp(0.0, 1.0))),
+            SizedBox(
+                width: 58, child: Text('${right.toStringAsFixed(1)}$suffix')),
+            Expanded(
+                child: ProgressBar(value: (right / maximum).clamp(0.0, 1.0))),
           ],
         ),
       ],
@@ -789,7 +805,8 @@ class _ScoreCompare extends StatelessWidget {
 }
 
 class _CategoryComparison {
-  const _CategoryComparison({required this.name, required this.left, required this.right});
+  const _CategoryComparison(
+      {required this.name, required this.left, required this.right});
 
   final String name;
   final int left;

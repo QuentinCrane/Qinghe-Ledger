@@ -64,6 +64,10 @@ class LedgerStore extends ChangeNotifier {
   bool confirmBeforeDelete = true;
   bool showHealthScore = true;
   String launcherIconId = 'default';
+  int dataRevision = 0;
+
+  static const int maxBackupBytes = 25 * 1024 * 1024;
+  static const int maxEntryCount = 50000;
 
   List<Wallet> wallets = [];
   List<Category> categories = [];
@@ -1461,6 +1465,9 @@ class LedgerStore extends ChangeNotifier {
           ? '${start.year}-${start.month.toString().padLeft(2, '0')}'
           : '${dayKey(start)}~${dayKey(end)}',
       extendedStats: extendedStats,
+      // Creating the report itself increments the revision once when it is
+      // persisted, so the snapshot remains current immediately after save.
+      sourceRevision: dataRevision + 1,
     );
     reports.insert(0, report);
     await _changed();
@@ -1477,6 +1484,9 @@ class LedgerStore extends ChangeNotifier {
       .map((tag) => tag.trim())
       .where((tag) => tag.isNotEmpty)
       .toSet();
+
+  bool reportIsStale(ReportSnapshot report) =>
+      report.sourceRevision != null && report.sourceRevision != dataRevision;
 
   Future<void> repairReferencesAndPersist() async {
     _repairImportedReferences();
@@ -1780,6 +1790,7 @@ class LedgerStore extends ChangeNotifier {
 
   Map<String, dynamic> toJsonMap() => {
         'schemaVersion': 7,
+        'dataRevision': dataRevision,
         'meta': {
           'version': '1.9.1',
           'exportDate': DateTime.now().toIso8601String(),
@@ -1869,6 +1880,10 @@ class LedgerStore extends ChangeNotifier {
       const JsonEncoder.withIndent('  ').convert(toJsonMap());
 
   Future<void> importJson(String raw, {bool persist = true}) async {
+    final backupBytes = utf8.encode(raw).length;
+    if (backupBytes > maxBackupBytes) {
+      throw const FormatException('备份文件超过 25 MB，暂不支持导入。');
+    }
     final decoded = jsonDecode(raw);
     if (decoded is! Map) {
       throw const FormatException('Backup root must be a JSON object.');
@@ -1915,6 +1930,9 @@ class LedgerStore extends ChangeNotifier {
       }
       return LedgerEntry.fromJson(item);
     }).toList();
+    if (importedEntries.length > maxEntryCount) {
+      throw const FormatException('备份流水超过 50,000 笔，请拆分或迁移后再导入。');
+    }
 
     final importedReimbursementEvents = _list(root['reimbursementEvents'])
         .map((rawItem) {
@@ -2111,6 +2129,7 @@ class LedgerStore extends ChangeNotifier {
     }
     categories = categoryMap.values.toList(growable: false);
     entries = importedEntries;
+    dataRevision = (root['dataRevision'] as num?)?.toInt() ?? 0;
     reimbursementEvents = importedReimbursementEvents;
     _migrateLegacyReimbursements();
     budgets = importedBudgets;
@@ -2515,6 +2534,7 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Future<void> _changed() async {
+    dataRevision++;
     notifyListeners();
     await _persist();
   }

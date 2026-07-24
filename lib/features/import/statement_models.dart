@@ -162,14 +162,37 @@ class StatementParseResult {
       .length;
   int get refundCount => rows.where((row) => row.valid && row.isRefund).length;
 
-  int get selectedCount => rows.where((row) => row.valid && row.selected).length;
+  int get neutralCountExcludingRefunds => rows
+      .where((row) =>
+          row.valid &&
+          row.direction == StatementDirection.neutral &&
+          !row.isRefund)
+      .length;
+
+  int get refundsWithoutOrderId => rows
+      .where((row) =>
+          row.valid &&
+          row.isRefund &&
+          row.externalId.trim().isEmpty &&
+          row.merchantOrderId.trim().isEmpty)
+      .length;
+
+  int get selectedCount =>
+      rows.where((row) => row.valid && row.selected).length;
 
   int get expenseAmount => rows
-      .where((row) => row.valid && row.direction == StatementDirection.expense && !row.excludeFromAnalytics)
+      .where((row) =>
+          row.valid &&
+          row.direction == StatementDirection.expense &&
+          !row.excludeFromAnalytics)
       .fold<int>(0, (sum, row) => sum + row.amount);
 
   int get incomeAmount => rows
-      .where((row) => row.valid && row.direction == StatementDirection.income && !row.isRefund && !row.excludeFromAnalytics)
+      .where((row) =>
+          row.valid &&
+          row.direction == StatementDirection.income &&
+          !row.isRefund &&
+          !row.excludeFromAnalytics)
       .fold<int>(0, (sum, row) => sum + row.amount);
 
   int get refundAmount => rows

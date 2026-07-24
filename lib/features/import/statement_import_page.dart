@@ -128,7 +128,8 @@ class _StatementImportPageState extends State<StatementImportPage> {
           child: CompactSectionTitle(
             title: '下载并选择官方个人账单',
             infoTitle: '为什么必须选择个人对账文件？',
-            infoMessage: '微信和支付宝的官方个人对账文件包含稳定的表头和交易状态。文件读取后不会立即写入账本，你仍可选择日期、分类、标签，并逐笔确认。',
+            infoMessage:
+                '微信和支付宝的官方个人对账文件包含稳定的表头和交易状态。文件读取后不会立即写入账本，你仍可选择日期、分类、标签，并逐笔确认。',
           ),
         ),
         const SizedBox(height: 14),
@@ -210,11 +211,12 @@ class _StatementImportPageState extends State<StatementImportPage> {
 
   Widget _rangeStep() {
     final parsed = _parsed;
-    if (parsed == null) return const EmptyState(
-      icon: QingheIcons.calendar,
-      title: '尚未读取文件',
-      message: '请先返回上一步选择微信或支付宝账单。',
-    );
+    if (parsed == null)
+      return const EmptyState(
+        icon: QingheIcons.calendar,
+        title: '尚未读取文件',
+        message: '请先返回上一步选择微信或支付宝账单。',
+      );
     final selected = _rowsInRange(parsed.rows);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -226,7 +228,8 @@ class _StatementImportPageState extends State<StatementImportPage> {
               const CompactSectionTitle(
                 title: '选择导入时间',
                 infoTitle: '日期范围',
-                infoMessage: '快捷范围以账单文件中最新一笔交易为结束日期；自定义日期可以精确选择开始和结束日。范围外记录不会进入后续预览。',
+                infoMessage:
+                    '快捷范围以账单文件中最新一笔交易为结束日期；自定义日期可以精确选择开始和结束日。范围外记录不会进入后续预览。',
               ),
               const SizedBox(height: 8),
               Text(
@@ -403,7 +406,8 @@ class _StatementImportPageState extends State<StatementImportPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('整批统一标签', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('整批统一标签',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 7,
@@ -560,10 +564,10 @@ class _StatementImportPageState extends State<StatementImportPage> {
                     final row = pageRows[index];
                     return _ImportRowTile(
                       row: row,
-                      onChanged: (value) => setState(() => row.selected = value),
-                      onCategory: row.valid
-                          ? () => _pickRowCategory(store, row)
-                          : null,
+                      onChanged: (value) =>
+                          setState(() => row.selected = value),
+                      onCategory:
+                          row.valid ? () => _pickRowCategory(store, row) : null,
                       onTags: () => _editRowTags(row),
                     );
                   },
@@ -708,14 +712,18 @@ class _StatementImportPageState extends State<StatementImportPage> {
           children: [
             TextField(
               controller: minController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: '最低金额（元）', hintText: '不限'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration:
+                  const InputDecoration(labelText: '最低金额（元）', hintText: '不限'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: maxController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: '最高金额（元）', hintText: '不限'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration:
+                  const InputDecoration(labelText: '最高金额（元）', hintText: '不限'),
             ),
           ],
         ),
@@ -904,8 +912,7 @@ class _StatementImportPageState extends State<StatementImportPage> {
         ),
         candidates: preview.entries,
         keepDuplicates: _duplicatePolicy == DuplicatePolicy.keepAll,
-        preSkippedCount:
-            preview.invalidCount + preview.excludedNeutralCount,
+        preSkippedCount: preview.invalidCount + preview.excludedNeutralCount,
         preDuplicateCount: preview.duplicateCount,
       );
       if (!mounted) return;
@@ -950,7 +957,10 @@ class _StatementImportPageState extends State<StatementImportPage> {
   void _setPresetRange(int? days) {
     final parsed = _parsed;
     if (parsed == null) return;
-    final dates = parsed.rows.map((row) => row.date).whereType<DateTime>().toList()
+    final dates = parsed.rows
+        .map((row) => row.date)
+        .whereType<DateTime>()
+        .toList()
       ..sort();
     if (dates.isEmpty) return;
     setState(() {
@@ -982,8 +992,7 @@ class _StatementImportPageState extends State<StatementImportPage> {
           autofocus: true,
           maxLength: 20,
           decoration: const InputDecoration(hintText: '例如：校园、暑期、个人对账'),
-          onSubmitted: (value) =>
-              Navigator.pop(dialogContext, value.trim()),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
         ),
         actions: [
           TextButton(
@@ -1206,7 +1215,8 @@ class _GuideCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${steps.length} 步',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -1285,7 +1295,10 @@ class _FileSummary extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .5),
+        color: Theme.of(context)
+            .colorScheme
+            .primaryContainer
+            .withValues(alpha: .5),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -1305,7 +1318,8 @@ class _FileSummary extends StatelessWidget {
 }
 
 class _DateButton extends StatelessWidget {
-  const _DateButton({required this.label, required this.value, required this.onTap});
+  const _DateButton(
+      {required this.label, required this.value, required this.onTap});
 
   final String label;
   final DateTime? value;
@@ -1373,35 +1387,83 @@ class _RangeSummary extends StatelessWidget {
         .where((row) => row.direction == StatementDirection.expense)
         .fold<int>(0, (sum, row) => sum + row.amount);
     final income = valid
-        .where((row) => row.direction == StatementDirection.income && !row.isRefund)
+        .where((row) =>
+            row.direction == StatementDirection.income && !row.isRefund)
         .fold<int>(0, (sum, row) => sum + row.amount);
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.42,
+    final neutral = valid
+        .where((row) =>
+            row.direction == StatementDirection.neutral && !row.isRefund)
+        .length;
+    final refundsWithoutOrderId = valid
+        .where((row) =>
+            row.isRefund &&
+            row.externalId.trim().isEmpty &&
+            row.merchantOrderId.trim().isEmpty)
+        .length;
+    final warnings = <String>[
+      if (neutral > 0) '有 $neutral 笔记录被识别为“不计收支”，请确认它们是否为转账、失败交易或未识别格式。',
+      if (refundsWithoutOrderId > 0)
+        '有 $refundsWithoutOrderId 笔退款缺少订单号，导入后无法稳定关联原消费。',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ImportStatCard(
-          label: '范围内记录',
-          value: '${valid.length} 笔',
-          icon: QingheIcons.transactions,
-        ),
-        _ImportStatCard(
-          label: '退款',
-          value: '${valid.where((row) => row.isRefund).length} 笔',
-          icon: QingheIcons.undo,
-        ),
-        _ImportStatCard(
-          label: '支出原额',
-          value: moneyText(expense),
-          icon: QingheIcons.expense,
-        ),
-        _ImportStatCard(
-          label: '普通收入',
-          value: moneyText(income),
-          icon: QingheIcons.income,
+        if (warnings.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    size: 19,
+                    color: Theme.of(context).colorScheme.onTertiaryContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    warnings.join('\n'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.42,
+          children: [
+            _ImportStatCard(
+              label: '范围内记录',
+              value: '${valid.length} 笔',
+              icon: QingheIcons.transactions,
+            ),
+            _ImportStatCard(
+              label: '退款',
+              value: '${valid.where((row) => row.isRefund).length} 笔',
+              icon: QingheIcons.undo,
+            ),
+            _ImportStatCard(
+              label: '支出原额',
+              value: moneyText(expense),
+              icon: QingheIcons.expense,
+            ),
+            _ImportStatCard(
+              label: '普通收入',
+              value: moneyText(income),
+              icon: QingheIcons.income,
+            ),
+          ],
         ),
       ],
     );

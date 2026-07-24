@@ -1306,6 +1306,7 @@ class ReportSnapshot {
     int? cashFlow,
     double? savingsRate,
     bool? savingsRateDefined,
+    this.sourceRevision,
     this.categoryTotals = const <String, int>{},
     this.extendedStats = const <String, dynamic>{},
     this.period,
@@ -1334,6 +1335,10 @@ class ReportSnapshot {
         savingsRateDefined = savingsRateDefined ?? totalIncome > 0;
 
   final bool savingsRateDefined;
+
+  /// Revision of the ledger data used to generate this snapshot.
+  /// Legacy reports leave this null and cannot be checked for staleness.
+  final int? sourceRevision;
 
   final String id;
   final String title;
@@ -1389,6 +1394,7 @@ class ReportSnapshot {
           'cashFlow': cashFlow,
           'savingsRate': savingsRate,
           'savingsRateDefined': savingsRateDefined,
+          'sourceRevision': sourceRevision,
           'transactionCount': transactionCount,
           'healthScore': healthScore,
           'categoryTotals': categoryTotals,
@@ -1462,6 +1468,7 @@ class ReportSnapshot {
           : income + reimbursed - gross,
       savingsRate: (stats['savingsRate'] as num?)?.toDouble(),
       savingsRateDefined: stats['savingsRateDefined'] as bool? ?? income > 0,
+      sourceRevision: (stats['sourceRevision'] as num?)?.toInt(),
       transactionCount: (stats['transactionCount'] as num?)?.toInt() ?? 0,
       healthScore:
           ((stats['healthScore'] as num?)?.toInt() ?? 0).clamp(0, 100).toInt(),

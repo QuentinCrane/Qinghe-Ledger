@@ -814,6 +814,11 @@ class _BehaviorSection extends StatelessWidget {
         const SectionHeader('时段分布'),
         _DistributionCard(items: snapshot.dayParts),
         const SectionHeader('标签交叉分析'),
+        Text(
+          '标签允许交叉，一笔支出可同时计入多个标签；标签金额合计不代表资金构成，也不会等于总支出。',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
         _NamedAmountList(
           items: snapshot.tags,
           emptyText: '暂无标签数据，可在记账时添加标签',

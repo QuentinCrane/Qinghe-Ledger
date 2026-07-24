@@ -65,7 +65,7 @@ Android 使用 `ACTION_OPEN_DOCUMENT` 读取 JSON 字符串，Flutter 层执行�
 
 ```json
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "meta": {
     "version": "1.8.0",
     "exportDate": "2026-07-23T00:00:00.000Z",
@@ -167,7 +167,8 @@ is_refund
 
 旧版参考：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/main/app/EXPORT_JSON_SCHEMA.md>
 
-- `schemaVersion >= 2`：金额按整数分读取；当前导出版本为 `6`；
+- `schemaVersion >= 2`：金额按整数分读取；当前导出版本为 `7`，包含报销事件、退款关联和账本数据修订号；
+- 当前单文件导入上限为 25 MB、流水上限为 50,000 笔；超过此规模应迁移 SQLite，而不是继续扩大单 JSON 写入。
 - 缺少版本或 `< 2`：金额按元读取并乘 100；
 - 即使新版数值以 `1234.0` 表示，也按 1234 分规范化。
 
