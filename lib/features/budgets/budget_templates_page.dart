@@ -83,7 +83,8 @@ class _TemplateCard extends StatelessWidget {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                backgroundColor:
+                    Theme.of(context).colorScheme.primaryContainer,
                 child: const Icon(QingheIcons.dashboard_customize_outlined),
               ),
               const SizedBox(width: 12),
@@ -144,10 +145,7 @@ class _TemplateCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 2),
-                    MoneyText(
-                      template.totalAmount,
-                      style: const TextStyle(fontSize: 26),
-                    ),
+                    MoneyText(template.totalAmount, size: 26),
                   ],
                 ),
               ),
@@ -298,7 +296,8 @@ class BudgetTemplateEditorPage extends StatefulWidget {
       _BudgetTemplateEditorPageState();
 }
 
-class _BudgetTemplateEditorPageState extends State<BudgetTemplateEditorPage> {
+class _BudgetTemplateEditorPageState
+    extends State<BudgetTemplateEditorPage> {
   late final TextEditingController nameController;
   late final TextEditingController totalController;
   late final List<_TemplateItemDraft> drafts;
@@ -413,6 +412,7 @@ class _BudgetTemplateEditorPageState extends State<BudgetTemplateEditorPage> {
                       ),
                       const SizedBox(height: 10),
                       DropdownButtonFormField<BudgetCalculationType>(
+                borderRadius: BorderRadius.circular(18),
                         initialValue: draft.calculationType,
                         decoration: const InputDecoration(labelText: '额度计算方式'),
                         items: const [
@@ -436,7 +436,8 @@ class _BudgetTemplateEditorPageState extends State<BudgetTemplateEditorPage> {
                         },
                       ),
                       const SizedBox(height: 10),
-                      if (draft.calculationType == BudgetCalculationType.manual)
+                      if (draft.calculationType ==
+                          BudgetCalculationType.manual)
                         TextField(
                           controller: draft.amount,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -489,6 +490,7 @@ class _BudgetTemplateEditorPageState extends State<BudgetTemplateEditorPage> {
                         ),
                       const SizedBox(height: 10),
                       DropdownButtonFormField<String?>(
+                borderRadius: BorderRadius.circular(18),
                         value: draft.categoryId,
                         decoration: const InputDecoration(labelText: '关联分类'),
                         items: [
@@ -664,7 +666,8 @@ class _TemplateItemDraft {
         allocations: TextEditingController(
           text: item.allocations
               .map(
-                (allocation) => '${_templateDate(allocation.date)}, '
+                (allocation) =>
+                    '${_templateDate(allocation.date)}, '
                     '${(allocation.amount / 100).toStringAsFixed(2)}',
               )
               .join('\n'),

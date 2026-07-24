@@ -537,3 +537,272 @@ class ProgressBar extends StatelessWidget {
 }
 
 IconData iconFromName(String name) => QingheIconCatalog.fromStoredName(name);
+
+
+class QingheSelectOption<T> {
+  const QingheSelectOption({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.subtitle,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final String? subtitle;
+}
+
+class QingheSelectField<T> extends StatelessWidget {
+  const QingheSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.leading,
+    this.hintText = '请选择',
+    this.sheetTitle,
+  });
+
+  final String label;
+  final T? value;
+  final List<QingheSelectOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final IconData? leading;
+  final String hintText;
+  final String? sheetTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    QingheSelectOption<T>? selected;
+    for (final option in options) {
+      if (option.value == value) {
+        selected = option;
+        break;
+      }
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '$label，${selected?.label ?? hintText}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: options.isEmpty ? null : () => _open(context),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .48),
+            ),
+          ),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                Icon(leading, size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 11),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Theme.of(context).textTheme.labelSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      selected?.label ?? hintText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(QingheIcons.chevron_down, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final selected = await showModalBottomSheet<QingheSelectOption<T>>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return FractionallySizedBox(
+          heightFactor: options.length > 6 ? .72 : null,
+          child: Material(
+            color: scheme.surface,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: options.length > 6
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            sheetTitle ?? label,
+                            style: Theme.of(sheetContext)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '关闭',
+                          onPressed: () => Navigator.pop(sheetContext),
+                          icon: const Icon(QingheIcons.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (options.length > 6)
+                    Expanded(child: _QingheSelectList<T>(options: options, value: value))
+                  else
+                    _QingheSelectList<T>(
+                      options: options,
+                      value: value,
+                      shrinkWrap: true,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (selected != null) onChanged(selected.value);
+  }
+}
+
+class _QingheSelectList<T> extends StatelessWidget {
+  const _QingheSelectList({
+    required this.options,
+    required this.value,
+    this.shrinkWrap = false,
+  });
+
+  final List<QingheSelectOption<T>> options;
+  final T? value;
+  final bool shrinkWrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView.separated(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+      itemCount: options.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      itemBuilder: (context, index) {
+        final option = options[index];
+        final isSelected = option.value == value;
+        return Material(
+          color: isSelected
+              ? scheme.primaryContainer.withValues(alpha: .72)
+              : scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(18),
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            leading: option.icon == null ? null : Icon(option.icon),
+            title: Text(
+              option.label,
+              style: TextStyle(
+                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+              ),
+            ),
+            subtitle: option.subtitle == null ? null : Text(option.subtitle!),
+            trailing: isSelected ? const Icon(QingheIcons.check) : null,
+            onTap: () => Navigator.pop(context, option),
+          ),
+        );
+      },
+    );
+  }
+}
+
+Future<T?> showQingheFormSheet<T>({
+  required BuildContext context,
+  required String title,
+  required Widget Function(BuildContext sheetContext) builder,
+  double heightFactor = .88,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => FractionallySizedBox(
+      heightFactor: heightFactor,
+      child: Material(
+        color: Theme.of(sheetContext).colorScheme.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(sheetContext)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(QingheIcons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(child: builder(sheetContext)),
+          ],
+        ),
+      ),
+    ),
+  );
+}

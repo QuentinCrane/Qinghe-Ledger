@@ -305,6 +305,7 @@ class HomePage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
                 initialValue: walletId,
                 decoration: const InputDecoration(labelText: '入账钱包'),
                 items: store.wallets

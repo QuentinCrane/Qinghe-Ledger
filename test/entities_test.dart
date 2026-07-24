@@ -148,4 +148,27 @@ void main() {
     expect(restored.savingsRate, closeTo(.65, .0001));
     expect(restored.categoryTotals['food'], 50000);
   });
+
+  test('wallet icon survives JSON round trip and legacy type gets fallback', () {
+    final wallet = Wallet(
+      id: 'wallet-icon',
+      name: '旅行钱包',
+      type: WalletType.savings,
+      balance: 12000,
+      color: 0xFF58B89A,
+      icon: 'airplane_tilt',
+    );
+    final restored = Wallet.fromJson(wallet.toJson());
+    expect(restored.icon, 'airplane_tilt');
+
+    final legacy = Wallet.fromJson({
+      'id': 'legacy-credit',
+      'name': '信用卡',
+      'type': 'credit',
+      'balance': 0,
+      'color': 0xFF58B89A,
+    });
+    expect(legacy.icon, 'credit_card');
+  });
+
 }

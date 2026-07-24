@@ -961,4 +961,19 @@ void main() {
     expect(wechat['netExpense'], 3000);
   });
 
+
+  test('manual refresh reloads the latest local snapshot', () async {
+    final snapshot = store.toJsonMap();
+    final wallets = (snapshot['wallets'] as List).cast<Map<String, dynamic>>();
+    wallets.first['name'] = '刷新后的钱包';
+    wallets.first['icon'] = 'bank';
+    storage.data = jsonEncode(snapshot);
+
+    final refreshed = await store.refreshFromDisk();
+
+    expect(refreshed, isTrue);
+    expect(store.wallets.first.name, '刷新后的钱包');
+    expect(store.wallets.first.icon, 'bank');
+  });
+
 }

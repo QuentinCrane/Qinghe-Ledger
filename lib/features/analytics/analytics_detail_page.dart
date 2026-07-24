@@ -171,16 +171,73 @@ class AnalyticsDetailPage extends StatelessWidget {
           GlassPanel(child: CumulativeCashFlowChart(series: snapshot.series)),
         ];
       case AnalyticsDetailKind.pace:
+        final rolling = _rollingAverage(snapshot.series, window: 3);
+        final weekday = _weekdayRanking(snapshot.heatmap);
+        final topDays = [...snapshot.heatmap]
+          ..sort((left, right) => right.expense.compareTo(left.expense));
         return [
           const CompactSectionTitle(
             title: '消费节奏',
             infoTitle: '如何理解消费节奏？',
-            infoMessage: '日均用于观察持续性，中位数反映典型单笔消费，无支出日反映消费频率，波动系数反映支出是否集中在少数日期。',
+            infoMessage: '日均用于观察持续性，中位数反映典型单笔消费，无支出日反映消费频率，波动系数反映支出是否集中在少数日期。这里同时拆分每日、平滑趋势、星期偏好和峰值日期。',
           ),
           const SizedBox(height: 8),
           _PaceMetrics(snapshot: snapshot),
+          const SectionHeader('每日收支分布'),
+          GlassPanel(
+            child: DailySpendingBarChart(
+              days: snapshot.heatmap,
+              height: 220,
+            ),
+          ),
+          const SectionHeader('平滑支出趋势'),
+          GlassPanel(
+            child: InteractiveTrendChart(
+              series: rolling,
+              height: 240,
+              showIncome: false,
+            ),
+          ),
+          const SectionHeader('星期消费偏好'),
+          GlassPanel(
+            child: RankedAmountBarChart(
+              items: weekday,
+              maxItems: 7,
+              emptyText: '当前周期暂无可统计的星期消费数据',
+            ),
+          ),
           const SectionHeader('支出日历'),
           GlassPanel(child: SpendingHeatmap(days: snapshot.heatmap)),
+          const SectionHeader('支出峰值日'),
+          if (topDays.where((day) => day.expense > 0).isEmpty)
+            const EmptyState(
+              icon: QingheIcons.calendar,
+              title: '没有支出峰值',
+              message: '当前周期没有支出记录。',
+            )
+          else
+            GlassPanel(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: topDays
+                    .where((day) => day.expense > 0)
+                    .take(7)
+                    .map(
+                      (day) => ListTile(
+                        leading: CircleAvatar(
+                          child: Text('${day.date.day}'),
+                        ),
+                        title: Text(
+                          '${day.date.month}月${day.date.day}日',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text('${day.count} 笔流水'),
+                        trailing: MoneyText(day.expense),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+            ),
         ];
       case AnalyticsDetailKind.heatmap:
         return [
@@ -327,6 +384,53 @@ class AnalyticsDetailPage extends StatelessWidget {
             !entry.excludeFromAnalytics)
         .toList();
     result.sort((left, right) => right.date.compareTo(left.date));
+    return result;
+  }
+
+  static List<AnalyticsSeriesPoint> _rollingAverage(
+    List<AnalyticsSeriesPoint> series, {
+    required int window,
+  }) {
+    if (series.isEmpty) return const <AnalyticsSeriesPoint>[];
+    final result = <AnalyticsSeriesPoint>[];
+    for (var index = 0; index < series.length; index++) {
+      final from = max(0, index - window + 1);
+      final values = series.sublist(from, index + 1);
+      final expense =
+          (values.fold<int>(0, (sum, item) => sum + item.expense) / values.length)
+              .round();
+      result.add(
+        AnalyticsSeriesPoint(
+          start: series[index].start,
+          end: series[index].end,
+          label: series[index].label,
+          expense: expense,
+          income: 0,
+          reimbursed: 0,
+        ),
+      );
+    }
+    return result;
+  }
+
+  static List<RankedAmountDatum> _weekdayRanking(List<HeatmapDay> days) {
+    const labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final totals = List<int>.filled(7, 0);
+    final counts = List<int>.filled(7, 0);
+    for (final day in days) {
+      final index = day.date.weekday - 1;
+      totals[index] += day.expense;
+      if (day.expense > 0) counts[index]++;
+    }
+    final result = List.generate(
+      7,
+      (index) => RankedAmountDatum(
+        label: labels[index],
+        amount: totals[index],
+        subtitle: '${counts[index]} 个有支出日期',
+      ),
+    );
+    result.sort((left, right) => right.amount.compareTo(left.amount));
     return result;
   }
 

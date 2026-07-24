@@ -3,7 +3,7 @@ import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
-import '../../state/ledger_store.dart';
+import '../../widgets/qinghe_icon_picker.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'budget_settlement_page.dart';
 import 'budget_templates_page.dart';
@@ -106,83 +106,92 @@ class BudgetsPage extends StatelessWidget {
         DateTime(now.year, now.month + 1)
             .subtract(const Duration(microseconds: 1));
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showQingheFormSheet<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(budget == null ? '新建预算' : '编辑预算'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(labelText: '名称'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: '总额',
-                    prefixText: '¥ ',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('开始日期'),
-                  subtitle: Text(_date(start)),
-                  trailing: const Icon(QingheIcons.calendar_today_outlined),
-                  onTap: () async {
-                    final value = await showDatePicker(
-                      context: dialogContext,
-                      initialDate: start,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (value != null) setDialogState(() => start = value);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('结束日期'),
-                  subtitle: Text(_date(end)),
-                  trailing: const Icon(QingheIcons.event_available_outlined),
-                  onTap: () async {
-                    final value = await showDatePicker(
-                      context: dialogContext,
-                      initialDate: end,
-                      firstDate: start,
-                      lastDate: DateTime(2100),
-                    );
-                    if (value != null) {
-                      setDialogState(
-                        () => end = DateTime(
-                          value.year,
-                          value.month,
-                          value.day,
-                          23,
-                          59,
-                          59,
-                          999,
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
+      title: budget == null ? '新建预算' : '编辑预算',
+      heightFactor: .82,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => ListView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(labelText: '名称'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('保存'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: '总额',
+                prefixText: '¥ ',
+              ),
+            ),
+            const SizedBox(height: 14),
+            GlassPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(QingheIcons.calendar_today_outlined),
+                    title: const Text('开始日期'),
+                    subtitle: Text(_date(start)),
+                    trailing: const Icon(QingheIcons.next),
+                    onTap: () async {
+                      final value = await showDatePicker(
+                        context: sheetContext,
+                        initialDate: start,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (value != null) setSheetState(() => start = value);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(QingheIcons.event_available_outlined),
+                    title: const Text('结束日期'),
+                    subtitle: Text(_date(end)),
+                    trailing: const Icon(QingheIcons.next),
+                    onTap: () async {
+                      final value = await showDatePicker(
+                        context: sheetContext,
+                        initialDate: end,
+                        firstDate: start,
+                        lastDate: DateTime(2100),
+                      );
+                      if (value != null) {
+                        setSheetState(
+                          () => end = DateTime(
+                            value.year,
+                            value.month,
+                            value.day,
+                            23,
+                            59,
+                            59,
+                            999,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.pop(sheetContext, true),
+                icon: const Icon(QingheIcons.check, size: 18),
+                label: const Text('保存预算'),
+              ),
             ),
           ],
         ),
@@ -226,8 +235,9 @@ class _BudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
     final spent = store.spentForBudget(budget.id);
-    final items =
-        store.budgetItems.where((item) => item.budgetId == budget.id).toList();
+    final items = store.budgetItems
+        .where((item) => item.budgetId == budget.id)
+        .toList();
     final progress = budget.totalAmount == 0 ? 0.0 : spent / budget.totalAmount;
     final settlement = _latestSettlement(store);
 
@@ -267,8 +277,7 @@ class _BudgetCard extends StatelessWidget {
                           if (settlement != null)
                             const Chip(
                               visualDensity: VisualDensity.compact,
-                              avatar:
-                                  Icon(QingheIcons.verified_outlined, size: 16),
+                              avatar: Icon(QingheIcons.verified_outlined, size: 16),
                               label: Text('已结算'),
                             ),
                         ],
@@ -334,8 +343,7 @@ class _BudgetCard extends StatelessWidget {
                         child: Text('查看结算档案'),
                       ),
                     if (budget.status == BudgetStatus.archived)
-                      const PopupMenuItem(
-                          value: 'restore', child: Text('恢复预算')),
+                      const PopupMenuItem(value: 'restore', child: Text('恢复预算')),
                   ],
                 ),
               ],
@@ -586,7 +594,8 @@ Future<BudgetItem?> _showBudgetItemEditor(
   final allocationController = TextEditingController(
     text: existing?.allocations
             .map(
-              (allocation) => '${_budgetDate(allocation.date)}, '
+              (allocation) =>
+                  '${_budgetDate(allocation.date)}, '
                   '${(allocation.amount / 100).toStringAsFixed(2)}',
             )
             .join('\n') ??
@@ -597,6 +606,7 @@ Future<BudgetItem?> _showBudgetItemEditor(
       !categories.any((category) => category.id == selectedCategory)) {
     selectedCategory = '__none__';
   }
+  var selectedIcon = existing?.icon ?? 'category';
   var calculationType =
       existing?.calculationType ?? BudgetCalculationType.manual;
   String? error;
@@ -647,9 +657,15 @@ Future<BudgetItem?> _showBudgetItemEditor(
           }
           final day = DateTime(date.year, date.month, date.day);
           if (day.isBefore(DateTime(
-                  budget.start.year, budget.start.month, budget.start.day)) ||
+                budget.start.year,
+                budget.start.month,
+                budget.start.day,
+              )) ||
               day.isAfter(DateTime(
-                  budget.end.year, budget.end.month, budget.end.day))) {
+                budget.end.year,
+                budget.end.month,
+                budget.end.day,
+              ))) {
             error = '分配日期必须位于预算周期内：$line';
             return null;
           }
@@ -669,155 +685,229 @@ Future<BudgetItem?> _showBudgetItemEditor(
       name: name.isEmpty ? category?.name ?? '未命名小项' : name,
       amount: amount,
       categoryId: category?.id,
-      icon: category?.icon ?? existing?.icon ?? 'category',
+      icon: selectedIcon,
       color: existing?.color ??
           (category == null ? 0xFF58B89A : _budgetCategoryColor(category.id)),
       calculationType: calculationType,
       formulaDays: formulaDays,
       formulaDailyCost: formulaDailyCost,
       allocations: allocations,
+      createdAt: existing?.createdAt ?? DateTime.now(),
     );
   }
 
-  final result = await showDialog<BudgetItem>(
+  final result = await showQingheFormSheet<BudgetItem>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setDialogState) => AlertDialog(
-        title: Text(existing == null ? '新增预算小项' : '编辑预算小项'),
-        content: SizedBox(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+    title: existing == null ? '新增预算小项' : '编辑预算小项',
+    heightFactor: .92,
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (sheetContext, setSheetState) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          18,
+          20,
+          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+        ),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor:
+                    Theme.of(sheetContext).colorScheme.primaryContainer,
+                child: Icon(iconFromName(selectedIcon)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '额度、分类和图标都可以独立设置',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(labelText: '名称'),
+          ),
+          const SizedBox(height: 12),
+          QingheSelectField<BudgetCalculationType>(
+            label: '额度计算方式',
+            value: calculationType,
+            leading: QingheIcons.calculator,
+            options: const [
+              QingheSelectOption(
+                value: BudgetCalculationType.manual,
+                label: '手动填写',
+                icon: QingheIcons.edit,
+              ),
+              QingheSelectOption(
+                value: BudgetCalculationType.formula,
+                label: '公式：天数 × 每日额度',
+                icon: QingheIcons.calculator,
+              ),
+              QingheSelectOption(
+                value: BudgetCalculationType.calendar,
+                label: '日历逐日分配',
+                icon: QingheIcons.calendar,
+              ),
+            ],
+            onChanged: (value) {
+              setSheetState(() {
+                calculationType = value;
+                error = null;
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          if (calculationType == BudgetCalculationType.manual)
+            TextField(
+              controller: amountController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: '额度',
+                prefixText: '¥ ',
+              ),
+            ),
+          if (calculationType == BudgetCalculationType.formula)
+            Row(
               children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(labelText: '名称'),
+                Expanded(
+                  child: TextField(
+                    controller: daysController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '天数'),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<BudgetCalculationType>(
-                  initialValue: calculationType,
-                  decoration: const InputDecoration(labelText: '额度计算方式'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: BudgetCalculationType.manual,
-                      child: Text('手动填写'),
-                    ),
-                    DropdownMenuItem(
-                      value: BudgetCalculationType.formula,
-                      child: Text('公式：天数 × 每日额度'),
-                    ),
-                    DropdownMenuItem(
-                      value: BudgetCalculationType.calendar,
-                      child: Text('日历逐日分配'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() {
-                        calculationType = value;
-                        error = null;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                if (calculationType == BudgetCalculationType.manual)
-                  TextField(
-                    controller: amountController,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: dailyCostController,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: '额度',
+                      labelText: '每日额度',
                       prefixText: '¥ ',
                     ),
                   ),
-                if (calculationType == BudgetCalculationType.formula)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: daysController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: '天数'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: dailyCostController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: '每日额度',
-                            prefixText: '¥ ',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (calculationType == BudgetCalculationType.calendar)
-                  TextField(
-                    controller: allocationController,
-                    minLines: 4,
-                    maxLines: 8,
-                    decoration: const InputDecoration(
-                      labelText: '逐日分配',
-                      hintText: '2026-07-01, 30.00\n2026-07-02, 45.00',
-                      helperText: '每行填写“日期, 金额”，总额自动汇总。',
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedCategory,
-                  decoration: const InputDecoration(labelText: '关联分类'),
-                  items: [
-                    const DropdownMenuItem(
-                      value: '__none__',
-                      child: Text('不自动关联分类'),
-                    ),
-                    ...categories.map(
-                      (category) => DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selectedCategory = value);
-                    }
-                  },
                 ),
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
-                    ),
-                  ),
-                ],
               ],
             ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = parse();
-              if (parsed == null) {
-                setDialogState(() {});
-              } else {
-                Navigator.pop(dialogContext, parsed);
-              }
+          if (calculationType == BudgetCalculationType.calendar)
+            TextField(
+              controller: allocationController,
+              minLines: 4,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                labelText: '逐日分配',
+                hintText: '2026-07-01, 30.00\n2026-07-02, 45.00',
+                helperText: '每行填写“日期, 金额”，总额自动汇总。',
+              ),
+            ),
+          const SizedBox(height: 12),
+          QingheSelectField<String>(
+            label: '关联分类',
+            value: selectedCategory,
+            leading: QingheIcons.category,
+            options: [
+              const QingheSelectOption(
+                value: '__none__',
+                label: '不自动关联分类',
+                icon: QingheIcons.close,
+              ),
+              ...categories.map(
+                (category) => QingheSelectOption(
+                  value: category.id,
+                  label: category.name,
+                  icon: iconFromName(category.icon),
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              setSheetState(() {
+                selectedCategory = value;
+                if (value != '__none__') {
+                  final category = categories
+                      .where((item) => item.id == value)
+                      .firstOrNull;
+                  if (category != null &&
+                      (existing == null || selectedIcon == existing.icon)) {
+                    selectedIcon = category.icon;
+                  }
+                }
+              });
             },
-            child: const Text('保存'),
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              final icon = await showQingheIconPickerSheet(
+                context: sheetContext,
+                selectedKey: selectedIcon,
+                title: '选择预算小项图标',
+              );
+              if (icon != null) setSheetState(() => selectedIcon = icon);
+            },
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(sheetContext)
+                    .colorScheme
+                    .surfaceContainerHighest
+                    .withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: Theme.of(sheetContext)
+                      .colorScheme
+                      .outlineVariant
+                      .withValues(alpha: .48),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(iconFromName(selectedIcon)),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('小项图标', style: TextStyle(fontSize: 11)),
+                        SizedBox(height: 2),
+                        Text('点击选择', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                  ),
+                  const Icon(QingheIcons.next, size: 18),
+                ],
+              ),
+            ),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              error!,
+              style: TextStyle(
+                color: Theme.of(sheetContext).colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () {
+                final parsed = parse();
+                if (parsed == null) {
+                  setSheetState(() {});
+                } else {
+                  Navigator.pop(sheetContext, parsed);
+                }
+              },
+              icon: const Icon(QingheIcons.check, size: 18),
+              label: const Text('保存小项'),
+            ),
           ),
         ],
       ),

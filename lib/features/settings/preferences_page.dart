@@ -47,6 +47,7 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
                   value: store.wallets.any(
                     (wallet) => wallet.id == store.defaultWalletId,
                   )
@@ -72,6 +73,7 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
                   value: expenseCategories.any(
                     (category) =>
                         category.id == store.defaultExpenseCategoryId,
@@ -98,6 +100,7 @@ class PreferencesPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
                   value: incomeCategories.any(
                     (category) =>
                         category.id == store.defaultIncomeCategoryId,
@@ -135,6 +138,7 @@ class PreferencesPage extends StatelessWidget {
                   title: const Text('高级分析默认范围'),
                   subtitle: Text('${store.analyticsRangeDays} 天'),
                   trailing: DropdownButton<int>(
+                    borderRadius: BorderRadius.circular(18),
                     value: store.analyticsRangeDays,
                     underline: const SizedBox.shrink(),
                     items: const [

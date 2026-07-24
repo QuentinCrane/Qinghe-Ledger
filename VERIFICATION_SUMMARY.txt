@@ -1,16 +1,29 @@
-Qinghe Ledger Flutter 1.7.0 verification
+Qinghe Ledger Flutter 1.8.0 verification
 ========================================
-version=1.7.0+170
-baseline=user uploaded Qinghe-Ledger-Flutter.zip via 1.6.0 optimized branch
+version=1.8.0+180
+baseline=user approved Qinghe-Ledger-Flutter-Optimized-1.7.0.zip
+design_direction=preserved pure-color restrained 1.7.0 visual system
 static_checks=16 passed, 0 warnings, 0 failures
-markdown_links=31 checked, 0 failures
+markdown_links=32 checked, 0 failures
 runtime_decorative_gradients=0
+rounded_selectors=custom Qinghe selector plus rounded remaining Dropdown menus
+wallet_and_budget_item_custom_icons=enabled
+analytics_calendar_picker=enabled
+manual_ledger_refresh=enabled
+floating_bottom_navigation=restored
+robust_cumulative_cashflow=empty single-point zero-span handled
+consumption_pace_detail=daily bars rolling trend weekday heatmap peak days
 phosphor_embedded_glyphs=237
 phosphor_category_picker_choices=170
 material_icon_refs=0
+flutter_runtime_files=41
+flutter_test_files=7
 flutter_dart_files=48
-flutter_dart_lines=25673
-numbered_docs=24
+flutter_dart_lines=26678
+numbered_docs=25
 flutter_compile=not executed; Flutter/Dart/complete Android SDK unavailable in sandbox
-archive_integrity=verified after packaging
-extracted_checksum_validation=verified after packaging
+archive_integrity=passed on first pass; final archive reverified
+extracted_checksum_validation=passed on first pass; final archive reverified
+extracted_static_checks=16 passed, 0 warnings, 0 failures
+extracted_markdown_links=32 checked, 0 failures
+private_or_signing_files_in_archive=0

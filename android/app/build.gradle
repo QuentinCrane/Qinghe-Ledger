@@ -17,8 +17,8 @@ android {
         applicationId "cn.quentincrane.qingheledger"
         minSdk 24
         targetSdk flutter.targetSdkVersion
-        versionCode 170
-        versionName "1.7.0"
+        versionCode 180
+        versionName "1.8.0"
         resConfigs "zh", "zh-rTW", "b+zh+Hant", "en"
     }
     compileOptions {

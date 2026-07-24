@@ -202,6 +202,7 @@ class _ReportsPageState extends State<ReportsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<ReportSnapshot>(
+                borderRadius: BorderRadius.circular(18),
                 value: left,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: '基准报告'),
@@ -222,6 +223,7 @@ class _ReportsPageState extends State<ReportsPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<ReportSnapshot>(
+                borderRadius: BorderRadius.circular(18),
                 value: right,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: '对比报告'),

@@ -66,6 +66,7 @@ def check_required_files() -> None:
         'docs/21_Phosphor内置图标迁移与验收.md',
         'docs/22_导入设置性能与备份优化.md',
         'docs/23_流水筛选分析跳转与纯色视觉重构.md',
+        'docs/24_交互图表刷新与浮动导航修复.md',
         'assets/fonts/QinghePhosphor-Regular-subset.ttf',
         'assets/fonts/QinghePhosphor-Bold-subset.ttf',
         'assets/fonts/QinghePhosphor-Fill-subset.ttf',
@@ -428,19 +429,25 @@ def check_v17_interaction_and_visuals() -> None:
     required = {
         'amount filter': all(item in transactions for item in ('minimumAmount', 'maximumAmount', '_showAmountFilter')),
         'filter launch row': all(item in transactions for item in ("label: '类型'", "label: '来源'", "label: '金额'", "label: '分类'", "label: '标签'")),
-        'transaction import entry': all(item in transactions for item in ('_ImportEntryBar', '_showImportGuide', 'StatementSource.wechat', 'StatementSource.alipay')),
+        'single transaction import entry': '_ImportEntryBar' not in transactions and 'StatementSource.auto' in transactions and '导入微信或支付宝流水' in transactions,
         'import quick ranges': all(item in import_page for item in ('最近 1 个月', '最近 3 个月', '最近 6 个月', '本年度')),
         'fixed visible import guide': 'ExpansionTile' not in import_page[import_page.index('class _GuideCard'):import_page.index('class _FileSummary')],
         'targeted analytics details': 'enum AnalyticsDetailKind' in detail and analytics.count('AnalyticsDetailKind.') >= 12,
         'collapsed deep-dive filter': 'ExpansionTile' in deep_dive and '分析范围与口径' in deep_dive,
         'tag pagination': '_tagPageSize = 18' in category and 'tagPageCount' in category,
+        'rounded select fields': 'class QingheSelectField' in runtime and 'showQingheFormSheet' in runtime,
+        'wallet and budget item icons': all(item in runtime for item in ('showQingheIconPickerSheet', '选择钱包图标', '选择预算小项图标')),
+        'manual ledger refresh': all(item in runtime for item in ('refreshFromDisk', 'rebuildDerivedData', '手动刷新账本')),
+        'floating bottom navigation': 'extendBody: true' in (ROOT / 'lib/features/shell.dart').read_text(encoding='utf-8') and 'BorderRadius.circular(28)' in (ROOT / 'lib/features/shell.dart').read_text(encoding='utf-8'),
+        'analytics date picker': '_pickAnchor' in analytics and 'showDatePicker' in analytics,
+        'robust advanced charts': all(item in runtime for item in ('RankedAmountBarChart', 'DailySpendingBarChart', 'CashFlowColumnChart')),
         'no decorative gradients': not any(item in runtime for item in ('LinearGradient(', 'RadialGradient(', 'SweepGradient(')),
     }
     for label, present in required.items():
         if not present:
-            error(f'1.7 interaction/visual marker missing: {label}')
+            error(f'1.8 interaction/visual marker missing: {label}')
     if all(required.values()):
-        ok('1.7 filters, import guide, targeted analytics, pagination and flat visuals verified')
+        ok('1.8 rounded selectors, refresh, targeted analytics, robust charts and floating navigation verified')
 
 
 def check_documentation_consistency() -> None:

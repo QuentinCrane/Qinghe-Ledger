@@ -298,40 +298,53 @@ class _StatementImportPageState extends State<StatementImportPage> {
         GlassPanel(
           child: Column(
             children: [
-              DropdownButtonFormField<String>(
+              QingheSelectField<String>(
+                label: '目标钱包',
                 value: _walletId,
-                decoration: const InputDecoration(labelText: '目标钱包'),
-                items: store.wallets
-                    .map((wallet) => DropdownMenuItem(
-                          value: wallet.id,
-                          child: Text(wallet.name),
-                        ))
-                    .toList(),
+                leading: QingheIcons.wallet,
+                options: store.wallets
+                    .map(
+                      (wallet) => QingheSelectOption(
+                        value: wallet.id,
+                        label: wallet.name,
+                        icon: iconFromName(wallet.icon),
+                        subtitle: '当前余额 ${moneyText(wallet.balance)}',
+                      ),
+                    )
+                    .toList(growable: false),
                 onChanged: (value) => setState(() => _walletId = value),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              QingheSelectField<String>(
+                label: '默认支出分类',
                 value: _defaultExpenseCategoryId,
-                decoration: const InputDecoration(labelText: '默认支出分类'),
-                items: expenseCategories
-                    .map((category) => DropdownMenuItem(
-                          value: category.id,
-                          child: Text(category.name),
-                        ))
-                    .toList(),
+                leading: QingheIcons.category,
+                options: expenseCategories
+                    .map(
+                      (category) => QingheSelectOption(
+                        value: category.id,
+                        label: category.name,
+                        icon: iconFromName(category.icon),
+                      ),
+                    )
+                    .toList(growable: false),
                 onChanged: (value) =>
                     setState(() => _defaultExpenseCategoryId = value),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              QingheSelectField<String>(
+                label: '默认收入分类',
                 value: _defaultIncomeCategoryId,
-                decoration: const InputDecoration(labelText: '默认收入分类'),
-                items: incomeCategories
-                    .map((category) => DropdownMenuItem(
-                          value: category.id,
-                          child: Text(category.name),
-                        ))
-                    .toList(),
+                leading: QingheIcons.income,
+                options: incomeCategories
+                    .map(
+                      (category) => QingheSelectOption(
+                        value: category.id,
+                        label: category.name,
+                        icon: iconFromName(category.icon),
+                      ),
+                    )
+                    .toList(growable: false),
                 onChanged: (value) =>
                     setState(() => _defaultIncomeCategoryId = value),
               ),
@@ -1167,14 +1180,48 @@ class _DateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
+    final dateText = value == null
+        ? '不限'
+        : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-'
+            '${value!.day.toString().padLeft(2, '0')}';
+    return OutlinedButton(
       onPressed: onTap,
-      icon: const Icon(QingheIcons.calendar, size: 18),
-      label: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: Row(
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-          Text(value == null ? '不限' : '${value!.year}-${value!.month}-${value!.day}'),
+          const Icon(QingheIcons.calendar, size: 17),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                const SizedBox(height: 1),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    dateText,
+                    maxLines: 1,
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -47,6 +47,23 @@ class FinanceDataSettingsPage extends StatelessWidget {
               subtitle: '分类图标、标签和引用管理',
               page: const CategoryManagerPage(),
             ),
+            ListTile(
+              leading: const Icon(QingheIcons.restart_alt_rounded),
+              title: const Text('手动刷新账本'),
+              subtitle: const Text('从本地存储重新读取并更新页面'),
+              trailing: const Icon(QingheIcons.next),
+              onTap: () => _refreshLedger(context),
+            ),
+            ListTile(
+              leading: const Icon(QingheIcons.database),
+              title: const Text('重新计算派生数据'),
+              subtitle: const Text('修复引用并刷新预算、报销与统计口径'),
+              trailing: const InfoIconButton(
+                title: '何时使用？',
+                message: '当导入、恢复或编辑后页面数据没有立即更新时，可以先手动刷新；若预算、分类或报销统计仍不一致，再执行重新计算派生数据。该操作不会删除流水。',
+              ),
+              onTap: () => _rebuildDerived(context),
+            ),
           ],
         ),
         const SectionHeader('规划与归档'),
@@ -75,6 +92,24 @@ class FinanceDataSettingsPage extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+
+  static Future<void> _refreshLedger(BuildContext context) async {
+    final store = LedgerScope.read(context);
+    final ok = await store.refreshFromDisk();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '账本已从本地存储重新载入' : '没有可重新载入的数据')),
+    );
+  }
+
+  static Future<void> _rebuildDerived(BuildContext context) async {
+    final store = LedgerScope.read(context);
+    await store.rebuildDerivedData();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('预算、报销和统计派生数据已重新计算')),
     );
   }
 }

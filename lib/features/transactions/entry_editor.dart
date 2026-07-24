@@ -245,6 +245,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           ],
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
             initialValue: walletId,
             decoration: const InputDecoration(
               labelText: '钱包',
@@ -262,6 +263,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(18),
             initialValue: categoryId,
             decoration: const InputDecoration(
               labelText: '分类',
@@ -308,6 +310,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           if (type == EntryType.expense) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<String?>(
+                borderRadius: BorderRadius.circular(18),
               initialValue: budgetId,
               decoration: const InputDecoration(
                 labelText: '关联预算（可选）',
@@ -335,6 +338,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
             if (budgetId != null && budgetItems.isNotEmpty) ...[
               const SizedBox(height: 14),
               DropdownButtonFormField<String?>(
+                borderRadius: BorderRadius.circular(18),
                 initialValue: budgetItemId,
                 decoration: const InputDecoration(labelText: '预算小项（可选）'),
                 items: [

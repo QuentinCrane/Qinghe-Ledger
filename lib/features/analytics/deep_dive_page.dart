@@ -9,6 +9,7 @@ import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
+import 'analytics_engine.dart';
 import 'deep_dive_engine.dart';
 
 enum DeepDiveSection { overview, behavior, risk, quality }
@@ -446,16 +447,36 @@ class _DateButton extends StatelessWidget {
         if (picked != null) onChanged(picked);
       },
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: 2),
-          Text(
-            _date(value),
-            style: const TextStyle(fontWeight: FontWeight.w800),
+          const Icon(QingheIcons.calendar, size: 16),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _date(value),
+                    maxLines: 1,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -709,17 +730,34 @@ class _OverviewSection extends StatelessWidget {
             ],
           ),
         ),
-        const SectionHeader('累计现金流'),
+        const SectionHeader('分段现金流'),
+        GlassPanel(
+          child: CashFlowColumnChart(
+            series: snapshot.series,
+            height: 230,
+          ),
+        ),
+        const SectionHeader('累计净现金流'),
         GlassPanel(
           child: CumulativeCashFlowChart(
             series: snapshot.series,
-            height: 220,
+            height: 230,
           ),
         ),
-        const SectionHeader('分类结构'),
-        _NamedAmountColumns(
-          items: snapshot.categories,
-          emptyText: '当前筛选范围内暂无支出分类数据',
+        const SectionHeader('分类结构排行'),
+        GlassPanel(
+          child: RankedAmountBarChart(
+            items: snapshot.categories
+                .map(
+                  (item) => RankedAmountDatum(
+                    label: item.label,
+                    amount: item.amount,
+                    subtitle: '${item.count} 笔${item.subtitle == null ? '' : ' · ${item.subtitle}'}',
+                  ),
+                )
+                .toList(growable: false),
+            emptyText: '当前筛选范围内暂无支出分类数据',
+          ),
         ),
         const SectionHeader('钱包支出流向'),
         _NamedAmountList(
@@ -755,6 +793,13 @@ class _BehaviorSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SectionHeader('每日收支柱状图'),
+        GlassPanel(
+          child: DailySpendingBarChart(
+            days: _heatmapFromEntries(snapshot.entries),
+            height: 210,
+          ),
+        ),
         const SectionHeader('星期分布'),
         _DistributionColumns(items: snapshot.weekdays),
         const SectionHeader('时段分布'),
@@ -926,66 +971,32 @@ class _QualitySection extends StatelessWidget {
   }
 }
 
-class _NamedAmountColumns extends StatelessWidget {
-  const _NamedAmountColumns({required this.items, required this.emptyText});
-
-  final List<NamedAmount> items;
-  final String emptyText;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) return GlassPanel(child: Center(child: Text(emptyText)));
-    final visible = items.take(8).toList(growable: false);
-    final maximum = max(1, visible.map((item) => item.amount).reduce(max));
-    return GlassPanel(
-      child: SizedBox(
-        height: 210,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: visible.map((item) {
-            final ratio = item.amount / maximum;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      moneyText(item.amount),
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                    const SizedBox(height: 5),
-                    AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 420),
-                      height: 22 + 105 * ratio,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: .25 + ratio * .65),
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(9),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
+List<HeatmapDay> _heatmapFromEntries(List<LedgerEntry> entries) {
+  if (entries.isEmpty) return const <HeatmapDay>[];
+  final byDate = <DateTime, List<LedgerEntry>>{};
+  for (final entry in entries) {
+    final day = DateTime(entry.date.year, entry.date.month, entry.date.day);
+    byDate.putIfAbsent(day, () => <LedgerEntry>[]).add(entry);
   }
+  final days = byDate.keys.toList()..sort();
+  return days.map((day) {
+    final values = byDate[day]!;
+    var expense = 0;
+    var income = 0;
+    for (final entry in values) {
+      if (entry.type == EntryType.expense) {
+        expense += entry.amount;
+      } else if (!entry.isRefund) {
+        income += entry.amount;
+      }
+    }
+    return HeatmapDay(
+      date: day,
+      expense: expense,
+      income: income,
+      count: values.length,
+    );
+  }).toList(growable: false);
 }
 
 class _CompositionStrip extends StatelessWidget {

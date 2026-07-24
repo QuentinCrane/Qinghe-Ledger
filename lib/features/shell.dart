@@ -23,11 +23,12 @@ class AppShell extends StatelessWidget {
       AnalyticsPage(),
       SettingsPage(),
     ];
+    final scheme = Theme.of(context).colorScheme;
 
     return AmbientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBody: false,
+        extendBody: true,
         body: IndexedStack(
           index: store.selectedTab,
           children: pages,
@@ -49,22 +50,25 @@ class AppShell extends StatelessWidget {
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
           top: false,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: .42),
+          minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Material(
+            elevation: 10,
+            shadowColor: Colors.black.withValues(alpha: .14),
+            color: scheme.surface,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(28),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: .55),
                 ),
               ),
-            ),
-            child: NavigationBar(
-              selectedIndex: store.selectedTab,
-              onDestinationSelected: store.setTab,
-              destinations: const [
+              child: NavigationBar(
+                height: 68,
+                selectedIndex: store.selectedTab,
+                onDestinationSelected: store.setTab,
+                destinations: const [
                   NavigationDestination(
                     icon: Icon(QingheIcons.home),
                     selectedIcon: Icon(QingheIcons.homeSelected),
@@ -90,7 +94,8 @@ class AppShell extends StatelessWidget {
                     selectedIcon: Icon(QingheIcons.settingsSelected),
                     label: '设置',
                   ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

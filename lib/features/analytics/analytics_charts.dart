@@ -366,15 +366,32 @@ class CumulativeCashFlowChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (series.isEmpty) {
+      return SizedBox(
+        width: double.infinity,
+        height: height,
+        child: Center(
+          child: Text(
+            '当前范围暂无现金流数据',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      );
+    }
     return SizedBox(
+      width: double.infinity,
       height: height,
-      child: CustomPaint(
-        painter: _CumulativePainter(
-          series: series,
-          positiveColor: AnalyticsPalette.positive,
-          negativeColor: AnalyticsPalette.expense,
-          gridColor: Theme.of(context).colorScheme.outlineVariant,
-          textColor: Theme.of(context).colorScheme.onSurface,
+      child: RepaintBoundary(
+        child: SizedBox.expand(
+          child: CustomPaint(
+            painter: _CumulativePainter(
+            series: series,
+            positiveColor: AnalyticsPalette.positive,
+            negativeColor: AnalyticsPalette.expense,
+            gridColor: Theme.of(context).colorScheme.outlineVariant,
+              textColor: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
         ),
       ),
     );
@@ -459,6 +476,10 @@ class _CumulativePainter extends CustomPainter {
         ..strokeWidth = 2.8
         ..strokeCap = StrokeCap.round,
     );
+    if (points.length == 1) {
+      canvas.drawCircle(points.first, 5.5, Paint()..color = color.withValues(alpha: .2));
+      canvas.drawCircle(points.first, 3.0, Paint()..color = color);
+    }
 
     _paintText(
       canvas,
@@ -1048,6 +1069,278 @@ class _DualBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+class RankedAmountDatum {
+  const RankedAmountDatum({
+    required this.label,
+    required this.amount,
+    this.subtitle,
+  });
+
+  final String label;
+  final int amount;
+  final String? subtitle;
+}
+
+class RankedAmountBarChart extends StatelessWidget {
+  const RankedAmountBarChart({
+    super.key,
+    required this.items,
+    this.maxItems = 10,
+    this.color,
+    this.emptyText = '暂无数据',
+  });
+
+  final List<RankedAmountDatum> items;
+  final int maxItems;
+  final Color? color;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = items
+        .where((item) => item.amount > 0)
+        .take(maxItems)
+        .toList(growable: false);
+    if (visible.isEmpty) {
+      return SizedBox(
+        height: 120,
+        child: Center(
+          child: Text(emptyText, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      );
+    }
+    final maximum = max(1, visible.map((item) => item.amount).reduce(max));
+    final barColor = color ?? Theme.of(context).colorScheme.primary;
+    return Column(
+      children: visible.map((item) {
+        final ratio = (item.amount / maximum).clamp(0.0, 1.0);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    moneyText(item.amount),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+              if (item.subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(item.subtitle!, style: Theme.of(context).textTheme.labelSmall),
+              ],
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: Stack(
+                  children: [
+                    Container(
+                      height: 9,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    ),
+                    FractionallySizedBox(
+                      widthFactor: ratio,
+                      child: Container(height: 9, color: barColor),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(growable: false),
+    );
+  }
+}
+
+class DailySpendingBarChart extends StatelessWidget {
+  const DailySpendingBarChart({
+    super.key,
+    required this.days,
+    this.height = 190,
+  });
+
+  final List<HeatmapDay> days;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = days.where((day) => day.expense > 0 || day.income > 0).toList();
+    if (visible.isEmpty) {
+      return SizedBox(
+        height: height,
+        child: const Center(child: Text('当前周期暂无每日收支数据')),
+      );
+    }
+    final maximum = max(
+      1,
+      visible.map((day) => max(day.expense, day.income)).reduce(max),
+    );
+    return SizedBox(
+      height: height,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: visible.map((day) {
+            final expenseRatio = day.expense / maximum;
+            final incomeRatio = day.income / maximum;
+            return SizedBox(
+              width: 38,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: max(3.0, (height - 46) * expenseRatio),
+                              decoration: BoxDecoration(
+                                color: AnalyticsPalette.expense,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(6),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Container(
+                              height: max(3.0, (height - 46) * incomeRatio),
+                              decoration: BoxDecoration(
+                                color: AnalyticsPalette.income,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(6),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${day.date.day}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(growable: false),
+        ),
+      ),
+    );
+  }
+}
+
+class CashFlowColumnChart extends StatelessWidget {
+  const CashFlowColumnChart({
+    super.key,
+    required this.series,
+    this.height = 210,
+  });
+
+  final List<AnalyticsSeriesPoint> series;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (series.isEmpty) {
+      return SizedBox(
+        height: height,
+        child: const Center(child: Text('当前范围暂无现金流数据')),
+      );
+    }
+    final maximum = max(
+      1,
+      series.map((item) => item.cashFlow.abs()).reduce(max),
+    );
+    return SizedBox(
+      height: height,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: series.map((point) {
+            final positive = point.cashFlow >= 0;
+            final ratio = point.cashFlow.abs() / maximum;
+            final barHeight = max(4.0, (height - 58) * ratio / 2);
+            return SizedBox(
+              width: 42,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (positive)
+                          Container(
+                            width: 16,
+                            height: barHeight,
+                            decoration: BoxDecoration(
+                              color: AnalyticsPalette.positive,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(6),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    height: 1,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        if (!positive)
+                          Container(
+                            width: 16,
+                            height: barHeight,
+                            decoration: BoxDecoration(
+                              color: AnalyticsPalette.expense,
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(6),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    point.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
+            );
+          }).toList(growable: false),
+        ),
+      ),
     );
   }
 }

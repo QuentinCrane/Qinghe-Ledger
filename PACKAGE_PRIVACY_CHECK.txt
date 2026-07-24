@@ -1,0 +1,8 @@
+Qinghe Ledger 1.8.0 package privacy check
+=========================================
+private_statement_files=0
+local_properties=0
+key_properties=0
+keystore_files=0
+build_cache_directories=0
+result=PASS

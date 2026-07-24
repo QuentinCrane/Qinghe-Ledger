@@ -139,13 +139,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     month = DateTime(month.year, month.month + 1);
                   }),
                 ),
-                const SizedBox(height: 4),
-                _ImportEntryBar(
-                  onWechat: () => _openImport(context, StatementSource.wechat),
-                  onAlipay: () => _openImport(context, StatementSource.alipay),
-                  onGuide: () => _showImportGuide(context),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 TextField(
                   controller: searchController,
                   onChanged: (_) => setState(() {}),
@@ -704,66 +698,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     }
   }
 
-  void _showImportGuide(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '怎样下载官方个人账单？',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '请只选择“用于个人对账”的官方文件。导入前仍可选择日期、钱包、分类和标签。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 18),
-              _GuideTimeline(
-                icon: QingheIcons.wechat,
-                title: '微信支付 · XLSX',
-                steps: const [
-                  '打开微信「服务」',
-                  '进入「钱包」并打开「账单」',
-                  '点击右上角更多（三个点）',
-                  '选择「下载账单」',
-                  '选择「用于个人对账」并下载 XLSX',
-                ],
-                onImport: () {
-                  Navigator.pop(sheetContext);
-                  _openImport(context, StatementSource.wechat);
-                },
-              ),
-              const SizedBox(height: 14),
-              _GuideTimeline(
-                icon: QingheIcons.alipay,
-                title: '支付宝 · CSV',
-                steps: const [
-                  '打开支付宝「我的」',
-                  '进入「账单」',
-                  '点击右上角更多（三个点）',
-                  '选择「开具交易流水证明」',
-                  '选择「用于个人对账」并下载 CSV',
-                ],
-                onImport: () {
-                  Navigator.pop(sheetContext);
-                  _openImport(context, StatementSource.alipay);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
 }
 
 class _AmountRange {
@@ -810,58 +745,6 @@ class _MonthSelector extends StatelessWidget {
           icon: const Icon(QingheIcons.chevron_right),
         ),
       ],
-    );
-  }
-}
-
-class _ImportEntryBar extends StatelessWidget {
-  const _ImportEntryBar({
-    required this.onWechat,
-    required this.onAlipay,
-    required this.onGuide,
-  });
-
-  final VoidCallback onWechat;
-  final VoidCallback onAlipay;
-  final VoidCallback onGuide;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.primaryContainer.withValues(alpha: .55),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-        child: Row(
-          children: [
-            Icon(QingheIcons.upload, size: 18, color: scheme.primary),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                '导入官方流水',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: onWechat,
-              icon: const Icon(QingheIcons.wechat, size: 16),
-              label: const Text('微信'),
-            ),
-            TextButton.icon(
-              onPressed: onAlipay,
-              icon: const Icon(QingheIcons.alipay, size: 16),
-              label: const Text('支付宝'),
-            ),
-            IconButton(
-              tooltip: '下载引导',
-              visualDensity: VisualDensity.compact,
-              onPressed: onGuide,
-              icon: const Icon(QingheIcons.info, size: 18),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

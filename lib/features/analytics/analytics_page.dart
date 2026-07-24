@@ -74,8 +74,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             icon: const Icon(QingheIcons.data_exploration_rounded),
           ),
           IconButton(
-            tooltip: '回到当前周期',
-            onPressed: () => setState(() => anchor = DateTime.now()),
+            tooltip: '选择分析日期',
+            onPressed: _pickAnchor,
             icon: const Icon(QingheIcons.today_rounded),
           ),
         ],
@@ -132,6 +132,23 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _pickAnchor() async {
+    final value = await showDatePicker(
+      context: context,
+      initialDate: anchor,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: switch (periodKind) {
+        AnalyticsPeriodKind.month => '选择要查看的月份',
+        AnalyticsPeriodKind.quarter => '选择季度中的任意日期',
+        AnalyticsPeriodKind.year => '选择要查看的年份',
+      },
+    );
+    if (value != null && mounted) {
+      setState(() => anchor = value);
+    }
   }
 
   Widget _buildSection(BuildContext context, AnalyticsSnapshot snapshot) {

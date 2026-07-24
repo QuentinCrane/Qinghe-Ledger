@@ -67,7 +67,7 @@ Android 使用 `ACTION_OPEN_DOCUMENT` 读取 JSON 字符串，Flutter 层执行�
 {
   "schemaVersion": 6,
   "meta": {
-    "version": "1.7.0",
+    "version": "1.8.0",
     "exportDate": "2026-07-23T00:00:00.000Z",
     "platform": "mobile",
     "moneyUnit": "cent"

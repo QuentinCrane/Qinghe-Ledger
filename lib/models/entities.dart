@@ -61,6 +61,7 @@ class Wallet {
     required this.balance,
     required this.color,
     this.userId = 'local',
+    this.icon = 'wallet',
     this.createdAt,
   });
 
@@ -70,6 +71,7 @@ class Wallet {
   final int balance;
   final int color;
   final String userId;
+  final String icon;
   final DateTime? createdAt;
 
   Wallet copyWith({
@@ -78,6 +80,7 @@ class Wallet {
     int? balance,
     int? color,
     String? userId,
+    String? icon,
     DateTime? createdAt,
   }) {
     return Wallet(
@@ -87,6 +90,7 @@ class Wallet {
       balance: balance ?? this.balance,
       color: color ?? this.color,
       userId: userId ?? this.userId,
+      icon: icon ?? this.icon,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -98,6 +102,7 @@ class Wallet {
         'type': type.name,
         'balance': balance,
         'color': color,
+        'icon': icon,
         'created_at': createdAt?.toIso8601String(),
       };
 
@@ -112,10 +117,18 @@ class Wallet {
       balance: moneyFromStoredValue(json['balance']),
       color: colorFromStoredValue(json['color'], 0xFF67B99A),
       userId: _stringOr(json['user_id'], 'local'),
+      icon: _stringOr(json['icon'], _walletTypeIconKey(json['type']?.toString())),
       createdAt: parseStoredDate(json['created_at']),
     );
   }
 }
+
+String _walletTypeIconKey(String? type) => switch (type) {
+      'savings' => 'piggy_bank',
+      'credit' => 'credit_card',
+      'other' => 'coins',
+      _ => 'wallet',
+    };
 
 class Category {
   const Category({
