@@ -233,13 +233,24 @@ abstract final class DeepDiveEngine {
     required List<Wallet> wallets,
     required List<Budget> budgets,
     required List<BudgetItem> budgetItems,
+    List<ReimbursementEvent> reimbursementEvents = const [],
   }) {
     final scoped = entries.where(filter.accepts).toList(growable: false)
       ..sort((left, right) => left.date.compareTo(right.date));
     final expenseEntries = scoped
         .where((entry) => entry.type == EntryType.expense)
         .toList(growable: false);
-    final totals = FinancialCalculations.periodTotals(scoped);
+    final cashEvents = reimbursementEvents
+        .where((event) =>
+            !event.occurredAt.isBefore(filter.start) &&
+            !event.occurredAt.isAfter(filter.end))
+        .toList(growable: false);
+    final totals = FinancialCalculations.periodTotals(
+      scoped,
+      reimbursementEvents:
+          reimbursementEvents.isEmpty ? null : reimbursementEvents,
+      cashReimbursementEvents: reimbursementEvents.isEmpty ? null : cashEvents,
+    );
     final grossExpense = totals.grossExpense;
     final reimbursed = totals.totalRecovery;
     final netExpense = totals.netExpense;
@@ -267,7 +278,7 @@ abstract final class DeepDiveEngine {
               .round(),
       medianExpense: _median(expenseValues),
       volatility: _coefficientOfVariation(dailyExpenseValues),
-      series: _buildSeries(filter, scoped),
+      series: _buildSeries(filter, scoped, reimbursementEvents),
       weekdays: _weekdayDistribution(expenseEntries, filter.useNetExpense),
       dayParts: _dayPartDistribution(expenseEntries, filter.useNetExpense),
       categories: _categoryDistribution(
@@ -336,6 +347,7 @@ abstract final class DeepDiveEngine {
   static List<AnalyticsSeriesPoint> _buildSeries(
     DeepDiveFilter filter,
     List<LedgerEntry> entries,
+    List<ReimbursementEvent> reimbursementEvents,
   ) {
     final totalDays = _calendarDays(filter.start, filter.end);
     if (totalDays <= 62) {
@@ -347,7 +359,13 @@ abstract final class DeepDiveEngine {
         );
         final end =
             DateTime(start.year, start.month, start.day, 23, 59, 59, 999);
-        return _seriesPoint(start, end, '${start.month}/${start.day}', entries);
+        return _seriesPoint(
+          start,
+          end,
+          '${start.month}/${start.day}',
+          entries,
+          reimbursementEvents,
+        );
       });
     }
 
@@ -366,6 +384,7 @@ abstract final class DeepDiveEngine {
           monthEnd,
           '${cursor.year.toString().substring(2)}/${cursor.month}',
           entries,
+          reimbursementEvents,
         ),
       );
       cursor = DateTime(cursor.year, cursor.month + 1);
@@ -378,6 +397,7 @@ abstract final class DeepDiveEngine {
     DateTime end,
     String label,
     List<LedgerEntry> entries,
+    List<ReimbursementEvent> reimbursementEvents,
   ) {
     final scoped = entries.where(
       (entry) => !entry.date.isBefore(start) && !entry.date.isAfter(end),
@@ -385,14 +405,21 @@ abstract final class DeepDiveEngine {
     var expense = 0;
     var income = 0;
     var reimbursed = 0;
+    var cashReimbursed = 0;
     for (final entry in scoped) {
       if (entry.type == EntryType.expense) {
         expense += entry.amount;
         reimbursed += entry.reimbursedAmount;
       } else if (entry.isRefund) {
         reimbursed += entry.amount;
+        cashReimbursed += entry.amount;
       } else {
         income += entry.amount;
+      }
+    }
+    for (final event in reimbursementEvents) {
+      if (!event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(end)) {
+        cashReimbursed += event.amount;
       }
     }
     return AnalyticsSeriesPoint(
@@ -402,6 +429,7 @@ abstract final class DeepDiveEngine {
       expense: expense,
       income: income,
       reimbursed: reimbursed,
+      cashReimbursed: reimbursementEvents.isEmpty ? null : cashReimbursed,
     );
   }
 

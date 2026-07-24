@@ -122,6 +122,7 @@ class AnalyticsSeriesPoint {
     required this.expense,
     required this.income,
     required this.reimbursed,
+    this.cashReimbursed,
   });
 
   final DateTime start;
@@ -130,10 +131,11 @@ class AnalyticsSeriesPoint {
   final int expense;
   final int income;
   final int reimbursed;
+  final int? cashReimbursed;
 
   int get netExpense => max(0, expense - reimbursed);
 
-  int get cashFlow => income + reimbursed - expense;
+  int get cashFlow => income + (cashReimbursed ?? reimbursed) - expense;
 }
 
 class CategoryAnalytics {
@@ -342,6 +344,7 @@ class AnalyticsEngine {
     required List<Wallet> wallets,
     required List<Budget> budgets,
     required List<BudgetItem> budgetItems,
+    List<ReimbursementEvent> reimbursementEvents = const [],
     DateTime? now,
   }) {
     final currentEntries = _entriesIn(entries, period.start, period.end);
@@ -349,8 +352,24 @@ class AnalyticsEngine {
     final previousEntries =
         _entriesIn(entries, previousPeriod.start, previousPeriod.end);
 
-    final currentTotals = _totals(currentEntries);
-    final previousTotals = _totals(previousEntries);
+    final currentTotals = _totals(
+      currentEntries,
+      allReimbursementEvents: reimbursementEvents,
+      cashReimbursementEvents: _eventsIn(
+        reimbursementEvents,
+        period.start,
+        period.end,
+      ),
+    );
+    final previousTotals = _totals(
+      previousEntries,
+      allReimbursementEvents: reimbursementEvents,
+      cashReimbursementEvents: _eventsIn(
+        reimbursementEvents,
+        previousPeriod.start,
+        previousPeriod.end,
+      ),
+    );
 
     final categoryName = <String, String>{
       for (final category in categories) category.id: category.name,
@@ -381,7 +400,7 @@ class AnalyticsEngine {
       now: effectiveNow,
     );
 
-    final series = _seriesFor(period, currentEntries);
+    final series = _seriesFor(period, currentEntries, reimbursementEvents);
     final heatmap = _heatmapFor(period, currentEntries);
     final expenseAmounts = currentEntries
         .where((entry) => entry.type == EntryType.expense)
@@ -517,15 +536,37 @@ class AnalyticsEngine {
         .toList(growable: false);
   }
 
-  static _PeriodTotals _totals(List<LedgerEntry> entries) {
-    final totals = FinancialCalculations.periodTotals(entries);
+  static _PeriodTotals _totals(
+    List<LedgerEntry> entries, {
+    Iterable<ReimbursementEvent> allReimbursementEvents = const [],
+    Iterable<ReimbursementEvent> cashReimbursementEvents = const [],
+  }) {
+    final totals = FinancialCalculations.periodTotals(
+      entries,
+      reimbursementEvents:
+          allReimbursementEvents.isEmpty ? null : allReimbursementEvents,
+      cashReimbursementEvents:
+          cashReimbursementEvents.isEmpty ? null : cashReimbursementEvents,
+    );
     return _PeriodTotals(
       expense: totals.grossExpense,
       income: totals.ordinaryIncome,
       reimbursed: totals.totalRecovery,
+      cashReimbursed: totals.cashReimbursement + totals.platformRefund,
       pendingReimbursement: totals.pendingReimbursement,
     );
   }
+
+  static List<ReimbursementEvent> _eventsIn(
+    Iterable<ReimbursementEvent> events,
+    DateTime start,
+    DateTime end,
+  ) =>
+      events
+          .where((event) =>
+              !event.occurredAt.isBefore(start) &&
+              !event.occurredAt.isAfter(end))
+          .toList(growable: false);
 
   static List<CategoryAnalytics> _categoryRows({
     required List<LedgerEntry> currentEntries,
@@ -693,6 +734,7 @@ class AnalyticsEngine {
   static List<AnalyticsSeriesPoint> _seriesFor(
     AnalyticsPeriod period,
     List<LedgerEntry> entries,
+    List<ReimbursementEvent> reimbursementEvents,
   ) {
     final buckets = <_Bucket>[];
     switch (period.kind) {
@@ -750,6 +792,7 @@ class AnalyticsEngine {
       var expense = 0;
       var income = 0;
       var reimbursed = 0;
+      var cashReimbursed = 0;
       for (final entry in entries) {
         if (entry.date.isBefore(bucket.start) ||
             entry.date.isAfter(bucket.end)) {
@@ -760,9 +803,17 @@ class AnalyticsEngine {
           reimbursed += entry.reimbursedAmount;
         } else if (entry.isRefund) {
           reimbursed += entry.amount;
+          cashReimbursed += entry.amount;
         } else {
           income += entry.amount;
         }
+      }
+      for (final event in reimbursementEvents) {
+        if (event.occurredAt.isBefore(bucket.start) ||
+            event.occurredAt.isAfter(bucket.end)) {
+          continue;
+        }
+        cashReimbursed += event.amount;
       }
       return AnalyticsSeriesPoint(
         start: bucket.start,
@@ -771,6 +822,7 @@ class AnalyticsEngine {
         expense: expense,
         income: income,
         reimbursed: reimbursed,
+        cashReimbursed: reimbursementEvents.isEmpty ? null : cashReimbursed,
       );
     }).toList(growable: false);
   }
@@ -1034,17 +1086,19 @@ class _PeriodTotals {
     required this.expense,
     required this.income,
     required this.reimbursed,
+    required this.cashReimbursed,
     required this.pendingReimbursement,
   });
 
   final int expense;
   final int income;
   final int reimbursed;
+  final int cashReimbursed;
   final int pendingReimbursement;
 
   int get netExpense => max(0, expense - reimbursed);
 
-  int get cashFlow => income + reimbursed - expense;
+  int get cashFlow => income + cashReimbursed - expense;
 }
 
 class _Bucket {

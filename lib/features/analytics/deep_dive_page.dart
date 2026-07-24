@@ -86,6 +86,7 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
       wallets: store.wallets,
       budgets: store.budgets,
       budgetItems: store.budgetItems,
+      reimbursementEvents: store.reimbursementEvents,
     );
     final allTags = store.entries
         .expand((entry) => entry.tags)

@@ -56,6 +56,7 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
       wallets: store.wallets,
       budgets: store.budgets,
       budgetItems: store.budgetItems,
+      reimbursementEvents: store.reimbursementEvents,
     );
 
     return Scaffold(

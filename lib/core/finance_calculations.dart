@@ -9,6 +9,7 @@ class FinancialPeriodTotals {
     required this.grossExpense,
     required this.ordinaryIncome,
     required this.expenseReimbursement,
+    required this.cashReimbursement,
     required this.platformRefund,
     required this.pendingReimbursement,
   });
@@ -16,6 +17,11 @@ class FinancialPeriodTotals {
   final int grossExpense;
   final int ordinaryIncome;
   final int expenseReimbursement;
+
+  /// Reimbursement events whose money arrived inside this period.
+  /// This can differ from [expenseReimbursement] when an older expense is
+  /// reimbursed later.
+  final int cashReimbursement;
   final int platformRefund;
   final int pendingReimbursement;
 
@@ -30,7 +36,8 @@ class FinancialPeriodTotals {
 
   /// Actual period cash movement. Unlike [netExpense], this preserves an
   /// excess refund from a prior-period purchase as a positive cash inflow.
-  int get cashFlow => ordinaryIncome + totalRecovery - grossExpense;
+  int get cashFlow =>
+      ordinaryIncome + cashReimbursement + platformRefund - grossExpense;
 
   double get savingsRate => FinancialCalculations.savingsRate(
         income: ordinaryIncome,
@@ -80,19 +87,49 @@ abstract final class FinancialCalculations {
   static FinancialPeriodTotals periodTotals(
     Iterable<LedgerEntry> entries, {
     bool ignoreExcluded = true,
+    Iterable<ReimbursementEvent>? reimbursementEvents,
+    Iterable<ReimbursementEvent>? cashReimbursementEvents,
   }) {
+    final scopedEntries = entries.toList(growable: false);
+    final eligibleIds = scopedEntries
+        .where((entry) => !(ignoreExcluded && entry.excludeFromAnalytics))
+        .map((entry) => entry.id)
+        .toSet();
+    final events = reimbursementEvents?.where(
+          (event) => eligibleIds.contains(event.expenseEntryId),
+        ) ??
+        const <ReimbursementEvent>[];
+    final eventAmounts = <String, int>{};
+    for (final event in events) {
+      eventAmounts[event.expenseEntryId] =
+          (eventAmounts[event.expenseEntryId] ?? 0) + event.amount;
+    }
+    // Cash arrival is date-scoped by the caller and may point to an expense
+    // from an earlier period, so do not require that original entry to be in
+    // the current period.
+    final cashEvents = cashReimbursementEvents ?? const <ReimbursementEvent>[];
+    final cashReimbursement = cashEvents.fold<int>(
+      0,
+      (sum, event) => sum + event.amount,
+    );
     var grossExpense = 0;
     var ordinaryIncome = 0;
     var expenseReimbursement = 0;
     var platformRefund = 0;
     var pendingReimbursement = 0;
 
-    for (final entry in entries) {
+    for (final entry in scopedEntries) {
       if (ignoreExcluded && entry.excludeFromAnalytics) continue;
       if (entry.type == EntryType.expense) {
         grossExpense += entry.amount;
-        expenseReimbursement += entry.reimbursedAmount;
-        pendingReimbursement += entry.reimbursementRemaining;
+        final eventAmount = reimbursementEvents == null
+            ? entry.reimbursedAmount
+            : (eventAmounts[entry.id] ?? 0);
+        expenseReimbursement += eventAmount;
+        pendingReimbursement += max(
+          0,
+          entry.reimbursementExpected - eventAmount,
+        );
       } else if (entry.isRefund) {
         platformRefund += entry.amount;
       } else {
@@ -104,6 +141,9 @@ abstract final class FinancialCalculations {
       grossExpense: grossExpense,
       ordinaryIncome: ordinaryIncome,
       expenseReimbursement: expenseReimbursement,
+      cashReimbursement: reimbursementEvents == null
+          ? expenseReimbursement
+          : cashReimbursement,
       platformRefund: platformRefund,
       pendingReimbursement: pendingReimbursement,
     );

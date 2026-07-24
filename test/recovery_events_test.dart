@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:qinghe_ledger/core/finance_calculations.dart';
 import 'package:qinghe_ledger/models/entities.dart';
 import 'package:qinghe_ledger/services/platform_storage.dart';
 import 'package:qinghe_ledger/state/ledger_store.dart';
@@ -75,6 +76,46 @@ void main() {
     expect(restored.reimbursementEvents, hasLength(2));
     expect(restored.reimbursementEvents.map((event) => event.occurredAt),
         containsAll([DateTime(2026, 7, 2), DateTime(2026, 7, 15)]));
+  });
+
+  test(
+      'reimbursement burden stays with expense while cash follows arrival date',
+      () {
+    final expense = LedgerEntry(
+      id: 'may-expense-for-cash-test',
+      walletId: 'wallet',
+      amount: 10000,
+      description: '五月支出',
+      date: DateTime(2026, 5, 10),
+      createdAt: DateTime(2026, 5, 10),
+      type: EntryType.expense,
+      categoryId: 'shopping',
+      reimbursementExpected: 5000,
+    );
+    final event = ReimbursementEvent(
+      id: 'july-reimbursement',
+      expenseEntryId: expense.id,
+      amount: 5000,
+      occurredAt: DateTime(2026, 7, 2),
+      createdAt: DateTime(2026, 7, 2),
+      walletId: 'wallet',
+    );
+
+    final may = FinancialCalculations.periodTotals(
+      [expense],
+      reimbursementEvents: [event],
+      cashReimbursementEvents: const [],
+    );
+    final july = FinancialCalculations.periodTotals(
+      const [],
+      reimbursementEvents: [event],
+      cashReimbursementEvents: [event],
+    );
+
+    expect(may.netExpense, 5000);
+    expect(may.cashFlow, -10000);
+    expect(july.cashReimbursement, 5000);
+    expect(july.cashFlow, 5000);
   });
 
   test('imported refund links to the original expense and lowers its bucket',

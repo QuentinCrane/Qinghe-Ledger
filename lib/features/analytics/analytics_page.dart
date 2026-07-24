@@ -52,6 +52,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       wallets: store.wallets,
       budgets: store.budgets,
       budgetItems: store.budgetItems,
+      reimbursementEvents: store.reimbursementEvents,
     );
 
     return Scaffold(

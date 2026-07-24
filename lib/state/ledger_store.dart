@@ -315,21 +315,37 @@ class LedgerStore extends ChangeNotifier {
     );
   }
 
+  FinancialPeriodTotals _periodTotalsIn(DateTime start, DateTime end) {
+    final scoped = entriesIn(start, end).toList(growable: false);
+    final ids = scoped.map((entry) => entry.id).toSet();
+    final allEvents = reimbursementEvents.isEmpty
+        ? null
+        : reimbursementEvents
+            .where((event) => ids.contains(event.expenseEntryId));
+    final cashEvents = reimbursementEvents.where((event) =>
+        !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(end));
+    return FinancialCalculations.periodTotals(
+      scoped,
+      reimbursementEvents: allEvents,
+      cashReimbursementEvents: cashEvents,
+    );
+  }
+
   int grossExpenseIn(DateTime start, DateTime end) =>
-      FinancialCalculations.periodTotals(entriesIn(start, end)).grossExpense;
+      _periodTotalsIn(start, end).grossExpense;
 
   int recoveryIn(DateTime start, DateTime end) =>
-      FinancialCalculations.periodTotals(entriesIn(start, end)).totalRecovery;
+      _periodTotalsIn(start, end).totalRecovery;
 
   /// Net expense burden after application reimbursements and platform refunds.
   int expenseIn(DateTime start, DateTime end) =>
-      FinancialCalculations.periodTotals(entriesIn(start, end)).netExpense;
+      _periodTotalsIn(start, end).netExpense;
 
   int incomeIn(DateTime start, DateTime end) =>
-      FinancialCalculations.periodTotals(entriesIn(start, end)).ordinaryIncome;
+      _periodTotalsIn(start, end).ordinaryIncome;
 
   int cashFlowIn(DateTime start, DateTime end) =>
-      FinancialCalculations.periodTotals(entriesIn(start, end)).cashFlow;
+      _periodTotalsIn(start, end).cashFlow;
 
   WalletReconciliation reconcileWallet(String walletId) {
     final wallet = walletById(walletId);
@@ -1076,7 +1092,20 @@ class LedgerStore extends ChangeNotifier {
     final expenseEntries = scoped
         .where((entry) => entry.type == EntryType.expense)
         .toList(growable: false);
-    final totals = FinancialCalculations.periodTotals(scoped);
+    final scopedIds = scoped.map((entry) => entry.id).toSet();
+    final reportEvents = reimbursementEvents.where(
+      (event) => scopedIds.contains(event.expenseEntryId),
+    );
+    final reportCashEvents = reimbursementEvents.where(
+      (event) =>
+          !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(end),
+    );
+    final totals = FinancialCalculations.periodTotals(
+      scoped,
+      reimbursementEvents: reimbursementEvents.isEmpty ? null : reportEvents,
+      cashReimbursementEvents:
+          reimbursementEvents.isEmpty ? null : reportCashEvents,
+    );
     final grossExpense = totals.grossExpense;
     final expenseReimbursementAmount = totals.expenseReimbursement;
     final refundAmount = totals.platformRefund;
@@ -1224,7 +1253,21 @@ class LedgerStore extends ChangeNotifier {
     final previous = entriesIn(previousStart, previousEnd)
         .where((entry) => !entry.excludeFromAnalytics)
         .toList();
-    final previousTotals = FinancialCalculations.periodTotals(previous);
+    final previousIds = previous.map((entry) => entry.id).toSet();
+    final previousEvents = reimbursementEvents.where(
+      (event) => previousIds.contains(event.expenseEntryId),
+    );
+    final previousCashEvents = previousEvents.where(
+      (event) =>
+          !event.occurredAt.isBefore(previousStart) &&
+          !event.occurredAt.isAfter(previousEnd),
+    );
+    final previousTotals = FinancialCalculations.periodTotals(
+      previous,
+      reimbursementEvents: reimbursementEvents.isEmpty ? null : previousEvents,
+      cashReimbursementEvents:
+          reimbursementEvents.isEmpty ? null : previousCashEvents,
+    );
     final previousExpense = previousTotals.netExpense;
     final previousIncome = previousTotals.ordinaryIncome;
     final previousCashFlow = previousTotals.cashFlow;

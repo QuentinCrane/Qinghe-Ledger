@@ -46,6 +46,7 @@ class AnalyticsDetailPage extends StatelessWidget {
       wallets: store.wallets,
       budgets: store.budgets,
       budgetItems: store.budgetItems,
+      reimbursementEvents: store.reimbursementEvents,
     );
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
