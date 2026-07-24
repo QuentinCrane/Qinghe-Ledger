@@ -164,16 +164,32 @@ abstract final class StatementParser {
     final description = _value(row, index, '商品说明');
     final counterparty = _value(row, index, '交易对方');
     final amount = _parseAmount(_value(row, index, '金额'));
-    final isRefund = _containsRefund(
-      '$originalCategory|$status|$description',
+    final normalizedDirection = _normalizeAlipayDirection(rawDirection);
+    final refundSignal = _isAlipayRefund(
+      rawDirection: normalizedDirection,
+      category: originalCategory,
+      status: status,
+      description: description,
     );
-    final direction = isRefund
-        ? StatementDirection.income
-        : switch (rawDirection) {
-            '收入' => StatementDirection.income,
-            '支出' => StatementDirection.expense,
-            _ => StatementDirection.neutral,
-          };
+    final investmentIncomeSignal = _isAlipayInvestmentIncome(
+      rawDirection: normalizedDirection,
+      category: originalCategory,
+      counterparty: counterparty,
+      description: description,
+      status: status,
+    );
+    // 支付宝会把余额宝收益发放标成“不计收支”。这些记录是真实新增收益，
+    // 应作为投资收入；余额宝自动转入、账户互转等仍保持中性。
+    // 原文件明确标记为支出时始终尊重原始方向，避免商品说明里包含
+    // “退款保障”等文字时被误判为退款收入。
+    final direction = switch (normalizedDirection) {
+      '收入' => StatementDirection.income,
+      '支出' => StatementDirection.expense,
+      _ when refundSignal => StatementDirection.income,
+      _ when investmentIncomeSignal => StatementDirection.income,
+      _ => StatementDirection.neutral,
+    };
+    final isRefund = direction == StatementDirection.income && refundSignal;
     final excluded = direction == StatementDirection.neutral;
     final date = _parseDate(_value(row, index, '交易时间'));
     final validation = _validationMessage(
@@ -216,9 +232,65 @@ abstract final class StatementParser {
   }) {
     if (date == null) return '无法识别交易时间';
     if (amount <= 0) return '金额为 0 或无法识别';
-    const invalidKeywords = ['交易关闭', '支付失败', '交易失败', '已撤销'];
-    if (invalidKeywords.any(status.contains)) return '交易未成功：$status';
+    if (_hasInvalidStatus(status)) return '交易未成功：$status';
     return null;
+  }
+
+  static bool _hasInvalidStatus(String status) {
+    const invalidKeywords = ['交易关闭', '支付失败', '交易失败', '已撤销'];
+    return invalidKeywords.any(status.contains);
+  }
+
+  static String _normalizeAlipayDirection(String raw) => _clean(raw)
+      .replaceAll(' ', '')
+      .replaceAll('／', '/')
+      .replaceAll('收支', '');
+
+  static bool _isAlipayRefund({
+    required String rawDirection,
+    required String category,
+    required String status,
+    required String description,
+  }) {
+    if (rawDirection == '支出') return false;
+    final normalizedCategory = _clean(category);
+    final normalizedStatus = _clean(status);
+    final normalizedDescription = _clean(description);
+    return normalizedCategory == '退款' ||
+        normalizedStatus.contains('退款成功') ||
+        normalizedStatus.contains('已退款') ||
+        normalizedDescription.startsWith('退款-') ||
+        normalizedDescription.startsWith('退款：');
+  }
+
+  static bool _isAlipayInvestmentIncome({
+    required String rawDirection,
+    required String category,
+    required String counterparty,
+    required String description,
+    required String status,
+  }) {
+    if (rawDirection == '收入') return true;
+    if (rawDirection == '支出') return false;
+    if (_hasInvalidStatus(status)) return false;
+    final text = '${_clean(category)}|${_clean(counterparty)}|'
+        '${_clean(description)}';
+    final investmentContext = _containsAny(text, [
+      '投资理财',
+      '余额宝',
+      '货币',
+      '基金',
+    ]);
+    if (!investmentContext) return false;
+    return _containsAny(text, [
+      '收益发放',
+      '收益到账',
+      '收益结转',
+      '利息发放',
+      '利息到账',
+      '分红发放',
+      '分红到账',
+    ]);
   }
 
   static String _suggestCategory({

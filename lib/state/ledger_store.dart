@@ -1,11 +1,32 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 
+import '../core/finance_calculations.dart';
 import '../models/entities.dart';
 import '../services/platform_storage.dart';
+
+
+class BudgetDeleteImpact {
+  const BudgetDeleteImpact({
+    required this.budgetId,
+    required this.budgetName,
+    required this.itemCount,
+    required this.linkedEntryCount,
+    required this.settlementCount,
+  });
+
+  final String budgetId;
+  final String budgetName;
+  final int itemCount;
+  final int linkedEntryCount;
+  final int settlementCount;
+
+  bool get hasLinkedData =>
+      itemCount > 0 || linkedEntryCount > 0 || settlementCount > 0;
+}
 
 class LedgerStore extends ChangeNotifier {
   LedgerStore(this._storage);
@@ -291,27 +312,21 @@ class LedgerStore extends ChangeNotifier {
     );
   }
 
-  int expenseIn(DateTime start, DateTime end) {
-    final scoped = entriesIn(start, end)
-        .where((entry) => !entry.excludeFromAnalytics)
-        .toList(growable: false);
-    final gross = scoped
-        .where((entry) => entry.type == EntryType.expense)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final refunds = scoped
-        .where((entry) => entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    return max(0, gross - refunds);
-  }
+  int grossExpenseIn(DateTime start, DateTime end) =>
+      FinancialCalculations.periodTotals(entriesIn(start, end)).grossExpense;
 
-  int incomeIn(DateTime start, DateTime end) {
-    return entriesIn(start, end)
-        .where((entry) =>
-            !entry.excludeFromAnalytics &&
-            entry.type == EntryType.income &&
-            !entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-  }
+  int recoveryIn(DateTime start, DateTime end) =>
+      FinancialCalculations.periodTotals(entriesIn(start, end)).totalRecovery;
+
+  /// Net expense burden after application reimbursements and platform refunds.
+  int expenseIn(DateTime start, DateTime end) =>
+      FinancialCalculations.periodTotals(entriesIn(start, end)).netExpense;
+
+  int incomeIn(DateTime start, DateTime end) =>
+      FinancialCalculations.periodTotals(entriesIn(start, end)).ordinaryIncome;
+
+  int cashFlowIn(DateTime start, DateTime end) =>
+      FinancialCalculations.periodTotals(entriesIn(start, end)).cashFlow;
 
   int spentForBudget(String budgetId) {
     final budget = budgetById(budgetId);
@@ -324,6 +339,7 @@ class LedgerStore extends ChangeNotifier {
         .where(
           (entry) =>
               entry.type == EntryType.expense &&
+              !entry.excludeFromAnalytics &&
               !entry.date.isBefore(budget.start) &&
               !entry.date.isAfter(budget.end) &&
               (entry.budgetId == budgetId ||
@@ -347,6 +363,7 @@ class LedgerStore extends ChangeNotifier {
         .where(
           (entry) =>
               entry.type == EntryType.expense &&
+              !entry.excludeFromAnalytics &&
               entry.budgetItemId == itemId &&
               !entry.date.isBefore(budget.start) &&
               !entry.date.isAfter(budget.end),
@@ -508,7 +525,10 @@ class LedgerStore extends ChangeNotifier {
     final refunds = accepted
         .where((entry) => entry.isRefund && !entry.excludeFromAnalytics)
         .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final skipped = preSkippedCount + candidates.length - accepted.length;
+    // Invalid, unselected and out-of-range rows are counted as skipped by
+    // the preview. Duplicate rows have their own counter and must not be added
+    // to skipped again, otherwise the batch summary double-counts them.
+    final skipped = preSkippedCount;
     importBatches.insert(
       0,
       ImportBatch(
@@ -614,6 +634,65 @@ class LedgerStore extends ChangeNotifier {
         archivedAt: DateTime.now(),
       ),
     );
+  }
+
+  BudgetDeleteImpact budgetDeleteImpact(String budgetId) {
+    final budget = budgetById(budgetId);
+    final itemIds = budgetItems
+        .where((item) => item.budgetId == budgetId)
+        .map((item) => item.id)
+        .toSet();
+    final linkedEntryCount = entries.where((entry) {
+      return entry.budgetId == budgetId ||
+          (entry.budgetItemId != null && itemIds.contains(entry.budgetItemId));
+    }).length;
+    final settlementCount = budgetSettlements
+        .where((settlement) => settlement.budgetId == budgetId)
+        .length;
+    return BudgetDeleteImpact(
+      budgetId: budgetId,
+      budgetName: budget?.name ?? '预算',
+      itemCount: itemIds.length,
+      linkedEntryCount: linkedEntryCount,
+      settlementCount: settlementCount,
+    );
+  }
+
+  Future<BudgetDeleteImpact> deleteBudget(
+    String budgetId, {
+    bool deleteSettlements = false,
+  }) async {
+    final impact = budgetDeleteImpact(budgetId);
+    if (budgetById(budgetId) == null) return impact;
+
+    final itemIds = budgetItems
+        .where((item) => item.budgetId == budgetId)
+        .map((item) => item.id)
+        .toSet();
+
+    // Deleting a budget never deletes financial transactions. It only removes
+    // the planning structure and detaches the affected entries, so wallet
+    // balances, reimbursements and historical cash flow remain unchanged.
+    entries = entries.map((entry) {
+      final linkedBudget = entry.budgetId == budgetId;
+      final linkedItem = entry.budgetItemId != null &&
+          itemIds.contains(entry.budgetItemId);
+      if (!linkedBudget && !linkedItem) return entry;
+      return entry.copyWith(
+        clearBudgetId: linkedBudget,
+        clearBudgetItemId: linkedItem,
+      );
+    }).toList(growable: false);
+
+    budgetItems.removeWhere((item) => item.budgetId == budgetId);
+    budgets.removeWhere((budget) => budget.id == budgetId);
+    if (deleteSettlements) {
+      budgetSettlements.removeWhere(
+        (settlement) => settlement.budgetId == budgetId,
+      );
+    }
+    await _changed();
+    return impact;
   }
 
   Future<void> addBudgetItem(BudgetItem item) async {
@@ -752,7 +831,9 @@ class LedgerStore extends ChangeNotifier {
         .map((item) => item.id)
         .toSet();
     final relatedEntries = entries.where((entry) {
-      if (entry.type != EntryType.expense) return false;
+      if (entry.type != EntryType.expense || entry.excludeFromAnalytics) {
+        return false;
+      }
       if (entry.date.isBefore(budget.start) || entry.date.isAfter(budget.end)) {
         return false;
       }
@@ -892,32 +973,15 @@ class LedgerStore extends ChangeNotifier {
     final expenseEntries = scoped
         .where((entry) => entry.type == EntryType.expense)
         .toList(growable: false);
-    final grossExpense = expenseEntries.fold<int>(
-      0,
-      (sum, entry) => sum + entry.amount,
-    );
-    final expenseReimbursementAmount = expenseEntries.fold<int>(
-      0,
-      (sum, entry) => sum + entry.reimbursedAmount,
-    );
-    final refundAmount = scoped
-        .where((entry) => entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final reimbursed = expenseReimbursementAmount + refundAmount;
-    final netExpense = max(
-      0,
-      expenseEntries.fold<int>(
-            0,
-            (sum, entry) => sum + entry.budgetImpact,
-          ) -
-          refundAmount,
-    );
-    final income = scoped
-        .where((entry) =>
-            entry.type == EntryType.income && !entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final cashFlow = income - netExpense;
-    final savingsRate = income == 0 ? 0.0 : cashFlow / income;
+    final totals = FinancialCalculations.periodTotals(scoped);
+    final grossExpense = totals.grossExpense;
+    final expenseReimbursementAmount = totals.expenseReimbursement;
+    final refundAmount = totals.platformRefund;
+    final reimbursed = totals.totalRecovery;
+    final netExpense = totals.netExpense;
+    final income = totals.ordinaryIncome;
+    final cashFlow = totals.cashFlow;
+    final savingsRate = totals.savingsRate;
     final categoryTotals = <String, int>{};
     final categoryCounts = <String, int>{};
     final dailyTotals = <String, int>{};
@@ -966,22 +1030,71 @@ class LedgerStore extends ChangeNotifier {
       sourceCounts[source] = (sourceCounts[source] ?? 0) + 1;
       if (entry.isRefund) {
         sourceRefund[source] = (sourceRefund[source] ?? 0) + entry.amount;
+        final key = dayKey(entry.date);
+        dailyTotals[key] = max(0, (dailyTotals[key] ?? 0) - entry.amount);
+        monthlyTotals[entry.date.month - 1] = max(
+          0,
+          monthlyTotals[entry.date.month - 1] - entry.amount,
+        );
       } else {
         sourceIncome[source] = (sourceIncome[source] ?? 0) + entry.amount;
       }
     }
 
-    final hasExpense = netExpense > 0;
-    final base = income > 0 ? 55 : (hasExpense ? 35 : 65);
-    final cashFlowContribution = income == 0
-        ? (hasExpense ? -15 : 10)
-        : (savingsRate * 45).round();
-    final reimbursementContribution = grossExpense == 0
-        ? 0
-        : ((reimbursed / grossExpense) * 8).round();
-    final health = (base + cashFlowContribution + reimbursementContribution)
-        .clamp(0, 100)
-        .toInt();
+    final reportDays = FinancialCalculations.calendarDays(start, end);
+    final dailyGrossValues = List<int>.filled(max(0, reportDays), 0);
+    for (final entry in expenseEntries) {
+      final index = DateTime(entry.date.year, entry.date.month, entry.date.day)
+          .difference(DateTime(start.year, start.month, start.day))
+          .inDays;
+      if (index >= 0 && index < dailyGrossValues.length) {
+        dailyGrossValues[index] += entry.amount;
+      }
+    }
+    final noSpendDays = dailyGrossValues.where((value) => value == 0).length;
+    final dailyVolatility =
+        FinancialCalculations.coefficientOfVariation(dailyGrossValues);
+    var riskyBudgetCount = 0;
+    var stableBudgetCount = 0;
+    for (final budget in budgets) {
+      if (budget.status != BudgetStatus.active) continue;
+      if (budget.end.isBefore(start) || budget.start.isAfter(end)) continue;
+      final itemIds = budgetItems
+          .where((item) => item.budgetId == budget.id)
+          .map((item) => item.id)
+          .toSet();
+      final spent = entries
+          .where((entry) =>
+              entry.type == EntryType.expense &&
+              !entry.excludeFromAnalytics &&
+              !entry.date.isBefore(budget.start) &&
+              !entry.date.isAfter(budget.end) &&
+              (entry.budgetId == budget.id ||
+                  itemIds.contains(entry.budgetItemId)))
+          .fold<int>(0, (sum, entry) => sum + entry.budgetImpact);
+      final pace = FinancialCalculations.budgetPace(
+        spent: spent,
+        start: budget.start,
+        end: budget.end,
+        asOf: end,
+      );
+      if (spent > budget.totalAmount || pace.forecast > budget.totalAmount) {
+        riskyBudgetCount++;
+      } else {
+        stableBudgetCount++;
+      }
+    }
+    final healthResult = FinancialCalculations.health(
+      income: income,
+      cashFlow: cashFlow,
+      netExpense: netExpense,
+      noSpendDays: noSpendDays,
+      calendarDays: reportDays,
+      dailyVolatility: dailyVolatility,
+      riskyBudgetCount: riskyBudgetCount,
+      stableBudgetCount: stableBudgetCount,
+    );
+    final health = healthResult.total;
 
     final sortedCategories = categoryTotals.entries.toList()
       ..sort((left, right) => right.value.compareTo(left.value));
@@ -1007,31 +1120,23 @@ class LedgerStore extends ChangeNotifier {
     final previous = entriesIn(previousStart, previousEnd)
         .where((entry) => !entry.excludeFromAnalytics)
         .toList();
-    final previousRefund = previous
-        .where((entry) => entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final previousExpense = max(
-      0,
-      previous
-              .where((entry) => entry.type == EntryType.expense)
-              .fold<int>(0, (sum, entry) => sum + entry.budgetImpact) -
-          previousRefund,
-    );
-    final previousIncome = previous
-        .where((entry) =>
-            entry.type == EntryType.income && !entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    final previousTotals = FinancialCalculations.periodTotals(previous);
+    final previousExpense = previousTotals.netExpense;
+    final previousIncome = previousTotals.ordinaryIncome;
+    final previousCashFlow = previousTotals.cashFlow;
     final previousCount = previous.length;
 
-    final persona = income == 0 && netExpense == 0
+    final persona = grossExpense == 0 && income == 0 && reimbursed == 0
         ? '轻量观察者'
-        : savingsRate >= .30
-            ? '稳健积累者'
-            : savingsRate >= .10
-                ? '均衡规划者'
-                : cashFlow >= 0
-                    ? '谨慎平衡者'
-                    : '现金流修复者';
+        : income == 0 && cashFlow > 0
+            ? '回收改善者'
+            : savingsRate >= .30
+                ? '稳健积累者'
+                : savingsRate >= .10
+                    ? '均衡规划者'
+                    : cashFlow >= 0
+                        ? '谨慎平衡者'
+                        : '现金流修复者';
 
     final dailyDetailedMap = <String, Map<String, int>>{};
     for (final entry in scoped) {
@@ -1138,23 +1243,21 @@ class LedgerStore extends ChangeNotifier {
       'healthBreakdown': [
         {
           'key': 'cashFlow',
-          'label': '现金流',
-          'score': (50 + cashFlowContribution).clamp(0, 100),
-          'detail': cashFlow >= 0 ? '区间现金流为正' : '区间现金流为负',
+          'label': '现金流与结余',
+          'score': healthResult.cashFlowScore,
+          'detail': '现金流 ${moneyText(cashFlow)} · 储蓄率 ${(savingsRate * 100).toStringAsFixed(1)}%',
         },
         {
-          'key': 'savingsRate',
-          'label': '储蓄率',
-          'score': (savingsRate * 100).round().clamp(0, 100),
-          'detail': '储蓄率 ${(savingsRate * 100).toStringAsFixed(1)}%',
+          'key': 'stability',
+          'label': '日支出稳定性',
+          'score': healthResult.stabilityScore,
+          'detail': '无支出日 $noSpendDays 天 · 波动系数 ${dailyVolatility.toStringAsFixed(2)}',
         },
         {
-          'key': 'reimbursement',
-          'label': '报销/退款回收',
-          'score': grossExpense == 0
-              ? 100
-              : ((reimbursed / grossExpense) * 100).round().clamp(0, 100),
-          'detail': '已扣回 ${moneyText(reimbursed)}',
+          'key': 'budget',
+          'label': '预算执行',
+          'score': healthResult.budgetScore,
+          'detail': '风险预算 $riskyBudgetCount 个 · 稳定预算 $stableBudgetCount 个',
         },
       ],
       'compare': {
@@ -1167,7 +1270,7 @@ class LedgerStore extends ChangeNotifier {
           'totalSpent': netExpense - previousExpense,
           'totalIncome': income - previousIncome,
           'transactionCount': scoped.length - previousCount,
-          'net': cashFlow - (previousIncome - previousExpense),
+          'net': cashFlow - previousCashFlow,
         },
       },
       'trendData': dailyTotals.entries
@@ -1204,10 +1307,12 @@ class LedgerStore extends ChangeNotifier {
       'recommendations': recommendations,
       'expenseReimbursementAmount': expenseReimbursementAmount,
       'refundAmount': refundAmount,
+      'categoryBasisAmount': categorizedNetExpense,
+      'unallocatedRefundAmount': refundAmount,
       'sourceData': sourceData,
       'note': note.trim(),
       'includedSections': includedSections.toSet().toList(growable: false),
-      'reportSchemaVersion': 3,
+      'reportSchemaVersion': 4,
     };
     final endDate = DateTime(end.year, end.month, end.day);
     final lastDayOfEndMonth =
@@ -1280,6 +1385,100 @@ class LedgerStore extends ChangeNotifier {
       defaultWalletId = wallets.isEmpty ? null : wallets.first.id;
     }
     await _changed();
+  }
+
+  int get alipayInvestmentIncomeRepairCount =>
+      entries.where(_isAlipayInvestmentIncomeRepairCandidate).length;
+
+  Future<int> repairAlipayInvestmentIncomeDirections() async {
+    var repaired = 0;
+    for (var index = 0; index < entries.length; index++) {
+      final entry = entries[index];
+      if (!_isAlipayInvestmentIncomeRepairCandidate(entry)) continue;
+      final tags = <String>{...entry.tags}
+        ..remove('不计收支')
+        ..add('投资收益');
+      entries[index] = entry.copyWith(
+        type: EntryType.income,
+        categoryId: 'investment',
+        excludeFromAnalytics: false,
+        isRefund: false,
+        tags: tags.toList(growable: false),
+        clearBudget: true,
+      );
+      repaired++;
+    }
+    if (repaired == 0) return 0;
+    _recalculateImportBatchSummaries();
+    await _changed();
+    return repaired;
+  }
+
+  bool _isAlipayInvestmentIncomeRepairCandidate(LedgerEntry entry) {
+    if (entry.source != 'alipay' ||
+        entry.type != EntryType.expense ||
+        !entry.excludeFromAnalytics ||
+        entry.isRefund ||
+        entry.amount <= 0) {
+      return false;
+    }
+    final category = entry.originalCategory?.trim() ?? '';
+    if (!category.contains('投资理财')) return false;
+    final status = entry.transactionStatus?.trim() ?? '';
+    if (const ['关闭', '失败', '撤销'].any(status.contains)) return false;
+    final raw = entry.rawNote ?? '';
+    const yieldKeywords = [
+      '收益发放',
+      '收益到账',
+      '收益结转',
+      '利息发放',
+      '利息到账',
+      '分红发放',
+      '分红到账',
+    ];
+    if (yieldKeywords.any(raw.contains)) return true;
+
+    // 1.8 及更早版本没有保存支付宝“商品说明”。只对高度明确的
+    // 小额余额宝/货币基金记录给出修复候选，避免把账户互转误改成收入。
+    final paymentMethod = entry.paymentMethod?.trim() ?? '';
+    final counterparty = entry.counterparty?.trim() ?? entry.description.trim();
+    final investmentContext = counterparty.contains('余额宝') ||
+        counterparty.contains('货币') ||
+        counterparty.contains('基金');
+    return paymentMethod.contains('余额宝') &&
+        investmentContext &&
+        entry.amount <= 10000;
+  }
+
+  void _recalculateImportBatchSummaries() {
+    for (var index = 0; index < importBatches.length; index++) {
+      final batch = importBatches[index];
+      final batchEntries = entries
+          .where((entry) => entry.importBatchId == batch.id)
+          .toList(growable: false);
+      final dates = batchEntries.map((entry) => entry.date).toList()..sort();
+      final expense = batchEntries
+          .where((entry) =>
+              entry.type == EntryType.expense && !entry.excludeFromAnalytics)
+          .fold<int>(0, (sum, entry) => sum + entry.amount);
+      final income = batchEntries
+          .where((entry) =>
+              entry.type == EntryType.income &&
+              !entry.isRefund &&
+              !entry.excludeFromAnalytics)
+          .fold<int>(0, (sum, entry) => sum + entry.amount);
+      final refunds = batchEntries
+          .where((entry) => entry.isRefund && !entry.excludeFromAnalytics)
+          .fold<int>(0, (sum, entry) => sum + entry.amount);
+      importBatches[index] = batch.copyWith(
+        importedCount: batchEntries.length,
+        expenseAmount: expense,
+        incomeAmount: income,
+        refundAmount: refunds,
+        startDate: dates.isEmpty ? batch.startDate : dates.first,
+        endDate: dates.isEmpty ? batch.endDate : dates.last,
+      );
+    }
   }
 
   Future<int> removeExactDuplicateEntries() async {
@@ -1466,7 +1665,7 @@ class LedgerStore extends ChangeNotifier {
   Map<String, dynamic> toJsonMap() => {
         'schemaVersion': 6,
         'meta': {
-          'version': '1.7.0',
+          'version': '1.9.1',
           'exportDate': DateTime.now().toIso8601String(),
           'platform': 'mobile',
           'moneyUnit': 'cent',

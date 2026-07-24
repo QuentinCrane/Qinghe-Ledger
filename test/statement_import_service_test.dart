@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qinghe_ledger/features/import/statement_import_service.dart';
 import 'package:qinghe_ledger/features/import/statement_models.dart';
+import 'package:qinghe_ledger/models/entities.dart';
 
 void main() {
   ParsedStatementRow row({
@@ -78,6 +79,27 @@ void main() {
       '原分类:餐饮美食',
       '支付方式:余额宝',
     ]));
+  });
+
+  test('keeps parsed Alipay income as income entry', () {
+    final incomeRow = row(
+      externalId: 'INCOME-1',
+      direction: StatementDirection.income,
+    );
+    final parsed = StatementParseResult(
+      source: StatementSource.alipay,
+      fileName: '支付宝.csv',
+      rows: [incomeRow],
+      headerRowIndex: 1,
+      summary: const {},
+    );
+    final preview = StatementImportService.buildPreview(
+      parsed: parsed,
+      options: options(),
+      batchId: 'batch-income',
+      existingImportKeys: const {},
+    );
+    expect(preview.entries.single.type, EntryType.income);
   });
 
   test('skips duplicate external id', () {

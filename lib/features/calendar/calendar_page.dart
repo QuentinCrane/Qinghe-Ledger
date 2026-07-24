@@ -81,7 +81,7 @@ class _CalendarPageState extends State<CalendarPage> {
           GlassPanel(
             child: Column(
               children: [
-                const Row(
+                Row(
                   children: [
                     for (final day in ['一', '二', '三', '四', '五', '六', '日'])
                       Expanded(
@@ -112,10 +112,21 @@ class _CalendarPageState extends State<CalendarPage> {
                         .where((entry) => _sameDay(entry.date, date))
                         .toList();
                     final hasExpense = dayEntries.any(
-                      (entry) => entry.type == EntryType.expense,
+                      (entry) =>
+                          entry.type == EntryType.expense &&
+                          !entry.excludeFromAnalytics,
                     );
                     final hasIncome = dayEntries.any(
-                      (entry) => entry.type == EntryType.income,
+                      (entry) =>
+                          entry.type == EntryType.income &&
+                          !entry.isRefund &&
+                          !entry.excludeFromAnalytics,
+                    );
+                    final hasRefund = dayEntries.any(
+                      (entry) => entry.isRefund && !entry.excludeFromAnalytics,
+                    );
+                    final hasNeutral = dayEntries.any(
+                      (entry) => entry.excludeFromAnalytics,
                     );
                     final isSelected = _sameDay(selected, date);
                     return InkWell(
@@ -149,12 +160,29 @@ class _CalendarPageState extends State<CalendarPage> {
                                     radius: 2,
                                     backgroundColor: Color(0xFFD95F59),
                                   ),
-                                if (hasExpense && hasIncome)
+                                if (hasExpense &&
+                                    (hasIncome || hasRefund || hasNeutral))
                                   const SizedBox(width: 3),
                                 if (hasIncome)
                                   const CircleAvatar(
                                     radius: 2,
                                     backgroundColor: Color(0xFF287CC2),
+                                  ),
+                                if (hasIncome && (hasRefund || hasNeutral))
+                                  const SizedBox(width: 3),
+                                if (hasRefund)
+                                  const CircleAvatar(
+                                    radius: 2,
+                                    backgroundColor: Color(0xFF2F9A78),
+                                  ),
+                                if (hasRefund && hasNeutral)
+                                  const SizedBox(width: 3),
+                                if (hasNeutral)
+                                  CircleAvatar(
+                                    radius: 2,
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .outline,
                                   ),
                               ],
                             ),

@@ -250,18 +250,18 @@ build_windows.bat
 ```text
 Qinghe offline static check
 ================================
-[PASS] Required project files present (46)
+[PASS] Required project files present (54)
 [PASS] pubspec.yaml parsed and core dependency versions verified
 [PASS] Valora-derived lockfile baseline verified
 [PASS] Android XML parsed successfully (11 files)
 [PASS] Android toolchain versions match the Valora baseline
-[PASS] Dart/Java delimiter and string scan passed (48 Dart, 4 Java)
+[PASS] Dart/Java delimiter and string scan passed (52 Dart, 4 Java)
 [PASS] All relative Dart imports resolve
 [PASS] Launcher resources and privacy manifest settings verified
 [PASS] Core money, rollback, import and atomic-write safety markers present
-[PASS] Major Qinghe feature pages present (28)
+[PASS] Major Qinghe feature pages present (29)
 [PASS] Embedded Phosphor subset verified (237 glyphs; no Material icon references)
-[PASS] 1.7 filters, import guide, targeted analytics, pagination and flat visuals verified
+[PASS] 1.8 rounded selectors, refresh, targeted analytics, robust charts and floating navigation verified
 [PASS] Feature matrix and original-repository audit cover restored, removed and bounded capabilities
 [PASS] Source tests cover rollback, period filtering, schema preferences, settlement and analytics
 [PASS] No TODO/FIXME/unimplemented placeholders in runtime source
@@ -282,3 +282,24 @@ passes=16 warnings=0 failures=0
 - 累计现金流处理空数据、单点和零跨度；分类结构改为横向排行；
 - 手动刷新会从本地私有存储重新读取，派生重算会修复引用后重新持久化；
 - 运行时仍为 0 个装饰性 Gradient 引用。
+
+
+## 计算逻辑审计追加项
+
+- 中央计算模块存在且被分析、报告和 Store 共用；
+- 预算删除测试覆盖流水保留、钱包不变和结算档案选项；
+- 超额平台退款测试覆盖净支出下限与真实现金流；
+- 预算预测测试覆盖首尾自然日和周期结束；
+- 健康分测试覆盖 0–100 边界；
+- 完整结果见 `CALCULATION_AUDIT_REPORT.md`。
+
+
+## 14. 1.9.1 支付宝方向与计算复核
+
+- 真实支付宝样例匿名验证：6 条明确有效收入、176 条余额宝收益、6 条中性资金划转；
+- 收益与转账使用不同规则，不会再把收益显示为支出；
+- 历史修复回归测试覆盖钱包不变和批次汇总重算；
+- 不计收支排除预算占用和结算；
+- 重复与跳过计数互斥；
+- 日均值在基础与高级分析中统一四舍五入；
+- 计算审计已补充报销时间归属和分桶净支出的已知边界。

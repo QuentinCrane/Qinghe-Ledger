@@ -1,5 +1,5 @@
 name: qinghe_ledger
-version: 1.8.0+180
+version: 1.9.1+191
 publish_to: 'none'
 description: Qinghe Ledger Flutter rewrite, Android-first and local-first.
 

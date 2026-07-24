@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/finance_calculations.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
@@ -21,20 +22,14 @@ class HomePage extends StatelessWidget {
     final start = DateTime(now.year, now.month);
     final end = DateTime(now.year, now.month + 1)
         .subtract(const Duration(microseconds: 1));
-    var expense = 0;
-    var income = 0;
-    for (final entry in store.entries) {
-      if (entry.excludeFromAnalytics ||
-          entry.date.isBefore(start) ||
-          entry.date.isAfter(end)) {
-        continue;
-      }
-      if (entry.type == EntryType.expense) {
-        expense += entry.amount;
-      } else if (!entry.isRefund) {
-        income += entry.amount;
-      }
-    }
+    final totals = FinancialCalculations.periodTotals(
+      store.entries.where(
+        (entry) => !entry.date.isBefore(start) && !entry.date.isAfter(end),
+      ),
+    );
+    final expense = totals.netExpense;
+    final income = totals.ordinaryIncome;
+    final cashFlow = totals.cashFlow;
     final recent = _latestEntries(store.entries, 3);
     final period = AnalyticsPeriod.fromAnchor(
       AnalyticsPeriodKind.month,
@@ -81,6 +76,7 @@ class HomePage extends StatelessWidget {
                   balance: store.totalBalance,
                   expense: expense,
                   income: income,
+                  cashFlow: cashFlow,
                   onAdd: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -420,6 +416,7 @@ class _BalanceHero extends StatelessWidget {
     required this.balance,
     required this.expense,
     required this.income,
+    required this.cashFlow,
     required this.onAdd,
     required this.onTap,
   });
@@ -427,6 +424,7 @@ class _BalanceHero extends StatelessWidget {
   final int balance;
   final int expense;
   final int income;
+  final int cashFlow;
   final VoidCallback onAdd;
   final VoidCallback onTap;
 
@@ -479,7 +477,7 @@ class _BalanceHero extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '本月结余  ${moneyText(income - expense)}',
+                    '本月现金流  ${cashFlow >= 0 ? '+' : ''}${moneyText(cashFlow)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -525,7 +523,7 @@ class _MonthlyFlowStrip extends StatelessWidget {
           Expanded(
             child: _FlowInlineItem(
               icon: QingheIcons.expense,
-              label: '本月支出',
+              label: '本月净支出',
               value: expense,
               color: const Color(0xFFD95F59),
               onTap: onExpenseTap,

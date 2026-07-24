@@ -111,7 +111,14 @@ abstract final class StatementImportService {
   }
 
   static String? _rawNote(ParsedStatementRow row) {
+    final parts = <String>[];
+    final description = row.description.trim();
     final note = row.note.trim();
-    return note.isEmpty || note == '/' ? null : note;
+    if (description.isNotEmpty && description != '/' &&
+        description != row.counterparty.trim()) {
+      parts.add('原商品:$description');
+    }
+    if (note.isNotEmpty && note != '/') parts.add('原备注:$note');
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 }

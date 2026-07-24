@@ -1,0 +1,16 @@
+Qinghe calculation audit validation
+=====================================
+version=1.9.1+191
+home_uses_canonical_financial_calculations=True
+analytics_uses_canonical_financial_calculations=True
+deep_dive_uses_canonical_financial_calculations=True
+reports_uses_canonical_financial_calculations=True
+budget_paths_exclude_neutral=True
+alipay_explicit_direction_precedence=True
+alipay_investment_income_inference=True
+alipay_refund_separation=True
+import_skipped_duplicate_disjoint=True
+budget_safe_delete=True
+report_ceremony=True
+known_boundary=application reimbursements remain aggregate on expense records; timing follows expense period
+result=PASS

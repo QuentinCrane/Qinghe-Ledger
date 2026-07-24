@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../core/finance_calculations.dart';
 import '../../models/entities.dart';
 
 enum AnalyticsPeriodKind { month, quarter, year }
@@ -348,11 +349,14 @@ class AnalyticsEngine {
       for (final category in categories) category.id: category.name,
     };
 
+    final categoryBasis = currentEntries
+        .where((entry) => entry.type == EntryType.expense)
+        .fold<int>(0, (sum, entry) => sum + entry.budgetImpact);
     final categoryRows = _categoryRows(
       currentEntries: currentEntries,
       previousEntries: previousEntries,
       categoryName: categoryName,
-      totalExpense: currentTotals.expense,
+      totalExpense: categoryBasis,
     );
 
     final walletRows = _walletRows(
@@ -381,7 +385,7 @@ class AnalyticsEngine {
     final activeDays = heatmap.where((day) => day.expense > 0).length;
     final averageDailyExpense = period.calendarDays == 0
         ? 0
-        : (currentTotals.expense / period.calendarDays).round();
+        : (currentTotals.netExpense / period.calendarDays).round();
     final noSpendDays = max(0, period.calendarDays - activeDays);
     final averageExpense = expenseAmounts.isEmpty
         ? 0
@@ -401,22 +405,29 @@ class AnalyticsEngine {
 
     final savingsRate = _savingsRate(
       currentTotals.income,
-      currentTotals.netExpense,
+      currentTotals.cashFlow,
     );
     final previousSavingsRate = _savingsRate(
       previousTotals.income,
-      previousTotals.netExpense,
+      previousTotals.cashFlow,
     );
 
-    final healthScore = _healthScore(
+    final riskyBudgets = budgetRows
+        .where((row) => row.isForecastOverBudget || row.isOverBudget)
+        .length;
+    final stableBudgets = budgetRows
+        .where((row) => !row.isForecastOverBudget && !row.isOverBudget)
+        .length;
+    final healthScore = FinancialCalculations.health(
       income: currentTotals.income,
+      cashFlow: currentTotals.cashFlow,
       netExpense: currentTotals.netExpense,
-      savingsRate: savingsRate,
       noSpendDays: noSpendDays,
       calendarDays: period.calendarDays,
-      volatility: volatility,
-      budgetRows: budgetRows,
-    );
+      dailyVolatility: volatility,
+      riskyBudgetCount: riskyBudgets,
+      stableBudgetCount: stableBudgets,
+    ).total;
 
     final expenseComparison = AmountComparison(
       current: currentTotals.expense,
@@ -499,28 +510,12 @@ class AnalyticsEngine {
   }
 
   static _PeriodTotals _totals(List<LedgerEntry> entries) {
-    var expense = 0;
-    var income = 0;
-    var reimbursed = 0;
-    var pending = 0;
-
-    for (final entry in entries) {
-      if (entry.type == EntryType.expense) {
-        expense += entry.amount;
-        reimbursed += entry.reimbursedAmount;
-        pending += entry.reimbursementRemaining;
-      } else if (entry.isRefund) {
-        reimbursed += entry.amount;
-      } else {
-        income += entry.amount;
-      }
-    }
-
+    final totals = FinancialCalculations.periodTotals(entries);
     return _PeriodTotals(
-      expense: expense,
-      income: income,
-      reimbursed: reimbursed,
-      pendingReimbursement: pending,
+      expense: totals.grossExpense,
+      income: totals.ordinaryIncome,
+      reimbursed: totals.totalRecovery,
+      pendingReimbursement: totals.pendingReimbursement,
     );
   }
 
@@ -537,13 +532,13 @@ class AnalyticsEngine {
     for (final entry in currentEntries) {
       if (entry.type != EntryType.expense) continue;
       currentAmount[entry.categoryId] =
-          (currentAmount[entry.categoryId] ?? 0) + entry.amount;
+          (currentAmount[entry.categoryId] ?? 0) + entry.budgetImpact;
       count[entry.categoryId] = (count[entry.categoryId] ?? 0) + 1;
     }
     for (final entry in previousEntries) {
       if (entry.type != EntryType.expense) continue;
       previousAmount[entry.categoryId] =
-          (previousAmount[entry.categoryId] ?? 0) + entry.amount;
+          (previousAmount[entry.categoryId] ?? 0) + entry.budgetImpact;
     }
 
     final ids = {...currentAmount.keys, ...previousAmount.keys};
@@ -631,7 +626,9 @@ class AnalyticsEngine {
           .toSet();
       var spent = 0;
       for (final entry in entries) {
-        if (entry.type != EntryType.expense) continue;
+        if (entry.type != EntryType.expense || entry.excludeFromAnalytics) {
+          continue;
+        }
         if (entry.date.isBefore(budget.start) || entry.date.isAfter(budget.end)) {
           continue;
         }
@@ -643,42 +640,20 @@ class AnalyticsEngine {
       final allocated = budgetItems
           .where((item) => item.budgetId == budget.id)
           .fold<int>(0, (sum, item) => sum + item.amount);
-      final totalDays = max(
-        1,
-        DateTime(budget.end.year, budget.end.month, budget.end.day)
-                .difference(
-                  DateTime(budget.start.year, budget.start.month, budget.start.day),
-                )
-                .inDays +
-            1,
+      final pace = FinancialCalculations.budgetPace(
+        spent: spent,
+        start: budget.start,
+        end: budget.end,
+        asOf: now,
       );
-      final effectiveDate = now.isBefore(budget.start)
-          ? budget.start
-          : now.isAfter(budget.end)
-              ? budget.end
-              : now;
-      final elapsedDays = max(
-        1,
-        DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day)
-                .difference(
-                  DateTime(budget.start.year, budget.start.month, budget.start.day),
-                )
-                .inDays +
-            1,
-      );
-      final elapsedRatio =
-          (elapsedDays / totalDays).clamp(0.0, 1.0).toDouble();
-      final forecast = elapsedRatio <= 0
-          ? spent
-          : (spent / elapsedRatio).round();
 
       rows.add(
         BudgetAnalytics(
           budget: budget,
           spent: spent,
           allocated: allocated,
-          elapsedRatio: elapsedRatio,
-          forecast: forecast,
+          elapsedRatio: pace.elapsedRatio,
+          forecast: pace.forecast,
         ),
       );
     }
@@ -807,25 +782,12 @@ class AnalyticsEngine {
     return result;
   }
 
-  static int _median(List<int> sortedValues) {
-    if (sortedValues.isEmpty) return 0;
-    final middle = sortedValues.length ~/ 2;
-    if (sortedValues.length.isOdd) return sortedValues[middle];
-    return ((sortedValues[middle - 1] + sortedValues[middle]) / 2).round();
-  }
+  static int _median(List<int> sortedValues) =>
+      FinancialCalculations.median(sortedValues);
 
-  static double _coefficientOfVariation(List<int> values) {
-    if (values.isEmpty) return 0;
-    final mean = values.fold<int>(0, (sum, value) => sum + value) / values.length;
-    if (mean == 0) return 0;
-    var squared = 0.0;
-    for (final value in values) {
-      final delta = value - mean;
-      squared += delta * delta;
-    }
-    final standardDeviation = sqrt(squared / values.length);
-    return standardDeviation / mean;
-  }
+  static double _coefficientOfVariation(List<int> values) =>
+      FinancialCalculations.coefficientOfVariation(values);
+
 
   static LedgerEntry? _largestExpense(List<LedgerEntry> entries) {
     LedgerEntry? result;
@@ -836,49 +798,12 @@ class AnalyticsEngine {
     return result;
   }
 
-  static double _savingsRate(int income, int netExpense) {
-    if (income <= 0) return netExpense <= 0 ? 1 : 0;
-    return ((income - netExpense) / income)
-        .clamp(-9.99, 1.0)
-        .toDouble();
-  }
+  static double _savingsRate(int income, int cashFlow) =>
+      FinancialCalculations.savingsRate(
+        income: income,
+        cashFlow: cashFlow,
+      );
 
-  static int _healthScore({
-    required int income,
-    required int netExpense,
-    required double savingsRate,
-    required int noSpendDays,
-    required int calendarDays,
-    required double volatility,
-    required List<BudgetAnalytics> budgetRows,
-  }) {
-    var score = 55.0;
-
-    if (income > 0) {
-      score += savingsRate.clamp(-1.0, 1.0) * 28;
-    } else if (netExpense == 0) {
-      score += 12;
-    } else {
-      score -= 8;
-    }
-
-    final noSpendRatio = calendarDays <= 0 ? 0 : noSpendDays / calendarDays;
-    score += min(8.0, noSpendRatio * 16);
-    score -= min(12.0, volatility * 4);
-
-    if (budgetRows.isNotEmpty) {
-      final riskCount = budgetRows
-          .where((row) => row.isForecastOverBudget || row.isOverBudget)
-          .length;
-      score -= riskCount * 6;
-      final stableCount = budgetRows
-          .where((row) => !row.isForecastOverBudget && row.spentRatio <= 1)
-          .length;
-      score += min(6.0, stableCount * 2);
-    }
-
-    return score.round().clamp(0, 100).toInt();
-  }
 
   static List<FinancialInsight> _insights({
     required AnalyticsPeriod period,
@@ -894,7 +819,7 @@ class AnalyticsEngine {
   }) {
     final result = <FinancialInsight>[];
 
-    if (totals.expense == 0 && totals.income == 0) {
+    if (totals.expense == 0 && totals.income == 0 && totals.reimbursed == 0) {
       return const [
         FinancialInsight(
           title: '本期尚无流水',

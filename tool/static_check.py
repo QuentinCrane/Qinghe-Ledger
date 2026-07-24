@@ -38,12 +38,14 @@ def check_required_files() -> None:
         'lib/main.dart',
         'lib/app.dart',
         'lib/models/entities.dart',
+        'lib/core/finance_calculations.dart',
         'lib/state/ledger_store.dart',
         'lib/features/analytics/deep_dive_engine.dart',
         'lib/features/analytics/deep_dive_page.dart',
         'lib/features/analytics/analytics_detail_page.dart',
         'lib/features/reports/report_composer_page.dart',
         'lib/features/reports/report_detail_page.dart',
+        'lib/features/reports/report_reveal_page.dart',
         'lib/features/settings/preferences_page.dart',
         'lib/features/settings/category_manager_page.dart',
         'lib/features/settings/data_health_page.dart',
@@ -67,6 +69,11 @@ def check_required_files() -> None:
         'docs/22_导入设置性能与备份优化.md',
         'docs/23_流水筛选分析跳转与纯色视觉重构.md',
         'docs/24_交互图表刷新与浮动导航修复.md',
+        'docs/25_预算删除报告仪式与计算审计.md',
+        'CALCULATION_AUDIT_REPORT.md',
+        'ALIPAY_DIRECTION_VALIDATION.txt',
+        'CALCULATION_AUDIT_VALIDATION.txt',
+        'docs/26_支付宝收入方向修复与样例验收.md',
         'assets/fonts/QinghePhosphor-Regular-subset.ttf',
         'assets/fonts/QinghePhosphor-Bold-subset.ttf',
         'assets/fonts/QinghePhosphor-Fill-subset.ttf',
@@ -145,6 +152,8 @@ def check_android_versions() -> None:
         'minSdk 24': re.search(r'\bminSdk\s+24\b', app_gradle) is not None,
         'Java 17': 'JavaVersion.VERSION_17' in app_gradle,
         'Kotlin JVM 17': 'jvmTarget = "17"' in app_gradle,
+        'app versionCode 191': re.search(r'\bversionCode\s+191\b', app_gradle) is not None,
+        'app versionName 1.9.1': 'versionName "1.9.1"' in app_gradle,
     }
     for label, present in expected.items():
         if not present:
@@ -276,6 +285,8 @@ def check_business_markers() -> None:
     platform_storage = (ROOT / 'lib/services/platform_storage.dart').read_text(encoding='utf-8')
     deep_dive = (ROOT / 'lib/features/analytics/deep_dive_engine.dart').read_text(encoding='utf-8')
     report_detail = (ROOT / 'lib/features/reports/report_detail_page.dart').read_text(encoding='utf-8')
+    report_reveal = (ROOT / 'lib/features/reports/report_reveal_page.dart').read_text(encoding='utf-8')
+    finance = (ROOT / 'lib/core/finance_calculations.dart').read_text(encoding='utf-8')
     import_page = (ROOT / 'lib/features/import/statement_import_page.dart').read_text(encoding='utf-8')
     statement_parser = (ROOT / 'lib/features/import/statement_parser.dart').read_text(encoding='utf-8')
     markers = [
@@ -314,10 +325,16 @@ def check_business_markers() -> None:
             '服务', '钱包', '下载账单', '用于个人对账',
             '开具交易流水证明', '附加平台标签', '整批统一标签',
         ))),
-        ('statement refund semantics', 'isRefund' in statement_parser and '退款成功' not in statement_parser and "entry.isRefund" in store),
+        ('statement refund and Alipay income semantics', all(item in statement_parser for item in ('_isAlipayRefund', '_isAlipayInvestmentIncome', "rawDirection == '支出'")) and "entry.isRefund" in store),
         ('statement source analytics', 'sourceIds' in deep_dive and '_sourceDistribution(scoped' in deep_dive and 'sourceData' in store),
         ('same-source refund deduction', 'final reimbursement = <String, int>{};' in deep_dive and 'final refund = <String, int>{};' in deep_dive and 'gross - deducted' in deep_dive),
         ('report refund separation', 'expenseReimbursementAmount' in store and 'refundAmount' in store and '报销/退款扣回' in report_detail),
+        ('canonical financial calculations', all(item in finance for item in ('totalRecovery', 'netExpense', 'cashFlow', 'budgetPace', 'FinancialHealthResult'))),
+        ('safe budget deletion', 'Future<BudgetDeleteImpact> deleteBudget' in store and 'clearBudgetId' in store and 'deleteSettlements' in store),
+        ('ceremonial report reveal', all(item in report_reveal for item in ('开启本期回顾', '本期最终结果', '你的本期关键词', '报告已生成', '保存纪念卡'))),
+        ('Alipay historical direction repair', 'repairAlipayInvestmentIncomeDirections' in store and 'alipayInvestmentIncomeRepairCount' in store),
+        ('import skipped and duplicate counters are disjoint', 'final skipped = preSkippedCount;' in store),
+        ('excluded entries do not consume budgets', store.count('!entry.excludeFromAnalytics') >= 5),
         ('Phosphor icon facade', (ROOT / 'lib/core/qinghe_icons.dart').is_file()),
         ('embedded icon picker', (ROOT / 'lib/widgets/qinghe_icon_picker.dart').is_file()),
         ('launcher icon switching', 'setLauncherIcon' in main_activity and 'activity-alias' in (ROOT / 'android/app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')),
@@ -346,6 +363,7 @@ def check_feature_files() -> None:
         'features/analytics/analytics_detail_page.dart',
         'features/reports/report_composer_page.dart',
         'features/reports/report_detail_page.dart',
+        'features/reports/report_reveal_page.dart',
         'features/reports/reports_page.dart',
         'features/settings/settings_page.dart',
         'features/settings/settings_hubs.dart',
@@ -466,12 +484,16 @@ def check_documentation_consistency() -> None:
         '21_Phosphor内置图标迁移与验收.md',
         '22_导入设置性能与备份优化.md',
         '23_流水筛选分析跳转与纯色视觉重构.md',
+        '24_交互图表刷新与浮动导航修复.md',
+        '25_预算删除报告仪式与计算审计.md',
+        '26_支付宝收入方向修复与样例验收.md',
     ))
     required_terms = [
         '预算模板', '预算结算', 'WidgetUpdater', 'Supabase',
         '主动移除', 'Schema v6', '多钱包', '预算期',
         'education', 'medical', 'clothing', 'investment', 'part_time',
         'gift', 'other_income', 'user_id', 'created_at',
+        '预算安全删除', '实际现金流', '平台退款', '健康分',
     ]
     combined = matrix + audit + field_matrix + detailed
     missing = [term for term in required_terms if term not in combined]
@@ -505,8 +527,21 @@ def check_test_coverage_markers() -> None:
         'statement import records preview skips and undo restores wallet exactly',
         'editing imported entry with copyWith keeps source metadata and balance policy',
         'treats Alipay neutral refund as refund income',
+        'treats Alipay balance-fund yield as investment income',
+        'keeps Alipay balance transfer neutral instead of expense',
+        'explicit Alipay income always remains income',
+        'expense text containing refund wording stays expense',
         'report treats imported platform refund as deduction not ordinary income',
         'source distribution deducts platform refunds in net mode',
+        'keeps excess prior-period refund in actual cash flow',
+        'budget pace uses inclusive natural days and stops after period end',
+        'deleting budget detaches entries and keeps financial history intact',
+        'report preserves excess platform refund as positive cash movement',
+        'cash flow preserves refund above current-period expense',
+        'live analytics, deep dive and report share canonical period totals',
+        'repair only converts Alipay investment yield and preserves wallet',
+        'excluded neutral entries never consume a budget',
+        'import batch keeps skipped and duplicate counters disjoint',
     ]
     missing = [marker for marker in markers if marker not in tests]
     if missing:

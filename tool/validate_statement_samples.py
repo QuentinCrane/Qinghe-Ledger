@@ -179,19 +179,47 @@ def validate_alipay(path: Path) -> dict[str, object]:
     )
     header = rows[header_index]
     records = [dict(zip(header, row)) for row in rows[header_index + 1:] if any(row)]
+    base = anonymized_stats(
+        records,
+        source="alipay",
+        direction="收/支",
+        amount="金额",
+        status="交易状态",
+        category="交易分类",
+    )
+    inferred_investment_income = 0
+    inferred_investment_amount = 0.0
+    neutral_transfer_rows = 0
+    explicit_valid_income = 0
+    for row in records:
+        direction = clean(row.get("收/支", ""))
+        category = clean(row.get("交易分类", ""))
+        description = clean(row.get("商品说明", ""))
+        counterparty = clean(row.get("交易对方", ""))
+        status = clean(row.get("交易状态", ""))
+        invalid = any(word in status for word in ("关闭", "失败", "撤销"))
+        text_value = f"{category}|{counterparty}|{description}"
+        investment_context = any(word in text_value for word in ("投资理财", "余额宝", "货币", "基金"))
+        yield_signal = any(word in text_value for word in (
+            "收益发放", "收益到账", "收益结转", "利息发放", "利息到账", "分红发放", "分红到账"
+        ))
+        if direction == "收入" and not invalid and amount_value(row.get("金额", "")) > 0:
+            explicit_valid_income += 1
+        elif direction not in ("收入", "支出") and investment_context and yield_signal and not invalid:
+            inferred_investment_income += 1
+            inferred_investment_amount += amount_value(row.get("金额", ""))
+        elif direction not in ("收入", "支出") and investment_context:
+            neutral_transfer_rows += 1
     return {
         "kind": "Alipay CSV",
         "encoding": encoding,
         "header_row_1_based": header_index + 1,
         "columns": header,
-        **anonymized_stats(
-            records,
-            source="alipay",
-            direction="收/支",
-            amount="金额",
-            status="交易状态",
-            category="交易分类",
-        ),
+        **base,
+        "explicit_valid_income_rows": explicit_valid_income,
+        "inferred_investment_income_rows": inferred_investment_income,
+        "inferred_investment_income_amount": round(inferred_investment_amount, 2),
+        "neutral_investment_transfer_rows": neutral_transfer_rows,
     }
 
 
@@ -208,6 +236,12 @@ def format_result(result: dict[str, object]) -> str:
         f"原交易已退款/退还行：{result['refunded_original_rows']}",
         f"关闭/失败/撤销状态行：{result['invalid_status_rows']}",
     ])
+    if result.get("kind") == "Alipay CSV":
+        lines.extend([
+            f"原文件明确且有效的收入：{result['explicit_valid_income_rows']} 行",
+            f"由“不计收支”纠正为投资收益：{result['inferred_investment_income_rows']} 行，合计 {result['inferred_investment_income_amount']:.2f} 元",
+            f"继续保留为中性资金划转：{result['neutral_investment_transfer_rows']} 行",
+        ])
     return "\n".join(lines)
 
 

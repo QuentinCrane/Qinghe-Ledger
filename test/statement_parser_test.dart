@@ -245,6 +245,129 @@ void main() {
       expect(result.rows[2].excludeFromAnalytics, isTrue);
     });
 
+    test('treats Alipay balance-fund yield as investment income', () {
+      final result = StatementParser.parse(
+        const StatementFilePayload(
+          fileName: '支付宝交易明细.csv',
+          mimeType: 'text/csv',
+          rows: [
+            ['支付宝交易明细'],
+            [
+              '交易时间',
+              '交易分类',
+              '交易对方',
+              '对方账号',
+              '商品说明',
+              '收/支',
+              '金额',
+              '收/付款方式',
+              '交易状态',
+              '交易订单号',
+              '商家订单号',
+              '备注',
+            ],
+            [
+              '2026-07-23 06:17:00',
+              '投资理财',
+              '余额宝',
+              '',
+              '余额宝-收益发放',
+              '不计收支',
+              '0.12',
+              '余额宝',
+              '交易成功',
+              'ALI-YIELD',
+              '',
+              '',
+            ],
+          ],
+        ),
+      );
+
+      final row = result.rows.single;
+      expect(row.direction, StatementDirection.income);
+      expect(row.isRefund, isFalse);
+      expect(row.excludeFromAnalytics, isFalse);
+      expect(row.suggestedCategoryId, 'investment');
+    });
+
+    test('keeps Alipay balance transfer neutral instead of expense', () {
+      final result = StatementParser.parse(
+        const StatementFilePayload(
+          fileName: '支付宝交易明细.csv',
+          mimeType: 'text/csv',
+          rows: [
+            ['支付宝交易明细'],
+            [
+              '交易时间',
+              '交易分类',
+              '交易对方',
+              '对方账号',
+              '商品说明',
+              '收/支',
+              '金额',
+              '收/付款方式',
+              '交易状态',
+              '交易订单号',
+              '商家订单号',
+              '备注',
+            ],
+            [
+              '2026-07-09 17:55:00',
+              '投资理财',
+              '余额宝',
+              '',
+              '转账收款到余额宝',
+              '不计收支',
+              '1500.00',
+              '账户余额',
+              '交易成功',
+              'ALI-TRANSFER',
+              '',
+              '',
+            ],
+          ],
+        ),
+      );
+
+      final row = result.rows.single;
+      expect(row.direction, StatementDirection.neutral);
+      expect(row.excludeFromAnalytics, isTrue);
+      expect(row.suggestedCategoryId, 'fund_transfer');
+    });
+
+    test('explicit Alipay income always remains income', () {
+      final result = StatementParser.parse(
+        const StatementFilePayload(
+          fileName: '支付宝交易明细.csv',
+          mimeType: 'text/csv',
+          rows: [
+            ['支付宝交易明细'],
+            ['交易时间', '交易分类', '交易对方', '商品说明', '收/支', '金额', '交易状态'],
+            ['2026-07-01 12:30:00', '转账红包', '宁静的海', '转账', '收入', '1500', '交易成功'],
+          ],
+        ),
+      );
+      expect(result.rows.single.direction, StatementDirection.income);
+      expect(result.rows.single.suggestedCategoryId, 'other_income');
+    });
+
+    test('expense text containing refund wording stays expense', () {
+      final result = StatementParser.parse(
+        const StatementFilePayload(
+          fileName: '支付宝交易明细.csv',
+          mimeType: 'text/csv',
+          rows: [
+            ['支付宝交易明细'],
+            ['交易时间', '交易分类', '交易对方', '商品说明', '收/支', '金额', '交易状态'],
+            ['2026-07-01 12:30:00', '购物', '示例商户', '退款保障服务', '支出', '9.90', '交易成功'],
+          ],
+        ),
+      );
+      expect(result.rows.single.direction, StatementDirection.expense);
+      expect(result.rows.single.isRefund, isFalse);
+    });
+
     test('treats Alipay neutral refund as refund income', () {
       final result = StatementParser.parse(
         const StatementFilePayload(

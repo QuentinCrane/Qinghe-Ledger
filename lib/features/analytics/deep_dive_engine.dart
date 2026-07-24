@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../core/finance_calculations.dart';
 import '../../models/entities.dart';
 import 'analytics_engine.dart';
 
@@ -204,7 +205,10 @@ class DeepDiveSnapshot {
   final List<BudgetRiskItem> budgetRisks;
   final List<DataQualitySignal> dataQuality;
 
-  double get savingsRate => income <= 0 ? 0 : cashFlow / income;
+  double get savingsRate => FinancialCalculations.savingsRate(
+        income: income,
+        cashFlow: cashFlow,
+      );
 
   int get transactionCount => entries.length;
 
@@ -230,34 +234,20 @@ abstract final class DeepDiveEngine {
     final expenseEntries = scoped
         .where((entry) => entry.type == EntryType.expense)
         .toList(growable: false);
-    final grossExpense = expenseEntries.fold<int>(
-      0,
-      (sum, entry) => sum + entry.amount,
-    );
-    final refundAmount = scoped
-        .where((entry) => entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
-    final reimbursed = expenseEntries.fold<int>(
-          0,
-          (sum, entry) => sum + entry.reimbursedAmount,
-        ) +
-        refundAmount;
-    final netExpense = max(
-      0,
-      expenseEntries.fold<int>(
-            0,
-            (sum, entry) => sum + entry.budgetImpact,
-          ) -
-          refundAmount,
-    );
-    final income = scoped
-        .where((entry) => entry.type == EntryType.income && !entry.isRefund)
-        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    final totals = FinancialCalculations.periodTotals(scoped);
+    final grossExpense = totals.grossExpense;
+    final reimbursed = totals.totalRecovery;
+    final netExpense = totals.netExpense;
+    final income = totals.ordinaryIncome;
     final expenseValues = expenseEntries
         .map((entry) => _expenseAmount(entry, filter.useNetExpense))
         .where((amount) => amount > 0)
         .toList(growable: false);
     final days = _calendarDays(filter.start, filter.end);
+    final dailyExpenseValues = _dailyExpenseValues(
+      filter: filter,
+      entries: scoped,
+    );
 
     return DeepDiveSnapshot(
       filter: filter,
@@ -266,11 +256,12 @@ abstract final class DeepDiveEngine {
       reimbursed: reimbursed,
       netExpense: netExpense,
       income: income,
-      cashFlow: income - (filter.useNetExpense ? netExpense : grossExpense),
+      cashFlow: totals.cashFlow,
       averageDailyExpense:
-          (filter.useNetExpense ? netExpense : grossExpense) ~/ max(1, days),
+          ((filter.useNetExpense ? netExpense : grossExpense) / max(1, days))
+              .round(),
       medianExpense: _median(expenseValues),
-      volatility: _coefficientOfVariation(expenseValues),
+      volatility: _coefficientOfVariation(dailyExpenseValues),
       series: _buildSeries(filter, scoped),
       weekdays: _weekdayDistribution(expenseEntries, filter.useNetExpense),
       dayParts: _dayPartDistribution(expenseEntries, filter.useNetExpense),
@@ -307,29 +298,34 @@ abstract final class DeepDiveEngine {
       net ? entry.budgetImpact : entry.amount;
 
   static int _calendarDays(DateTime start, DateTime end) =>
-      DateTime(end.year, end.month, end.day)
-              .difference(DateTime(start.year, start.month, start.day))
-              .inDays +
-          1;
+      FinancialCalculations.calendarDays(start, end);
 
-  static int _median(List<int> raw) {
-    if (raw.isEmpty) return 0;
-    final values = [...raw]..sort();
-    final middle = values.length ~/ 2;
-    if (values.length.isOdd) return values[middle];
-    return ((values[middle - 1] + values[middle]) / 2).round();
-  }
+  static int _median(List<int> raw) => FinancialCalculations.median(raw);
 
-  static double _coefficientOfVariation(List<int> values) {
-    if (values.length < 2) return 0;
-    final mean = values.reduce((left, right) => left + right) / values.length;
-    if (mean <= 0) return 0;
-    var sum = 0.0;
-    for (final value in values) {
-      final delta = value - mean;
-      sum += delta * delta;
+  static double _coefficientOfVariation(List<int> values) =>
+      FinancialCalculations.coefficientOfVariation(values);
+
+  static List<int> _dailyExpenseValues({
+    required DeepDiveFilter filter,
+    required List<LedgerEntry> entries,
+  }) {
+    final days = _calendarDays(filter.start, filter.end);
+    final values = List<int>.filled(max(0, days), 0);
+    if (values.isEmpty) return values;
+    for (final entry in entries) {
+      final index = DateTime(entry.date.year, entry.date.month, entry.date.day)
+          .difference(
+            DateTime(filter.start.year, filter.start.month, filter.start.day),
+          )
+          .inDays;
+      if (index < 0 || index >= values.length) continue;
+      if (entry.type == EntryType.expense) {
+        values[index] += _expenseAmount(entry, filter.useNetExpense);
+      } else if (filter.useNetExpense && entry.isRefund) {
+        values[index] = max(0, values[index] - entry.amount);
+      }
     }
-    return sqrt(sum / values.length) / mean;
+    return values;
   }
 
   static List<AnalyticsSeriesPoint> _buildSeries(
@@ -733,11 +729,6 @@ abstract final class DeepDiveEngine {
         continue;
       }
       final effectiveEnd = budget.end.isBefore(asOf) ? budget.end : asOf;
-      final totalDays = max(1, budget.end.difference(budget.start).inDays + 1);
-      final elapsedDays = max(
-        1,
-        effectiveEnd.difference(budget.start).inDays + 1,
-      );
       final itemIds = budgetItems
           .where((item) => item.budgetId == budget.id)
           .map((item) => item.id)
@@ -746,21 +737,25 @@ abstract final class DeepDiveEngine {
           .where(
             (entry) =>
                 entry.type == EntryType.expense &&
+                !entry.excludeFromAnalytics &&
                 !entry.date.isBefore(budget.start) &&
                 !entry.date.isAfter(effectiveEnd) &&
                 (entry.budgetId == budget.id ||
                     itemIds.contains(entry.budgetItemId)),
           )
           .fold<int>(0, (sum, entry) => sum + entry.budgetImpact);
-      final forecast = elapsedDays <= 0
-          ? spent
-          : (spent / elapsedDays * totalDays).round();
+      final pace = FinancialCalculations.budgetPace(
+        spent: spent,
+        start: budget.start,
+        end: budget.end,
+        asOf: effectiveEnd,
+      );
       result.add(
         BudgetRiskItem(
           budget: budget,
           spent: spent,
-          forecast: forecast,
-          elapsedRatio: (elapsedDays / totalDays).clamp(0.0, 1.0),
+          forecast: pace.forecast,
+          elapsedRatio: pace.elapsedRatio,
         ),
       );
     }

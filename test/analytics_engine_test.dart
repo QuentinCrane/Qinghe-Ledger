@@ -118,8 +118,8 @@ void main() {
       expect(snapshot.series, hasLength(31));
       expect(snapshot.heatmap, hasLength(31));
       expect(snapshot.categories.first.name, '餐饮');
-      expect(snapshot.categories.first.amount, 10000);
-      expect(snapshot.categories.first.share, closeTo(2 / 3, .0001));
+      expect(snapshot.categories.first.amount, 7000);
+      expect(snapshot.categories.first.share, closeTo(7 / 12, .0001));
       expect(snapshot.expenseComparison.previous, 5000);
       expect(snapshot.budgets.single.spent, 12000);
       expect(snapshot.budgets.single.forecast, 24800);

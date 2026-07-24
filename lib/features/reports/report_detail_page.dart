@@ -103,6 +103,13 @@ class ReportDetailPage extends StatelessWidget {
             report: report,
             showHealthScore: store.showHealthScore,
           ),
+          const SizedBox(height: 12),
+          _ReportHighlights(
+            report: report,
+            persona: persona,
+            topCategory: topCategory,
+            peakDay: peakDay,
+          ),
           if (note.isNotEmpty) ...[
             const SectionHeader('复盘备注'),
             GlassPanel(
@@ -207,7 +214,28 @@ class ReportDetailPage extends StatelessWidget {
             ),
           ],
           if (enabled('category')) ...[
-            const SectionHeader('分类结构'),
+            SectionHeader(
+              refundAmount > 0 ? '分类净消耗' : '分类结构',
+            ),
+            if (refundAmount > 0) ...[
+              GlassPanel(
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(QingheIcons.info, size: 19),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '分类金额已扣除应用内报销。平台退款 ${moneyText(refundAmount)} 无法可靠归属到原消费分类，因此在总净支出中单独扣回，不按比例分摊。',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (categories.isEmpty)
               const GlassPanel(child: Center(child: Text('报告区间暂无分类支出')))
             else ...[
@@ -477,6 +505,18 @@ class _ReportCover extends StatelessWidget {
                   style: TextStyle(color: color, fontWeight: FontWeight.w900),
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  '已封存',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
               const Spacer(),
               if (showHealthScore)
                 _HealthBadge(score: report.healthScore),
@@ -492,6 +532,11 @@ class _ReportCover extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text('${_date(report.start)} 至 ${_date(report.end)}'),
+          const SizedBox(height: 7),
+          Text(
+            '${_reportCode(report)} · ${_dateTime(report.generatedAt)} 生成',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
           const SizedBox(height: 18),
           Text(
             positive ? '区间净现金流' : '区间现金流缺口',
@@ -505,6 +550,82 @@ class _ReportCover extends StatelessWidget {
                 ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ReportHighlights extends StatelessWidget {
+  const _ReportHighlights({
+    required this.report,
+    required this.persona,
+    required this.topCategory,
+    required this.peakDay,
+  });
+
+  final ReportSnapshot report;
+  final String? persona;
+  final List<dynamic> topCategory;
+  final List<dynamic> peakDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <({IconData icon, String label, String value})>[
+      (
+        icon: QingheIcons.sparkle,
+        label: '本期画像',
+        value: persona ?? '财务记录者',
+      ),
+      (
+        icon: QingheIcons.category,
+        label: '主要分类',
+        value: topCategory.length >= 2
+            ? '${topCategory.first} · ${moneyText((topCategory[1] as num?)?.toInt() ?? 0)}'
+            : '暂无明显集中分类',
+      ),
+      (
+        icon: QingheIcons.calendar,
+        label: '峰值日期',
+        value: peakDay.length >= 2
+            ? '${peakDay.first} · ${moneyText((peakDay[1] as num?)?.toInt() ?? 0)}'
+            : '暂无明显峰值',
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: items.map((item) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                Icon(item.icon, size: 19),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 66,
+                  child: Text(
+                    item.label,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    item.value,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -847,6 +968,14 @@ String _signedMoney(int value) => value > 0
     : value < 0
         ? '-${moneyText(value.abs())}'
         : moneyText(0);
+
+String _reportCode(ReportSnapshot report) {
+  final date = report.generatedAt;
+  final suffix = report.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+  final short = suffix.length <= 5 ? suffix : suffix.substring(suffix.length - 5);
+  return 'QH-${date.year}${date.month.toString().padLeft(2, '0')}'
+      '${date.day.toString().padLeft(2, '0')}-$short';
+}
 
 String _date(DateTime value) =>
     '${value.year}-${value.month.toString().padLeft(2, '0')}-'

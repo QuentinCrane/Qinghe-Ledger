@@ -117,6 +117,19 @@ class DataHealthPage extends StatelessWidget {
                       : () => _removeDuplicates(context),
                 ),
                 ListTile(
+                  leading: const Icon(QingheIcons.income),
+                  title: const Text('修复支付宝投资收益方向'),
+                  subtitle: Text(
+                    audit.alipayIncomeDirectionCandidates == 0
+                        ? '未发现需要修复的旧版支付宝收益记录'
+                        : '发现 ${audit.alipayIncomeDirectionCandidates} 条可能被保存为支出的余额宝/基金收益',
+                  ),
+                  trailing: const Icon(QingheIcons.chevron_right_rounded),
+                  onTap: audit.alipayIncomeDirectionCandidates == 0
+                      ? null
+                      : () => _repairAlipayIncomeDirection(context),
+                ),
+                ListTile(
                   leading: const Icon(QingheIcons.file_upload_outlined),
                   title: const Text('立即导出完整备份'),
                   subtitle: const Text('维护前建议先保存一份 .qinghe 完整备份'),
@@ -222,6 +235,40 @@ class DataHealthPage extends StatelessWidget {
     }
   }
 
+  Future<void> _repairAlipayIncomeDirection(
+    BuildContext context,
+  ) async {
+    final store = LedgerScope.read(context);
+    final count = store.alipayInvestmentIncomeRepairCount;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('修复支付宝收益方向？'),
+        content: Text(
+          '将把 $count 条旧版导入中被标成“不计收支/支出”的余额宝或货币基金收益改为投资收入。'
+          '账户互转、自动转入和退款不会被修改；钱包余额也不会变化。建议先导出备份。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认修复'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final repaired = await store.repairAlipayInvestmentIncomeDirections();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已修复 $repaired 条支付宝投资收益流水')),
+      );
+    }
+  }
+
   Future<void> _export(BuildContext context) async {
     try {
       final exported = await LedgerScope.read(context).exportToFile();
@@ -250,6 +297,7 @@ class DataHealthAudit {
     required this.backupBytes,
     required this.checks,
     required this.exactDuplicates,
+    required this.alipayIncomeDirectionCandidates,
     required this.firstEntryDate,
     required this.lastEntryDate,
     required this.coverageDays,
@@ -264,6 +312,7 @@ class DataHealthAudit {
   final int backupBytes;
   final List<DataCheck> checks;
   final int exactDuplicates;
+  final int alipayIncomeDirectionCandidates;
   final DateTime? firstEntryDate;
   final DateTime? lastEntryDate;
   final int coverageDays;
@@ -339,6 +388,8 @@ class DataHealthAudit {
       reportCount: store.reports.length,
       backupBytes: utf8.encode(store.exportJson()).length,
       exactDuplicates: duplicateCount,
+      alipayIncomeDirectionCandidates:
+          store.alipayInvestmentIncomeRepairCount,
       firstEntryDate: first,
       lastEntryDate: last,
       coverageDays: coverage,
@@ -373,6 +424,11 @@ class DataHealthAudit {
           title: '完全重复流水',
           count: duplicateCount,
           detail: '关键字段完全一致，可能由重复导入或重复点击产生。',
+        ),
+        DataCheck(
+          title: '支付宝收益方向待修复',
+          count: store.alipayInvestmentIncomeRepairCount,
+          detail: '旧版导入可能把支付宝标为“不计收支”的余额宝收益显示成支出。',
         ),
         DataCheck(
           title: '未来日期流水',

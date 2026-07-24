@@ -18,7 +18,7 @@ class TransactionsPage extends StatefulWidget {
 
 class _TransactionsPageState extends State<TransactionsPage> {
   final searchController = TextEditingController();
-  EntryType? typeFilter;
+  String typeFilter = 'all';
   String sourceFilter = 'all';
   int? minimumAmount;
   int? maximumAmount;
@@ -41,7 +41,16 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final query = searchController.text.trim().toLowerCase();
     final entries = store.entries.where((entry) {
       final inMonth = !entry.date.isBefore(start) && !entry.date.isAfter(end);
-      final matchesType = typeFilter == null || entry.type == typeFilter;
+      final matchesType = switch (typeFilter) {
+        'expense' =>
+          entry.type == EntryType.expense && !entry.excludeFromAnalytics,
+        'income' => entry.type == EntryType.income &&
+            !entry.isRefund &&
+            !entry.excludeFromAnalytics,
+        'refund' => entry.isRefund && !entry.excludeFromAnalytics,
+        'neutral' => entry.excludeFromAnalytics,
+        _ => true,
+      };
       final matchesSource =
           sourceFilter == 'all' || entry.source == sourceFilter;
       final matchesMinimum =
@@ -166,11 +175,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
                         icon: QingheIcons.transfer,
                         label: '类型',
                         value: switch (typeFilter) {
-                          EntryType.expense => '支出',
-                          EntryType.income => '收入',
-                          null => '全部',
+                          'expense' => '支出',
+                          'income' => '收入',
+                          'refund' => '退款',
+                          'neutral' => '不计收支',
+                          _ => '全部',
                         },
-                        active: typeFilter != null,
+                        active: typeFilter != 'all',
                         onTap: () => _showTypeFilter(context),
                       ),
                       _FilterLauncher(
@@ -268,7 +279,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   }
 
   bool get _hasFilters =>
-      typeFilter != null ||
+      typeFilter != 'all' ||
       sourceFilter != 'all' ||
       minimumAmount != null ||
       maximumAmount != null ||
@@ -277,7 +288,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   void _clearFilters() {
     setState(() {
-      typeFilter = null;
+      typeFilter = 'all';
       sourceFilter = 'all';
       minimumAmount = null;
       maximumAmount = null;
@@ -313,18 +324,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
   }
 
   Future<void> _showTypeFilter(BuildContext context) async {
-    final selected = switch (typeFilter) {
-      EntryType.expense => 'expense',
-      EntryType.income => 'income',
-      null => 'all',
-    };
     final value = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => _SimpleFilterSheet<String>(
         title: '筛选收支类型',
-        selected: selected,
+        selected: typeFilter,
         items: const [
           _FilterOption(value: 'all', label: '全部类型', icon: QingheIcons.list),
           _FilterOption(
@@ -334,20 +340,24 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ),
           _FilterOption(
             value: 'income',
-            label: '收入与退款',
+            label: '普通收入',
             icon: QingheIcons.income,
+          ),
+          _FilterOption(
+            value: 'refund',
+            label: '退款入账',
+            icon: QingheIcons.undo,
+          ),
+          _FilterOption(
+            value: 'neutral',
+            label: '不计收支 / 资金划转',
+            icon: QingheIcons.transfer,
           ),
         ],
       ),
     );
     if (value == null || !mounted) return;
-    setState(() {
-      typeFilter = switch (value) {
-        'expense' => EntryType.expense,
-        'income' => EntryType.income,
-        _ => null,
-      };
-    });
+    setState(() => typeFilter = value);
   }
 
   Future<void> _showSourceFilter(BuildContext context) async {

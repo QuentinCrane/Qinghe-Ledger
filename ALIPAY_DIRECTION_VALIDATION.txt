@@ -1,0 +1,22 @@
+Alipay direction validation (anonymized)
+========================================
+Sample encoding: GB18030
+Header row: 24
+Detail rows: 436
+Raw direction counts: expense=233, income=7, neutral=196
+Invalid/closed/failed/revoked rows: 12
+Explicit valid ordinary income: 6
+Neutral rows inferred as investment income: 176
+Inferred investment income total: CNY 12.75
+Neutral investment transfers kept neutral: 6
+Refund rows: 10
+Zero-amount rows: 111
+
+Classification result:
+- explicit income -> ordinary income
+- explicit expense -> expense
+- refund category/success status -> refund recovery
+- balance-fund yield/interest/dividend -> investment income
+- auto transfer/account transfer/fund switch -> neutral
+
+Privacy: no counterparty, account, order id, item description or note is included.

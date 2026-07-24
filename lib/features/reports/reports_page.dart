@@ -10,6 +10,7 @@ import '../analytics/analytics_charts.dart';
 import '../budgets/budget_settlement_page.dart';
 import 'report_composer_page.dart';
 import 'report_detail_page.dart';
+import 'report_reveal_page.dart';
 
 enum _ReportFilter { all, month, quarter, year, custom }
 
@@ -170,7 +171,7 @@ class _ReportsPageState extends State<ReportsPage> {
     if (report != null && context.mounted) {
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => ReportDetailPage(report: report)),
+        MaterialPageRoute(builder: (_) => ReportRevealPage(report: report)),
       );
     }
   }

@@ -855,6 +855,55 @@ void main() {
     expect(restored.walletById(wallet.id)!.balance, 0);
   });
 
+
+  test('import batch keeps skipped and duplicate counters disjoint', () async {
+    final wallet = store.wallets.first;
+    final existing = LedgerEntry(
+      id: 'existing-import',
+      walletId: wallet.id,
+      amount: 1800,
+      description: '重复候选',
+      date: DateTime(2026, 7, 20),
+      createdAt: DateTime(2026, 7, 20),
+      type: EntryType.expense,
+      categoryId: 'shopping',
+      source: 'alipay',
+      externalId: 'duplicate-order',
+      affectsBalance: false,
+    );
+    await store.addEntry(existing);
+    final batch = ImportBatch(
+      id: 'duplicate-batch',
+      source: 'alipay',
+      fileName: '支付宝交易明细.csv',
+      importedAt: DateTime(2026, 7, 23),
+      walletId: wallet.id,
+      importedCount: 0,
+      skippedCount: 0,
+      duplicateCount: 0,
+      expenseAmount: 0,
+      incomeAmount: 0,
+      refundAmount: 0,
+      affectsBalance: false,
+      tags: const ['支付宝'],
+      startDate: null,
+      endDate: null,
+    );
+
+    final result = await store.importStatementBatch(
+      batch: batch,
+      candidates: [existing.copyWith(description: '仍是同一订单')],
+      preSkippedCount: 3,
+      preDuplicateCount: 1,
+    );
+
+    expect(result.importedCount, 0);
+    expect(result.skippedCount, 3);
+    expect(result.duplicateCount, 2);
+    expect(store.importBatches.first.skippedCount, 3);
+    expect(store.importBatches.first.duplicateCount, 2);
+  });
+
   test('editing imported entry with copyWith keeps source metadata and balance policy', () async {
     final imported = LedgerEntry(
       id: 'alipay-entry',
@@ -974,6 +1023,261 @@ void main() {
     expect(refreshed, isTrue);
     expect(store.wallets.first.name, '刷新后的钱包');
     expect(store.wallets.first.icon, 'bank');
+  });
+
+
+
+  test('excluded neutral entries never consume a budget', () async {
+    final budget = Budget(
+      id: 'neutral-budget',
+      name: '中性流水预算',
+      totalAmount: 100000,
+      start: DateTime(2026, 7, 1),
+      end: DateTime(2026, 7, 31, 23, 59, 59),
+      status: BudgetStatus.active,
+      createdAt: DateTime(2026, 7, 1),
+    );
+    await store.addBudget(budget);
+    await store.addEntry(
+      LedgerEntry(
+        id: 'neutral-budget-entry',
+        walletId: store.wallets.first.id,
+        amount: 50000,
+        description: '余额宝账户互转',
+        date: DateTime(2026, 7, 8),
+        createdAt: DateTime(2026, 7, 8),
+        type: EntryType.expense,
+        categoryId: 'fund_transfer',
+        budgetId: budget.id,
+        source: 'alipay',
+        affectsBalance: false,
+        excludeFromAnalytics: true,
+      ),
+    );
+
+    expect(store.spentForBudget(budget.id), 0);
+    final settlement = await store.settleBudget(budget.id);
+    expect(settlement.grossExpense, 0);
+    expect(settlement.netSpent, 0);
+    expect(settlement.transactionCount, 0);
+  });
+
+  test('deleting budget detaches entries and keeps financial history intact', () async {
+    final wallet = store.wallets.first;
+    final budget = Budget(
+      id: 'delete-budget',
+      name: '待删除预算',
+      totalAmount: 50000,
+      start: DateTime(2026, 7, 1),
+      end: DateTime(2026, 7, 31, 23, 59, 59),
+      status: BudgetStatus.active,
+      createdAt: DateTime(2026, 7, 1),
+    );
+    final item = BudgetItem(
+      id: 'delete-item',
+      budgetId: budget.id,
+      name: '餐饮',
+      amount: 20000,
+      categoryId: 'food',
+      icon: 'restaurant',
+      color: 0xFF67B99A,
+    );
+    await store.addBudget(budget);
+    await store.addBudgetItem(item);
+    await store.addEntry(
+      LedgerEntry(
+        id: 'linked-entry',
+        walletId: wallet.id,
+        amount: 3000,
+        description: '关联流水',
+        date: DateTime(2026, 7, 5),
+        createdAt: DateTime(2026, 7, 5),
+        type: EntryType.expense,
+        categoryId: 'food',
+        budgetId: budget.id,
+        budgetItemId: item.id,
+      ),
+    );
+    final balanceBeforeDelete = store.walletById(wallet.id)!.balance;
+    final settlement = await store.settleBudget(budget.id, note: '保留档案');
+
+    final impact = await store.deleteBudget(budget.id);
+
+    expect(impact.itemCount, 1);
+    expect(impact.linkedEntryCount, 1);
+    expect(impact.settlementCount, 1);
+    expect(store.budgetById(budget.id), isNull);
+    expect(store.budgetItems.where((value) => value.budgetId == budget.id), isEmpty);
+    expect(store.entries.singleWhere((entry) => entry.id == 'linked-entry').budgetId, isNull);
+    expect(store.entries.singleWhere((entry) => entry.id == 'linked-entry').budgetItemId, isNull);
+    expect(store.walletById(wallet.id)!.balance, balanceBeforeDelete);
+    expect(store.budgetSettlements.map((value) => value.id), contains(settlement.id));
+  });
+
+  test('budget deletion can also remove frozen settlement snapshots', () async {
+    final budget = Budget(
+      id: 'delete-all-budget',
+      name: '连档案删除',
+      totalAmount: 10000,
+      start: DateTime(2026, 6, 1),
+      end: DateTime(2026, 6, 30, 23, 59, 59),
+      status: BudgetStatus.active,
+      createdAt: DateTime(2026, 6, 1),
+    );
+    await store.addBudget(budget);
+    await store.settleBudget(budget.id);
+
+    await store.deleteBudget(budget.id, deleteSettlements: true);
+
+    expect(store.budgetById(budget.id), isNull);
+    expect(
+      store.budgetSettlements.where((value) => value.budgetId == budget.id),
+      isEmpty,
+    );
+  });
+
+
+  test('repair only converts Alipay investment yield and preserves wallet', () async {
+    final wallet = store.wallets.first;
+    final originalBalance = wallet.balance;
+    final batch = ImportBatch(
+      id: 'legacy-alipay-batch',
+      source: 'alipay',
+      fileName: '支付宝交易明细.csv',
+      importedAt: DateTime(2026, 7, 23),
+      walletId: wallet.id,
+      importedCount: 2,
+      skippedCount: 0,
+      duplicateCount: 0,
+      expenseAmount: 0,
+      incomeAmount: 0,
+      refundAmount: 0,
+      affectsBalance: false,
+      tags: const ['支付宝', '外部账单'],
+      startDate: DateTime(2026, 7, 1),
+      endDate: DateTime(2026, 7, 2),
+    );
+    final legacyYield = LedgerEntry(
+      id: 'legacy-alipay-yield',
+      walletId: wallet.id,
+      amount: 12,
+      description: '余额宝',
+      date: DateTime(2026, 7, 1),
+      createdAt: DateTime(2026, 7, 23),
+      type: EntryType.expense,
+      categoryId: 'investment',
+      tags: const ['支付宝', '不计收支'],
+      source: 'alipay',
+      externalId: 'yield-1',
+      counterparty: '余额宝',
+      originalCategory: '投资理财',
+      paymentMethod: '余额宝',
+      transactionStatus: '交易成功',
+      rawNote: '原商品:余额宝-收益发放',
+      importBatchId: batch.id,
+      affectsBalance: false,
+      excludeFromAnalytics: true,
+    );
+    final transfer = LedgerEntry(
+      id: 'legacy-alipay-transfer',
+      walletId: wallet.id,
+      amount: 150000,
+      description: '余额宝',
+      date: DateTime(2026, 7, 2),
+      createdAt: DateTime(2026, 7, 23),
+      type: EntryType.expense,
+      categoryId: 'fund_transfer',
+      tags: const ['支付宝', '不计收支'],
+      source: 'alipay',
+      externalId: 'transfer-1',
+      counterparty: '余额宝',
+      originalCategory: '投资理财',
+      paymentMethod: '账户余额',
+      transactionStatus: '交易成功',
+      rawNote: '原商品:转账收款到余额宝',
+      importBatchId: batch.id,
+      affectsBalance: false,
+      excludeFromAnalytics: true,
+    );
+
+    await store.importStatementBatch(
+      batch: batch,
+      candidates: [legacyYield, transfer],
+      keepDuplicates: true,
+    );
+    expect(store.alipayInvestmentIncomeRepairCount, 1);
+
+    final repaired = await store.repairAlipayInvestmentIncomeDirections();
+
+    expect(repaired, 1);
+    final yield = store.entries.singleWhere((entry) => entry.id == legacyYield.id);
+    final untouchedTransfer =
+        store.entries.singleWhere((entry) => entry.id == transfer.id);
+    expect(yield.type, EntryType.income);
+    expect(yield.categoryId, 'investment');
+    expect(yield.excludeFromAnalytics, isFalse);
+    expect(yield.tags, contains('投资收益'));
+    expect(yield.tags, isNot(contains('不计收支')));
+    expect(untouchedTransfer.type, EntryType.expense);
+    expect(untouchedTransfer.excludeFromAnalytics, isTrue);
+    expect(store.walletById(wallet.id)!.balance, originalBalance);
+    expect(store.importBatches.single.incomeAmount, 12);
+    expect(store.importBatches.single.expenseAmount, 0);
+  });
+
+  test('report preserves excess platform refund as positive cash movement', () async {
+    final wallet = store.wallets.first;
+    await store.addEntry(
+      LedgerEntry(
+        id: 'small-current-expense',
+        walletId: wallet.id,
+        amount: 2000,
+        description: '本期消费',
+        date: DateTime(2026, 6, 3),
+        createdAt: DateTime(2026, 6, 3),
+        type: EntryType.expense,
+        categoryId: 'shopping',
+      ),
+    );
+    await store.addEntry(
+      LedgerEntry(
+        id: 'large-old-refund',
+        walletId: wallet.id,
+        amount: 5000,
+        description: '上期消费退款',
+        date: DateTime(2026, 6, 4),
+        createdAt: DateTime(2026, 6, 4),
+        type: EntryType.income,
+        categoryId: 'refund',
+        source: 'wechat',
+        isRefund: true,
+      ),
+    );
+    await store.addEntry(
+      LedgerEntry(
+        id: 'small-income',
+        walletId: wallet.id,
+        amount: 1000,
+        description: '普通收入',
+        date: DateTime(2026, 6, 5),
+        createdAt: DateTime(2026, 6, 5),
+        type: EntryType.income,
+        categoryId: 'part_time',
+      ),
+    );
+
+    final report = await store.createReport(
+      DateTime(2026, 6, 1),
+      DateTime(2026, 6, 30, 23, 59, 59, 999),
+      '退款现金流审计',
+    );
+
+    expect(report.totalExpense, 2000);
+    expect(report.totalIncome, 1000);
+    expect(report.reimbursedAmount, 5000);
+    expect(report.netExpense, 0);
+    expect(report.cashFlow, 4000);
+    expect(report.savingsRate, 1);
   });
 
 }

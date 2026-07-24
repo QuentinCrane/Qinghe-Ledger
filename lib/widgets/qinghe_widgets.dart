@@ -274,11 +274,13 @@ class MoneyText extends StatelessWidget {
     super.key,
     this.style,
     this.signed = false,
+    this.size,
   });
 
   final int cents;
   final TextStyle? style;
   final bool signed;
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +289,7 @@ class MoneyText extends StatelessWidget {
         Theme.of(context).textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w800,
           fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: size,
         );
     return AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -387,8 +390,14 @@ class EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final income = entry.type == EntryType.income;
-    final color = income ? QingheColors.income : QingheColors.danger;
+    final neutral = entry.excludeFromAnalytics;
+    final income = entry.type == EntryType.income && !neutral;
+    final refund = entry.isRefund && !neutral;
+    final color = neutral
+        ? Theme.of(context).colorScheme.outline
+        : income
+            ? QingheColors.income
+            : QingheColors.danger;
     final reimbursementRemaining =
         (entry.reimbursementExpected - entry.reimbursedAmount).clamp(0, 1 << 62);
     final reimbursementLabel = entry.reimbursementExpected > 0
@@ -438,7 +447,13 @@ class EntryTile extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: .12),
           child: Icon(
-            income ? QingheIcons.income : QingheIcons.arrow_upward_rounded,
+            neutral
+                ? QingheIcons.transfer
+                : refund
+                    ? QingheIcons.undo
+                    : income
+                        ? QingheIcons.income
+                        : QingheIcons.arrow_upward_rounded,
             color: color,
           ),
         ),
@@ -450,11 +465,12 @@ class EntryTile extends StatelessWidget {
           '$categoryName · $walletName · '
           '${entry.date.month}/${entry.date.day}'
           '${sourceLabel == null ? '' : ' · $sourceLabel'}'
+          '${neutral ? ' · 不计收支' : ''}'
           '$reimbursementLabel',
         ),
         trailing: MoneyText(
-          income ? entry.amount : -entry.amount,
-          signed: true,
+          neutral ? entry.amount : (income ? entry.amount : -entry.amount),
+          signed: !neutral,
           style: TextStyle(fontWeight: FontWeight.w800, color: color),
         ),
       ),

@@ -478,6 +478,36 @@ class ImportBatch {
   final DateTime? endDate;
   final String note;
 
+  ImportBatch copyWith({
+    int? importedCount,
+    int? skippedCount,
+    int? duplicateCount,
+    int? expenseAmount,
+    int? incomeAmount,
+    int? refundAmount,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return ImportBatch(
+      id: id,
+      source: source,
+      fileName: fileName,
+      importedAt: importedAt,
+      walletId: walletId,
+      importedCount: importedCount ?? this.importedCount,
+      skippedCount: skippedCount ?? this.skippedCount,
+      duplicateCount: duplicateCount ?? this.duplicateCount,
+      expenseAmount: expenseAmount ?? this.expenseAmount,
+      incomeAmount: incomeAmount ?? this.incomeAmount,
+      refundAmount: refundAmount ?? this.refundAmount,
+      affectsBalance: affectsBalance,
+      tags: tags,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      note: note,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'source': source,
@@ -1126,7 +1156,7 @@ class Goal {
 }
 
 class ReportSnapshot {
-  const ReportSnapshot({
+  ReportSnapshot({
     required this.id,
     required this.title,
     required this.start,
@@ -1145,12 +1175,26 @@ class ReportSnapshot {
     this.period,
     this.reportType,
   })  : reimbursedAmount = reimbursedAmount ?? 0,
-        netExpense = netExpense ?? totalExpense,
-        cashFlow = cashFlow ?? (totalIncome - totalExpense),
+        netExpense = netExpense ??
+            max(0, totalExpense - (reimbursedAmount ?? 0)),
+        cashFlow = cashFlow ??
+            (totalIncome + (reimbursedAmount ?? 0) - totalExpense),
         savingsRate = savingsRate ??
-            (totalIncome == 0
-                ? 0
-                : (totalIncome - totalExpense) / totalIncome);
+            (totalIncome <= 0
+                ? ((cashFlow ??
+                            (totalIncome +
+                                (reimbursedAmount ?? 0) -
+                                totalExpense)) >
+                        0
+                    ? 1
+                    : 0)
+                : ((cashFlow ??
+                            (totalIncome +
+                                (reimbursedAmount ?? 0) -
+                                totalExpense)) /
+                        totalIncome)
+                    .clamp(-9.99, 1.0)
+                    .toDouble());
 
   final String id;
   final String title;
@@ -1169,7 +1213,8 @@ class ReportSnapshot {
   /// Budget/accounting expense after reimbursement and refund deduction.
   final int netExpense;
 
-  /// Income minus net expense.
+  /// Actual cash movement: ordinary income + recoveries - gross expense.
+  /// It may stay positive when prior-period refunds exceed current spending.
   final int cashFlow;
   final double savingsRate;
   final int transactionCount;
@@ -1270,7 +1315,7 @@ class ReportSnapshot {
       netExpense: net,
       cashFlow: stats.containsKey('cashFlow')
           ? moneyFromStoredValue(stats['cashFlow'])
-          : income - net,
+          : income + reimbursed - gross,
       savingsRate: (stats['savingsRate'] as num?)?.toDouble(),
       transactionCount: (stats['transactionCount'] as num?)?.toInt() ?? 0,
       healthScore:

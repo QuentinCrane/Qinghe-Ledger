@@ -230,7 +230,7 @@ void main() {
         budgetItems: const [],
       );
       expect(netSnapshot.netExpense, 7000);
-      expect(netSnapshot.averageDailyExpense, 225);
+      expect(netSnapshot.averageDailyExpense, 226);
       expect(netSnapshot.sources.single.amount, 7000);
       expect(netSnapshot.sources.single.count, 2);
       expect(netSnapshot.sources.single.subtitle, contains('扣回'));
@@ -248,7 +248,7 @@ void main() {
         budgetItems: const [],
       );
       expect(grossSnapshot.sources.single.amount, 10000);
-      expect(grossSnapshot.averageDailyExpense, 322);
+      expect(grossSnapshot.averageDailyExpense, 323);
     });
 
     test('long custom range uses monthly trend buckets', () {
@@ -265,6 +265,61 @@ void main() {
       );
 
       expect(snapshot.series.map((point) => point.label), ['1月', '2月', '3月']);
+    });
+
+
+    test('cash flow preserves refund above current-period expense', () {
+      final snapshot = DeepDiveEngine.build(
+        filter: DeepDiveFilter(
+          start: DateTime(2026, 7, 1),
+          end: DateTime(2026, 7, 31, 23, 59, 59),
+        ),
+        entries: [
+          LedgerEntry(
+            id: 'expense',
+            walletId: 'wallet',
+            amount: 2000,
+            description: '本期消费',
+            date: DateTime(2026, 7, 2),
+            createdAt: DateTime(2026, 7, 2),
+            type: EntryType.expense,
+            categoryId: 'shopping',
+          ),
+          LedgerEntry(
+            id: 'refund',
+            walletId: 'wallet',
+            amount: 5000,
+            description: '上期退款',
+            date: DateTime(2026, 7, 3),
+            createdAt: DateTime(2026, 7, 3),
+            type: EntryType.income,
+            categoryId: 'refund',
+            source: 'alipay',
+            isRefund: true,
+          ),
+          LedgerEntry(
+            id: 'income',
+            walletId: 'wallet',
+            amount: 1000,
+            description: '普通收入',
+            date: DateTime(2026, 7, 4),
+            createdAt: DateTime(2026, 7, 4),
+            type: EntryType.income,
+            categoryId: 'part_time',
+          ),
+        ],
+        categories: const [],
+        wallets: const [],
+        budgets: const [],
+        budgetItems: const [],
+      );
+
+      expect(snapshot.grossExpense, 2000);
+      expect(snapshot.reimbursed, 5000);
+      expect(snapshot.netExpense, 0);
+      expect(snapshot.income, 1000);
+      expect(snapshot.cashFlow, 4000);
+      expect(snapshot.savingsRate, 1);
     });
 
   });

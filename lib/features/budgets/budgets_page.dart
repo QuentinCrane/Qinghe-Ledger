@@ -3,6 +3,7 @@ import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
+import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_icon_picker.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'budget_settlement_page.dart';
@@ -322,6 +323,9 @@ class _BudgetCard extends StatelessWidget {
                           budget.copyWith(status: BudgetStatus.active),
                         );
                         break;
+                      case 'delete':
+                        await _deleteBudget(context);
+                        break;
                     }
                   },
                   itemBuilder: (_) => [
@@ -344,6 +348,25 @@ class _BudgetCard extends StatelessWidget {
                       ),
                     if (budget.status == BudgetStatus.archived)
                       const PopupMenuItem(value: 'restore', child: Text('恢复预算')),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(
+                            QingheIcons.delete_outline,
+                            size: 19,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '删除预算',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -477,6 +500,169 @@ class _BudgetCard extends StatelessWidget {
     }
   }
 
+  Future<void> _deleteBudget(BuildContext context) async {
+    final store = LedgerScope.read(context);
+    final impact = store.budgetDeleteImpact(budget.id);
+    var deleteSettlements = false;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final scheme = Theme.of(sheetContext).colorScheme;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: scheme.errorContainer,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(
+                        QingheIcons.delete_outline,
+                        color: scheme.onErrorContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '删除“${impact.budgetName}”？',
+                            style: Theme.of(sheetContext)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 3),
+                          const Text('流水和钱包余额不会被删除或改动。'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Column(
+                    children: [
+                      _DeleteImpactRow(
+                        icon: QingheIcons.receipt_long_outlined,
+                        label: '关联流水',
+                        value: '${impact.linkedEntryCount} 笔',
+                        note: impact.linkedEntryCount == 0
+                            ? '没有流水需要处理'
+                            : '删除后只解除预算关联',
+                      ),
+                      const Divider(height: 22),
+                      _DeleteImpactRow(
+                        icon: QingheIcons.listChecks,
+                        label: '预算小项',
+                        value: '${impact.itemCount} 个',
+                        note: '随预算结构一起删除',
+                      ),
+                      if (impact.settlementCount > 0) ...[
+                        const Divider(height: 22),
+                        _DeleteImpactRow(
+                          icon: QingheIcons.inventory_2_outlined,
+                          label: '结算档案',
+                          value: '${impact.settlementCount} 份',
+                          note: deleteSettlements ? '将同步删除' : '默认继续保留',
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (impact.settlementCount > 0) ...[
+                  const SizedBox(height: 10),
+                  SwitchListTile.adaptive(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    title: const Text('同时删除结算档案'),
+                    subtitle: const Text('关闭时，历史结算快照仍可在结算档案中查看。'),
+                    value: deleteSettlements,
+                    onChanged: (value) =>
+                        setSheetState(() => deleteSettlements = value),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetContext, false),
+                        child: const Text('取消'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.error,
+                          foregroundColor: scheme.onError,
+                        ),
+                        onPressed: () => Navigator.pop(sheetContext, true),
+                        child: const Text('确认删除'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    if (confirmed != true) return;
+    await store.deleteBudget(
+      budget.id,
+      deleteSettlements: deleteSettlements,
+    );
+    if (context.mounted) {
+      final detached = impact.linkedEntryCount == 0
+          ? ''
+          : '，${impact.linkedEntryCount} 笔流水已解除关联';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('预算已删除$detached')),
+      );
+    }
+  }
+
   Future<void> _addItem(BuildContext context) async {
     final store = LedgerScope.read(context);
     final item = await _showBudgetItemEditor(
@@ -499,6 +685,40 @@ class _BudgetCard extends StatelessWidget {
       0xFFE5B75D,
     ];
     return colors[categoryId.hashCode.abs() % colors.length];
+  }
+}
+
+class _DeleteImpactRow extends StatelessWidget {
+  const _DeleteImpactRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.note,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 21),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(note, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+      ],
+    );
   }
 }
 

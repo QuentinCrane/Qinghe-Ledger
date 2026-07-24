@@ -38,7 +38,7 @@ public final class QingheSummaryWidget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.qinghe_summary_widget);
         Summary summary = readSummary(context);
         views.setTextViewText(R.id.widget_balance, money(summary.balance));
-        views.setTextViewText(R.id.widget_expense, "本月支出 " + money(summary.expense));
+        views.setTextViewText(R.id.widget_expense, "本月净支出 " + money(summary.expense));
         views.setTextViewText(R.id.widget_income, "本月收入 " + money(summary.income));
 
         Intent intent = new Intent(context, MainActivity.class);
@@ -70,8 +70,10 @@ public final class QingheSummaryWidget extends AppWidgetProvider {
                 }
             }
 
-            long expense = 0;
-            long income = 0;
+            long grossExpense = 0;
+            long ordinaryIncome = 0;
+            long reimbursement = 0;
+            long platformRefund = 0;
             Calendar now = Calendar.getInstance();
             String month = String.format(Locale.US, "%04d-%02d",
                 now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1);
@@ -83,12 +85,24 @@ public final class QingheSummaryWidget extends AppWidgetProvider {
                     if (entry == null) continue;
                     String date = entry.optString("expense_date", entry.optString("date", ""));
                     if (!date.startsWith(month)) continue;
+                    if (entry.optBoolean("exclude_from_analytics", false)) continue;
                     long amount = Math.round(entry.optDouble("amount", 0));
-                    if ("income".equals(entry.optString("type"))) income += amount;
-                    else expense += amount;
+                    if ("income".equals(entry.optString("type"))) {
+                        if (entry.optBoolean("is_refund", false)) platformRefund += amount;
+                        else ordinaryIncome += amount;
+                    } else {
+                        grossExpense += amount;
+                        reimbursement += Math.round(
+                            entry.optDouble("reimbursed_amount", 0)
+                        );
+                    }
                 }
             }
-            return new Summary(balance, expense, income);
+            long netExpense = Math.max(
+                0,
+                grossExpense - reimbursement - platformRefund
+            );
+            return new Summary(balance, netExpense, ordinaryIncome);
         } catch (Exception ignored) {
             return new Summary(0, 0, 0);
         }
