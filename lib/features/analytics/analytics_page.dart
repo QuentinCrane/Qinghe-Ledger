@@ -1933,10 +1933,12 @@ class _GoalAnalysisRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
+    final currentAmount = store.goalCurrentAmount(goal);
     final ratio =
-        goal.targetAmount <= 0 ? 0.0 : goal.currentAmount / goal.targetAmount;
+        goal.targetAmount <= 0 ? 0.0 : currentAmount / goal.targetAmount;
     final color = Color(goal.color);
-    final remaining = max(0, goal.targetAmount - goal.currentAmount);
+    final remaining = max(0, goal.targetAmount - currentAmount);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(

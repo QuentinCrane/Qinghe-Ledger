@@ -781,8 +781,10 @@ class _GoalCard extends StatelessWidget {
   final Goal goal;
   @override
   Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
+    final currentAmount = store.goalCurrentAmount(goal);
     final ratio =
-        goal.targetAmount <= 0 ? 0.0 : goal.currentAmount / goal.targetAmount;
+        goal.targetAmount <= 0 ? 0.0 : currentAmount / goal.targetAmount;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassPanel(
@@ -802,7 +804,7 @@ class _GoalCard extends StatelessWidget {
             Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                    '${moneyText(goal.currentAmount)} / ${moneyText(goal.targetAmount)}')),
+                    '${moneyText(currentAmount)} / ${moneyText(goal.targetAmount)}')),
           ],
         ),
       ),

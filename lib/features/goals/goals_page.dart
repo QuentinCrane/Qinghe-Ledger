@@ -33,9 +33,10 @@ class GoalsPage extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: store.goals.map((goal) {
+                final currentAmount = store.goalCurrentAmount(goal);
                 final progress = goal.targetAmount == 0
                     ? 0.0
-                    : goal.currentAmount / goal.targetAmount;
+                    : currentAmount / goal.targetAmount;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: GlassPanel(
@@ -75,9 +76,14 @@ class GoalsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${moneyText(goal.currentAmount)} / '
+                          '${moneyText(currentAmount)} / '
                           '${moneyText(goal.targetAmount)}',
                         ),
+                        if (goal.autoTrackWallet)
+                          Text(
+                            '跟踪钱包余额 · 不冻结资产',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         if (goal.deadline != null)
                           Text(
                             '目标日期 ${_date(goal.deadline!)}',
@@ -101,6 +107,7 @@ class GoalsPage extends StatelessWidget {
     final currentController = TextEditingController(
       text: goal == null ? '0' : (goal.currentAmount / 100).toStringAsFixed(2),
     );
+    String? linkedWalletId = goal?.linkedWalletId;
     DateTime? deadline = goal?.deadline;
 
     final result = await showModalBottomSheet<String>(
@@ -142,6 +149,7 @@ class GoalsPage extends StatelessWidget {
               const SizedBox(height: 12),
               TextField(
                 controller: currentController,
+                enabled: linkedWalletId == null,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(
@@ -149,6 +157,33 @@ class GoalsPage extends StatelessWidget {
                   prefixText: '¥ ',
                 ),
               ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: linkedWalletId,
+                decoration: const InputDecoration(labelText: '进度来源（可选）'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('手动填写进度'),
+                  ),
+                  ...store.wallets.map(
+                    (wallet) => DropdownMenuItem<String?>(
+                      value: wallet.id,
+                      child: Text('跟踪 ${wallet.name}余额'),
+                    ),
+                  ),
+                ],
+                onChanged: (value) =>
+                    setSheetState(() => linkedWalletId = value),
+              ),
+              if (linkedWalletId != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '当前进度会读取钱包余额，仅用于展示，不会冻结或隔离资金',
+                    style: Theme.of(sheetContext).textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -212,6 +247,8 @@ class GoalsPage extends StatelessWidget {
       deadline: deadline,
       icon: goal?.icon ?? 'savings',
       color: goal?.color ?? 0xFF58B89A,
+      linkedWalletId: linkedWalletId,
+      autoTrackWallet: linkedWalletId != null,
     );
     if (goal == null) {
       await store.addGoal(next);

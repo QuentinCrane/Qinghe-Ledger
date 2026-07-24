@@ -64,6 +64,8 @@ class Wallet {
     required this.color,
     this.userId = 'local',
     this.icon = 'wallet',
+    this.currency = 'CNY',
+    this.openingBalance,
     this.createdAt,
   });
 
@@ -74,6 +76,8 @@ class Wallet {
   final int color;
   final String userId;
   final String icon;
+  final String currency;
+  final int? openingBalance;
   final DateTime? createdAt;
 
   Wallet copyWith({
@@ -83,6 +87,8 @@ class Wallet {
     int? color,
     String? userId,
     String? icon,
+    String? currency,
+    int? openingBalance,
     DateTime? createdAt,
   }) {
     return Wallet(
@@ -93,6 +99,8 @@ class Wallet {
       color: color ?? this.color,
       userId: userId ?? this.userId,
       icon: icon ?? this.icon,
+      currency: currency ?? this.currency,
+      openingBalance: openingBalance ?? this.openingBalance,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -105,6 +113,8 @@ class Wallet {
         'balance': balance,
         'color': color,
         'icon': icon,
+        'currency': currency,
+        'opening_balance': openingBalance,
         'created_at': createdAt?.toIso8601String(),
       };
 
@@ -121,9 +131,36 @@ class Wallet {
       userId: _stringOr(json['user_id'], 'local'),
       icon:
           _stringOr(json['icon'], _walletTypeIconKey(json['type']?.toString())),
+      currency: _stringOr(json['currency'], 'CNY'),
+      openingBalance: json.containsKey('opening_balance')
+          ? moneyFromStoredValue(json['opening_balance'])
+          : null,
       createdAt: parseStoredDate(json['created_at']),
     );
   }
+}
+
+class WalletReconciliation {
+  const WalletReconciliation({
+    required this.walletId,
+    required this.openingBalance,
+    required this.periodIncome,
+    required this.periodExpense,
+    required this.reimbursements,
+    required this.expectedBalance,
+    required this.currentBalance,
+  });
+
+  final String walletId;
+  final int openingBalance;
+  final int periodIncome;
+  final int periodExpense;
+  final int reimbursements;
+  final int expectedBalance;
+  final int currentBalance;
+
+  int get difference => currentBalance - expectedBalance;
+  bool get isBalanced => difference == 0;
 }
 
 String _walletTypeIconKey(String? type) => switch (type) {
@@ -1176,6 +1213,8 @@ class Goal {
     required this.color,
     this.userId = 'local',
     this.createdAt,
+    this.linkedWalletId,
+    this.autoTrackWallet = false,
   });
 
   final String id;
@@ -1187,6 +1226,8 @@ class Goal {
   final int color;
   final String userId;
   final DateTime? createdAt;
+  final String? linkedWalletId;
+  final bool autoTrackWallet;
 
   Goal copyWith({
     String? name,
@@ -1198,6 +1239,9 @@ class Goal {
     int? color,
     String? userId,
     DateTime? createdAt,
+    String? linkedWalletId,
+    bool? autoTrackWallet,
+    bool clearLinkedWallet = false,
   }) {
     return Goal(
       id: id,
@@ -1209,6 +1253,9 @@ class Goal {
       color: color ?? this.color,
       userId: userId ?? this.userId,
       createdAt: createdAt ?? this.createdAt,
+      linkedWalletId:
+          clearLinkedWallet ? null : (linkedWalletId ?? this.linkedWalletId),
+      autoTrackWallet: autoTrackWallet ?? this.autoTrackWallet,
     );
   }
 
@@ -1222,6 +1269,8 @@ class Goal {
         'icon': icon,
         'color': color,
         'created_at': createdAt?.toIso8601String(),
+        'linked_wallet_id': linkedWalletId,
+        'auto_track_wallet': autoTrackWallet,
       };
 
   factory Goal.fromJson(Map<String, dynamic> json) {
@@ -1235,6 +1284,8 @@ class Goal {
       color: colorFromStoredValue(json['color'], 0xFF67B99A),
       userId: _stringOr(json['user_id'], 'local'),
       createdAt: parseStoredDate(json['created_at']),
+      linkedWalletId: nullableStoredString(json['linked_wallet_id']),
+      autoTrackWallet: json['auto_track_wallet'] == true,
     );
   }
 }

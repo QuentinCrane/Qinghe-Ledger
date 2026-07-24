@@ -143,4 +143,63 @@ void main() {
     expect(importedExpense.refundedAmount, 300);
     expect(importedExpense.budgetImpact, 700);
   });
+
+  test(
+      'wallet currency is enforced and reconciliation explains excluded imports',
+      () async {
+    final store = LedgerStore(_RecoveryStorage())..soundEnabled = false;
+    await store.initialize();
+    final wallet = store.wallets.first;
+    await store.updatePreferences(currency: 'USD');
+    expect(store.currency, 'USD');
+    expect(store.wallets.first.currency, 'USD');
+
+    final expense = LedgerEntry(
+      id: 'excluded-history',
+      walletId: wallet.id,
+      amount: 1200,
+      description: '历史导入',
+      date: DateTime(2026, 7, 1),
+      createdAt: DateTime(2026, 7, 1),
+      type: EntryType.expense,
+      categoryId: 'shopping',
+      affectsBalance: false,
+    );
+    await store.addEntry(expense);
+    final reconciliation = store.reconcileWallet(wallet.id);
+    expect(reconciliation.periodExpense, 0);
+    expect(reconciliation.currentBalance, reconciliation.expectedBalance);
+    await expectLater(
+      store.addWallet(
+        const Wallet(
+          id: 'cny-wallet',
+          name: '人民币钱包',
+          type: WalletType.daily,
+          balance: 0,
+          color: 0xFF67B99A,
+        ),
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('linked goal reads wallet balance but explicitly remains unfrozen',
+      () async {
+    final store = LedgerStore(_RecoveryStorage())..soundEnabled = false;
+    await store.initialize();
+    final wallet = store.wallets.first;
+    final goal = Goal(
+      id: 'wallet-goal',
+      name: '应急金',
+      targetAmount: 5000,
+      currentAmount: 1,
+      deadline: null,
+      icon: 'savings',
+      color: 0xFF67B99A,
+      linkedWalletId: wallet.id,
+      autoTrackWallet: true,
+    );
+    expect(store.goalCurrentAmount(goal), wallet.balance);
+    expect(goal.autoTrackWallet, isTrue);
+  });
 }

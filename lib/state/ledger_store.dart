@@ -327,6 +327,33 @@ class LedgerStore extends ChangeNotifier {
   int cashFlowIn(DateTime start, DateTime end) =>
       FinancialCalculations.periodTotals(entriesIn(start, end)).cashFlow;
 
+  WalletReconciliation reconcileWallet(String walletId) {
+    final wallet = walletById(walletId);
+    if (wallet == null) throw StateError('Wallet $walletId does not exist.');
+    final affecting = entries.where(
+      (entry) => entry.walletId == walletId && entry.affectsBalance,
+    );
+    final income = affecting
+        .where((entry) => entry.type == EntryType.income)
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    final expense = affecting
+        .where((entry) => entry.type == EntryType.expense)
+        .fold<int>(0, (sum, entry) => sum + entry.amount);
+    final reimbursements = reimbursementEvents
+        .where((event) => event.walletId == walletId)
+        .fold<int>(0, (sum, event) => sum + event.amount);
+    final opening = wallet.openingBalance ?? wallet.balance;
+    return WalletReconciliation(
+      walletId: walletId,
+      openingBalance: opening,
+      periodIncome: income,
+      periodExpense: expense,
+      reimbursements: reimbursements,
+      expectedBalance: opening + income - expense + reimbursements,
+      currentBalance: wallet.balance,
+    );
+  }
+
   int spentForBudget(String budgetId) {
     final budget = budgetById(budgetId);
     if (budget == null) return 0;
@@ -404,9 +431,23 @@ class LedgerStore extends ChangeNotifier {
     return null;
   }
 
+  int goalCurrentAmount(Goal goal) {
+    if (!goal.autoTrackWallet || goal.linkedWalletId == null) {
+      return goal.currentAmount;
+    }
+    return max(
+        0, walletById(goal.linkedWalletId!)?.balance ?? goal.currentAmount);
+  }
+
   Future<void> addEntry(LedgerEntry entry) async {
-    if (walletById(entry.walletId) == null) {
+    final wallet = walletById(entry.walletId);
+    if (wallet == null) {
       throw StateError('Wallet ${entry.walletId} does not exist.');
+    }
+    if (wallet.currency != currency) {
+      throw StateError(
+        '钱包币种 ${wallet.currency} 与账本币种 $currency 不一致，不能混合记账。',
+      );
     }
     final normalized = _normalizedEntry(entry);
     entries.add(normalized);
@@ -426,8 +467,14 @@ class LedgerStore extends ChangeNotifier {
   Future<void> updateEntry(LedgerEntry updated) async {
     final index = entries.indexWhere((entry) => entry.id == updated.id);
     if (index < 0) return;
-    if (walletById(updated.walletId) == null) {
+    final wallet = walletById(updated.walletId);
+    if (wallet == null) {
       throw StateError('Wallet ${updated.walletId} does not exist.');
+    }
+    if (wallet.currency != currency) {
+      throw StateError(
+        '钱包币种 ${wallet.currency} 与账本币种 $currency 不一致，不能混合记账。',
+      );
     }
 
     final old = entries[index];
@@ -637,6 +684,9 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Future<void> addWallet(Wallet wallet) async {
+    if (wallet.currency != currency) {
+      throw StateError('钱包币种必须与账本币种 $currency 一致。');
+    }
     wallets.add(wallet);
     await _changed();
   }
@@ -644,6 +694,9 @@ class LedgerStore extends ChangeNotifier {
   Future<void> updateWallet(Wallet wallet) async {
     final index = wallets.indexWhere((item) => item.id == wallet.id);
     if (index < 0) return;
+    if (wallet.currency != currency) {
+      throw StateError('钱包币种必须与账本币种 $currency 一致。');
+    }
     wallets[index] = wallet;
     await _changed();
   }
@@ -1615,8 +1668,20 @@ class LedgerStore extends ChangeNotifier {
     }
     if (weekStart != null) this.weekStart = weekStart == 0 ? 0 : 1;
     if (currency != null) {
-      this.currency = currency;
-      setMoneyCurrency(currency);
+      const allowedCurrencies = {'CNY', 'USD', 'EUR', 'GBP', 'JPY'};
+      if (!allowedCurrencies.contains(currency)) {
+        throw const FormatException('不支持的账本币种。');
+      }
+      final canChange = entries.isEmpty &&
+          reimbursementEvents.isEmpty &&
+          wallets.every((wallet) => wallet.balance == 0);
+      if (currency == this.currency || canChange) {
+        this.currency = currency;
+        wallets = wallets
+            .map((wallet) => wallet.copyWith(currency: currency))
+            .toList(growable: false);
+        setMoneyCurrency(currency);
+      }
     }
     if (darkStartTime != null) this.darkStartTime = darkStartTime;
     if (darkEndTime != null) this.darkEndTime = darkEndTime;
@@ -2075,6 +2140,12 @@ class LedgerStore extends ChangeNotifier {
     weekStart = (theme['weekStart'] as num?)?.toInt() == 0 ? 0 : 1;
     currency = nullableStoredString(theme['currency']) ?? 'CNY';
     setMoneyCurrency(currency);
+    if (currency != 'CNY' &&
+        wallets.every((wallet) => wallet.currency == 'CNY')) {
+      wallets = wallets
+          .map((wallet) => wallet.copyWith(currency: currency))
+          .toList(growable: false);
+    }
     darkStartTime = nullableStoredString(theme['darkStartTime']) ?? '18:00';
     darkEndTime = nullableStoredString(theme['darkEndTime']) ?? '06:00';
     defaultWalletId = nullableStoredString(theme['defaultWalletId']);

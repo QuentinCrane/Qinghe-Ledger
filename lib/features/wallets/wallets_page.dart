@@ -65,6 +65,16 @@ class WalletsPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Builder(
+                            builder: (context) {
+                              final reconciliation =
+                                  store.reconcileWallet(wallet.id);
+                              return Text(
+                                '${wallet.currency} · ${reconciliation.isBalanced ? '账面已对账' : '待对账 ${moneyText(reconciliation.difference.abs())}'}',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              );
+                            },
+                          ),
                           Text(
                             wallet.name,
                             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -148,7 +158,8 @@ class WalletsPage extends StatelessWidget {
             const SizedBox(height: 12),
             TextField(
               controller: balanceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: '当前余额',
                 prefixText: '¥ ',
@@ -188,7 +199,8 @@ class WalletsPage extends StatelessWidget {
                 if (selected != null) setSheetState(() => iconKey = selected);
               },
               child: Ink(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                 decoration: BoxDecoration(
                   color: Theme.of(sheetContext)
                       .colorScheme
@@ -212,7 +224,8 @@ class WalletsPage extends StatelessWidget {
                         children: [
                           Text('钱包图标', style: TextStyle(fontSize: 11)),
                           SizedBox(height: 2),
-                          Text('点击选择', style: TextStyle(fontWeight: FontWeight.w800)),
+                          Text('点击选择',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ),
@@ -265,6 +278,8 @@ class WalletsPage extends StatelessWidget {
       balance: balance,
       color: wallet?.color ?? 0xFF58B89A,
       icon: iconKey,
+      currency: store.currency,
+      openingBalance: wallet?.openingBalance,
       createdAt: wallet?.createdAt ?? DateTime.now(),
     );
     if (wallet == null) {
