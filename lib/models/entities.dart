@@ -1254,6 +1254,7 @@ class ReportSnapshot {
     int? netExpense,
     int? cashFlow,
     double? savingsRate,
+    bool? savingsRateDefined,
     this.categoryTotals = const <String, int>{},
     this.extendedStats = const <String, dynamic>{},
     this.period,
@@ -1278,7 +1279,10 @@ class ReportSnapshot {
                                 totalExpense)) /
                         totalIncome)
                     .clamp(-9.99, 1.0)
-                    .toDouble());
+                    .toDouble()),
+        savingsRateDefined = savingsRateDefined ?? totalIncome > 0;
+
+  final bool savingsRateDefined;
 
   final String id;
   final String title;
@@ -1302,6 +1306,9 @@ class ReportSnapshot {
   /// It may stay positive when prior-period refunds exceed current spending.
   final int cashFlow;
   final double savingsRate;
+  String get savingsRateDisplay => savingsRateDefined
+      ? '${(savingsRate * 100).toStringAsFixed(1)}%'
+      : '无收入基数';
   final int transactionCount;
   final int healthScore;
   final Map<String, int> categoryTotals;
@@ -1330,6 +1337,7 @@ class ReportSnapshot {
           'totalIncome': totalIncome,
           'cashFlow': cashFlow,
           'savingsRate': savingsRate,
+          'savingsRateDefined': savingsRateDefined,
           'transactionCount': transactionCount,
           'healthScore': healthScore,
           'categoryTotals': categoryTotals,
@@ -1402,6 +1410,7 @@ class ReportSnapshot {
           ? moneyFromStoredValue(stats['cashFlow'])
           : income + reimbursed - gross,
       savingsRate: (stats['savingsRate'] as num?)?.toDouble(),
+      savingsRateDefined: stats['savingsRateDefined'] as bool? ?? income > 0,
       transactionCount: (stats['transactionCount'] as num?)?.toInt() ?? 0,
       healthScore:
           ((stats['healthScore'] as num?)?.toInt() ?? 0).clamp(0, 100).toInt(),

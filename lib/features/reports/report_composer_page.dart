@@ -78,9 +78,11 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
                   showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: ReportPreset.month, label: Text('月度')),
-                    ButtonSegment(value: ReportPreset.quarter, label: Text('季度')),
+                    ButtonSegment(
+                        value: ReportPreset.quarter, label: Text('季度')),
                     ButtonSegment(value: ReportPreset.year, label: Text('年度')),
-                    ButtonSegment(value: ReportPreset.custom, label: Text('自定义')),
+                    ButtonSegment(
+                        value: ReportPreset.custom, label: Text('自定义')),
                   ],
                   selected: {preset},
                   onSelectionChanged: (values) => _applyPreset(values.first),
@@ -217,8 +219,8 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
         break;
       case ReportPreset.year:
         nextStart = DateTime(now.year);
-        nextEnd = DateTime(now.year + 1)
-            .subtract(const Duration(microseconds: 1));
+        nextEnd =
+            DateTime(now.year + 1).subtract(const Duration(microseconds: 1));
         break;
       case ReportPreset.custom:
         nextStart = start;
@@ -336,7 +338,8 @@ class _SectionChoice extends StatelessWidget {
 }
 
 class _DateTile extends StatelessWidget {
-  const _DateTile({required this.label, required this.value, required this.onTap});
+  const _DateTile(
+      {required this.label, required this.value, required this.onTap});
 
   final String label;
   final DateTime value;
@@ -403,7 +406,7 @@ class _PreviewHero extends StatelessWidget {
               _Metric(label: '现金流', value: moneyText(snapshot.cashFlow)),
               _Metric(
                 label: '储蓄率',
-                value: '${(snapshot.savingsRate * 100).toStringAsFixed(1)}%',
+                value: snapshot.savingsRateDisplay,
               ),
             ],
           ),

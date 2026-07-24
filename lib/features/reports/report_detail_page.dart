@@ -166,7 +166,8 @@ class ReportDetailPage extends StatelessWidget {
                   children: [
                     if (expenseReimbursementAmount > 0)
                       ListTile(
-                        leading: const Icon(QingheIcons.business_center_outlined),
+                        leading:
+                            const Icon(QingheIcons.business_center_outlined),
                         title: const Text('应用内报销扣回'),
                         trailing: Text(
                           moneyText(expenseReimbursementAmount),
@@ -175,7 +176,8 @@ class ReportDetailPage extends StatelessWidget {
                       ),
                     if (refundAmount > 0)
                       ListTile(
-                        leading: const Icon(QingheIcons.currency_exchange_rounded),
+                        leading:
+                            const Icon(QingheIcons.currency_exchange_rounded),
                         title: const Text('微信 / 支付宝退款'),
                         trailing: Text(
                           moneyText(refundAmount),
@@ -386,7 +388,7 @@ class ReportDetailPage extends StatelessWidget {
       ..writeln('- 净支出：${moneyText(report.netExpense)}')
       ..writeln('- 收入：${moneyText(report.totalIncome)}')
       ..writeln('- 现金流：${moneyText(report.cashFlow)}')
-      ..writeln('- 储蓄率：${(report.savingsRate * 100).toStringAsFixed(1)}%')
+      ..writeln('- 储蓄率：${report.savingsRateDisplay}')
       ..writeln('- 健康分：${report.healthScore}/100');
     if (sources.isNotEmpty) {
       buffer
@@ -439,9 +441,8 @@ class _SourceBreakdown extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Column(
         children: items.map((item) {
-          final label = item['label']?.toString() ??
-              item['source']?.toString() ??
-              '未知来源';
+          final label =
+              item['label']?.toString() ?? item['source']?.toString() ?? '未知来源';
           final netExpense = (item['netExpense'] as num?)?.toInt() ?? 0;
           final income = (item['income'] as num?)?.toInt() ?? 0;
           final count = (item['count'] as num?)?.toInt() ?? 0;
@@ -485,7 +486,8 @@ class _ReportCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = report.cashFlow >= 0;
-    final color = positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color =
+        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     return GlassPanel(
       radius: 30,
       padding: const EdgeInsets.all(20),
@@ -495,7 +497,8 @@ class _ReportCover extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(999),
@@ -518,8 +521,7 @@ class _ReportCover extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (showHealthScore)
-                _HealthBadge(score: report.healthScore),
+              if (showHealthScore) _HealthBadge(score: report.healthScore),
             ],
           ),
           const SizedBox(height: 18),
@@ -754,10 +756,13 @@ class _DeltaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final favorable = lowerIsBetter ? value <= 0 : value >= 0;
-    final color = favorable ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color =
+        favorable ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     return ListTile(
       leading: Icon(
-        value >= 0 ? QingheIcons.trending_up_rounded : QingheIcons.trending_down_rounded,
+        value >= 0
+            ? QingheIcons.trending_up_rounded
+            : QingheIcons.trending_down_rounded,
         color: color,
       ),
       title: Text(label),
@@ -786,11 +791,19 @@ class _HealthPanel extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '储蓄率 ${(report.savingsRate * 100).toStringAsFixed(1)}% · '
+                  '储蓄率 ${report.savingsRateDisplay} · '
                   '${report.transactionCount} 笔流水',
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '健康分为启发式趋势分，不代表真实财务评级',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
           if (breakdown.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -867,7 +880,8 @@ List<CategoryAnalytics> _categoryAnalytics(
   LedgerStore store,
   ReportSnapshot report,
 ) {
-  final total = max(1, report.categoryTotals.values.fold<int>(0, (a, b) => a + b));
+  final total =
+      max(1, report.categoryTotals.values.fold<int>(0, (a, b) => a + b));
   final items = report.categoryTotals.entries.map((entry) {
     final category = store.categoryById(entry.key);
     return CategoryAnalytics(
@@ -888,7 +902,8 @@ List<AnalyticsSeriesPoint> _trendSeries(ReportSnapshot report) {
   final detailed = _mapList(report.extendedStats['dailyDetailed']);
   if (detailed.isNotEmpty) {
     return detailed.map((item) {
-      final date = DateTime.tryParse(item['date']?.toString() ?? '') ?? report.start;
+      final date =
+          DateTime.tryParse(item['date']?.toString() ?? '') ?? report.start;
       return AnalyticsSeriesPoint(
         start: date,
         end: DateTime(date.year, date.month, date.day, 23, 59, 59, 999),
@@ -902,7 +917,8 @@ List<AnalyticsSeriesPoint> _trendSeries(ReportSnapshot report) {
   }
   final legacy = _mapList(report.extendedStats['trendData']);
   return legacy.map((item) {
-    final date = DateTime.tryParse(item['date']?.toString() ?? '') ?? report.start;
+    final date =
+        DateTime.tryParse(item['date']?.toString() ?? '') ?? report.start;
     return AnalyticsSeriesPoint(
       start: date,
       end: date,
@@ -921,7 +937,7 @@ List<String> _fallbackRecommendations(
   final items = <String>[];
   if (report.cashFlow < 0) {
     items.add('下一周期优先修复现金流缺口，先处理可推迟或可替代的非必要支出。');
-  } else if (report.savingsRate >= .2) {
+  } else if (report.savingsRateDefined && report.savingsRate >= .2) {
     items.add('本期储蓄率较稳健，可将一部分结余转入长期目标或应急储备。');
   } else {
     items.add('现金流为正但储蓄率仍有提升空间，可为收入设置固定结余比例。');
@@ -929,7 +945,8 @@ List<String> _fallbackRecommendations(
   if (categories.isNotEmpty && report.netExpense > 0) {
     final top = categories.first;
     if (top.share >= .35) {
-      items.add('${top.name}占净支出的 ${(top.share * 100).toStringAsFixed(0)}%，建议拆分查看其中的固定与弹性部分。');
+      items.add(
+          '${top.name}占净支出的 ${(top.share * 100).toStringAsFixed(0)}%，建议拆分查看其中的固定与弹性部分。');
     }
   }
   if (report.reimbursedAmount > 0) {
@@ -972,7 +989,8 @@ String _signedMoney(int value) => value > 0
 String _reportCode(ReportSnapshot report) {
   final date = report.generatedAt;
   final suffix = report.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-  final short = suffix.length <= 5 ? suffix : suffix.substring(suffix.length - 5);
+  final short =
+      suffix.length <= 5 ? suffix : suffix.substring(suffix.length - 5);
   return 'QH-${date.year}${date.month.toString().padLeft(2, '0')}'
       '${date.day.toString().padLeft(2, '0')}-$short';
 }

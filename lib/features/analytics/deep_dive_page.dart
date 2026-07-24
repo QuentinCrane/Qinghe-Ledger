@@ -208,15 +208,14 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
       '报销扣回：${moneyText(snapshot.reimbursed)}',
       '净支出：${moneyText(snapshot.netExpense)}',
       '现金流：${moneyText(snapshot.cashFlow)}',
-      '储蓄率：${(snapshot.savingsRate * 100).toStringAsFixed(1)}%',
+      '储蓄率：${snapshot.savingsRateDisplay}',
       '日均支出：${moneyText(snapshot.averageDailyExpense)}',
       '单笔中位数：${moneyText(snapshot.medianExpense)}',
       if (snapshot.categories.isNotEmpty)
         '最高分类：${snapshot.categories.first.label} ${moneyText(snapshot.categories.first.amount)}',
       if (snapshot.recurringPatterns.isNotEmpty)
         '主要重复消费：${snapshot.recurringPatterns.first.description}',
-      if (snapshot.outliers.isNotEmpty)
-        '异常大额流水：${snapshot.outliers.length} 笔',
+      if (snapshot.outliers.isNotEmpty) '异常大额流水：${snapshot.outliers.length} 笔',
       if (snapshot.pendingReimbursements.isNotEmpty)
         '待报销流水：${snapshot.pendingReimbursements.length} 笔',
     ];
@@ -274,10 +273,8 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedCount = walletIds.length +
-        categoryIds.length +
-        tags.length +
-        sourceIds.length;
+    final selectedCount =
+        walletIds.length + categoryIds.length + tags.length + sourceIds.length;
     final dateLabel = '${_date(start)} — ${_date(end)}';
     return GlassPanel(
       padding: EdgeInsets.zero,
@@ -301,7 +298,8 @@ class _FilterPanel extends StatelessWidget {
           children: [
             InfoIconButton(
               title: '分析范围与口径',
-              message: '日期决定分析区间；净支出会扣除报销和平台退款，原始支出保留消费发生时的完整金额。钱包、分类、标签与来源可以多选。',
+              message:
+                  '日期决定分析区间；净支出会扣除报销和平台退款，原始支出保留消费发生时的完整金额。钱包、分类、标签与来源可以多选。',
               iconSize: 13,
             ),
             SizedBox(width: 6),
@@ -341,16 +339,20 @@ class _FilterPanel extends StatelessWidget {
                 label: const Text('近30天'),
                 onPressed: () {
                   final today = DateTime.now();
-                  onEndChanged(DateTime(today.year, today.month, today.day, 23, 59, 59, 999));
-                  onStartChanged(DateTime(today.year, today.month, today.day).subtract(const Duration(days: 29)));
+                  onEndChanged(DateTime(
+                      today.year, today.month, today.day, 23, 59, 59, 999));
+                  onStartChanged(DateTime(today.year, today.month, today.day)
+                      .subtract(const Duration(days: 29)));
                 },
               ),
               ActionChip(
                 label: const Text('近3个月'),
                 onPressed: () {
                   final today = DateTime.now();
-                  onEndChanged(DateTime(today.year, today.month, today.day, 23, 59, 59, 999));
-                  onStartChanged(DateTime(today.year, today.month - 3, today.day));
+                  onEndChanged(DateTime(
+                      today.year, today.month, today.day, 23, 59, 59, 999));
+                  onStartChanged(
+                      DateTime(today.year, today.month - 3, today.day));
                 },
               ),
               ActionChip(
@@ -382,13 +384,17 @@ class _FilterPanel extends StatelessWidget {
           ),
           _FilterWrap(
             title: '分类',
-            values: categories.map((category) => (category.id, category.name)).toList(),
+            values: categories
+                .map((category) => (category.id, category.name))
+                .toList(),
             selected: categoryIds,
             onChanged: onCategoryChanged,
           ),
           _FilterWrap(
             title: '来源',
-            values: allSources.map((source) => (source, _sourceLabel(source))).toList(),
+            values: allSources
+                .map((source) => (source, _sourceLabel(source)))
+                .toList(),
             selected: sourceIds,
             onChanged: onSourceChanged,
           ),
@@ -555,7 +561,8 @@ class _DeepDiveHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = snapshot.cashFlow >= 0;
-    final color = positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color =
+        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     return GlassPanel(
       radius: 28,
       padding: const EdgeInsets.all(18),
@@ -565,7 +572,8 @@ class _DeepDiveHero extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(999),
@@ -614,7 +622,7 @@ class _DeepDiveHero extends StatelessWidget {
               ),
               _InlineMetric(
                 label: '储蓄率',
-                value: '${(snapshot.savingsRate * 100).toStringAsFixed(1)}%',
+                value: snapshot.savingsRateDisplay,
               ),
             ],
           ),
@@ -752,7 +760,8 @@ class _OverviewSection extends StatelessWidget {
                   (item) => RankedAmountDatum(
                     label: item.label,
                     amount: item.amount,
-                    subtitle: '${item.count} 笔${item.subtitle == null ? '' : ' · ${item.subtitle}'}',
+                    subtitle:
+                        '${item.count} 笔${item.subtitle == null ? '' : ' · ${item.subtitle}'}',
                   ),
                 )
                 .toList(growable: false),
@@ -847,7 +856,8 @@ class _RiskSection extends StatelessWidget {
             child: Column(
               children: snapshot.pendingReimbursements.take(8).map((entry) {
                 final category = store.categoryById(entry.categoryId);
-                final age = max(0, DateTime.now().difference(entry.date).inDays);
+                final age =
+                    max(0, DateTime.now().difference(entry.date).inDays);
                 return ListTile(
                   leading: Icon(iconFromName(category?.icon ?? 'receipt')),
                   title: Text(
@@ -1086,7 +1096,8 @@ class _DistributionColumns extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text('${item.count}', style: Theme.of(context).textTheme.labelSmall),
+                    Text('${item.count}',
+                        style: Theme.of(context).textTheme.labelSmall),
                     const SizedBox(height: 5),
                     Container(
                       width: 5,
@@ -1105,14 +1116,17 @@ class _DistributionColumns extends StatelessWidget {
                           color: Theme.of(context).colorScheme.primary,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerLowest,
                             width: 2,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 7),
-                    Text(item.label, style: Theme.of(context).textTheme.labelSmall),
+                    Text(item.label,
+                        style: Theme.of(context).textTheme.labelSmall),
                   ],
                 ),
               ),
@@ -1227,7 +1241,8 @@ class _RecurringList extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text('$interval · ${item.count} 次 · 均值 ${moneyText(item.average)}'),
+            subtitle: Text(
+                '$interval · ${item.count} 次 · 均值 ${moneyText(item.average)}'),
             trailing: Text(
               moneyText(item.total),
               style: const TextStyle(fontWeight: FontWeight.w900),
@@ -1348,14 +1363,16 @@ class _BudgetRiskList extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: .12),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         item.riskLabel,
-                        style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                            color: color, fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],
@@ -1366,7 +1383,9 @@ class _BudgetRiskList extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: Text('已用 ${moneyText(item.spent)}')),
-                    Text('预测 ${moneyText(item.forecast)}'),
+                    Text(
+                      '预测 ${moneyText(item.forecast)} · ${item.forecastMethod}',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -1408,7 +1427,8 @@ class _TopTransactions extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text('${categoryName(entry.categoryId)} · ${_date(entry.date)}'),
+            subtitle: Text(
+                '${categoryName(entry.categoryId)} · ${_date(entry.date)}'),
             trailing: Text(
               moneyText(entry.amount),
               style: const TextStyle(fontWeight: FontWeight.w900),

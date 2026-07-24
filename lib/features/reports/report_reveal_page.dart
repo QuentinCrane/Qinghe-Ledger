@@ -143,7 +143,8 @@ class _ReportRevealPageState extends State<ReportRevealPage> {
   }
 
   Future<void> _copySummary() async {
-    await Clipboard.setData(ClipboardData(text: _ceremonySummary(widget.report)));
+    await Clipboard.setData(
+        ClipboardData(text: _ceremonySummary(widget.report)));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('报告纪念摘要已复制')),
@@ -268,9 +269,8 @@ class _ResultStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = report.cashFlow >= 0;
-    final color = positive
-        ? AnalyticsPalette.positive
-        : AnalyticsPalette.expense;
+    final color =
+        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
     return _AnimatedStage(
       active: active,
       reducedMotion: reducedMotion,
@@ -321,7 +321,7 @@ class _ResultStage extends StatelessWidget {
               Expanded(
                 child: _RevealMetric(
                   label: '储蓄率',
-                  value: '${(report.savingsRate * 100).toStringAsFixed(1)}%',
+                  value: report.savingsRateDisplay,
                 ),
               ),
               const SizedBox(width: 10),
@@ -512,9 +512,8 @@ class _AnimatedStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = reducedMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 420);
+    final duration =
+        reducedMotion ? Duration.zero : const Duration(milliseconds: 420);
     return AnimatedOpacity(
       duration: duration,
       opacity: active ? 1 : .45,
@@ -580,7 +579,8 @@ class _StoryTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          border:
+              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,7 +596,8 @@ class _StoryTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(title,
+                      style: const TextStyle(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Text(detail, style: Theme.of(context).textTheme.bodySmall),
                 ],
@@ -612,7 +613,8 @@ class _StoryTile extends StatelessWidget {
 String _reportCode(ReportSnapshot report) {
   final date = report.generatedAt;
   final suffix = report.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-  final short = suffix.length <= 5 ? suffix : suffix.substring(suffix.length - 5);
+  final short =
+      suffix.length <= 5 ? suffix : suffix.substring(suffix.length - 5);
   return 'QH-${date.year}${date.month.toString().padLeft(2, '0')}'
       '${date.day.toString().padLeft(2, '0')}-$short';
 }
@@ -620,7 +622,6 @@ String _reportCode(ReportSnapshot report) {
 String _date(DateTime value) =>
     '${value.year}.${value.month.toString().padLeft(2, '0')}.'
     '${value.day.toString().padLeft(2, '0')}';
-
 
 String _ceremonySummary(ReportSnapshot report) {
   final buffer = StringBuffer()
@@ -636,7 +637,7 @@ String _ceremonySummary(ReportSnapshot report) {
     ..writeln('- 报销与退款回收：${moneyText(report.reimbursedAmount)}')
     ..writeln('- 净支出：${moneyText(report.netExpense)}')
     ..writeln('- 实际现金流：${moneyText(report.cashFlow)}')
-    ..writeln('- 储蓄率：${(report.savingsRate * 100).toStringAsFixed(1)}%')
+    ..writeln('- 储蓄率：${report.savingsRateDisplay}')
     ..writeln('- 财务健康分：${report.healthScore}/100')
     ..writeln()
     ..writeln('这是一份由青荷记账冻结保存的周期报告快照。');

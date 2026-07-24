@@ -179,7 +179,8 @@ class AnalyticsDetailPage extends StatelessWidget {
           const CompactSectionTitle(
             title: '消费节奏',
             infoTitle: '如何理解消费节奏？',
-            infoMessage: '日均用于观察持续性，中位数反映典型单笔消费，无支出日反映消费频率，波动系数反映支出是否集中在少数日期。这里同时拆分每日、平滑趋势、星期偏好和峰值日期。',
+            infoMessage:
+                '日均用于观察持续性，中位数反映典型单笔消费，无支出日反映消费频率，波动系数反映支出是否集中在少数日期。这里同时拆分每日、平滑趋势、星期偏好和峰值日期。',
           ),
           const SizedBox(height: 8),
           _PaceMetrics(snapshot: snapshot),
@@ -368,7 +369,8 @@ class AnalyticsDetailPage extends StatelessWidget {
               message: '记录更多流水或切换周期后再查看。',
             )
           else
-            ...snapshot.insights.map((insight) => _InsightCard(insight: insight)),
+            ...snapshot.insights
+                .map((insight) => _InsightCard(insight: insight)),
         ];
     }
   }
@@ -396,9 +398,9 @@ class AnalyticsDetailPage extends StatelessWidget {
     for (var index = 0; index < series.length; index++) {
       final from = max(0, index - window + 1);
       final values = series.sublist(from, index + 1);
-      final expense =
-          (values.fold<int>(0, (sum, item) => sum + item.expense) / values.length)
-              .round();
+      final expense = (values.fold<int>(0, (sum, item) => sum + item.expense) /
+              values.length)
+          .round();
       result.add(
         AnalyticsSeriesPoint(
           start: series[index].start,
@@ -456,12 +458,15 @@ class AnalyticsDetailPage extends StatelessWidget {
         AnalyticsDetailKind.cashFlow ||
         AnalyticsDetailKind.savings ||
         AnalyticsDetailKind.categories ||
-        AnalyticsDetailKind.wallets => DeepDiveSection.overview,
-        AnalyticsDetailKind.pace || AnalyticsDetailKind.heatmap =>
+        AnalyticsDetailKind.wallets =>
+          DeepDiveSection.overview,
+        AnalyticsDetailKind.pace ||
+        AnalyticsDetailKind.heatmap =>
           DeepDiveSection.behavior,
         AnalyticsDetailKind.budgets ||
         AnalyticsDetailKind.reimbursements ||
-        AnalyticsDetailKind.goals => DeepDiveSection.risk,
+        AnalyticsDetailKind.goals =>
+          DeepDiveSection.risk,
         AnalyticsDetailKind.insights => DeepDiveSection.quality,
       };
 }
@@ -475,20 +480,35 @@ class _DetailHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = switch (kind) {
-      AnalyticsDetailKind.expense =>
-        ('原始支出', snapshot.expense, AnalyticsPalette.expense),
-      AnalyticsDetailKind.income =>
-        ('普通收入', snapshot.income, AnalyticsPalette.income),
-      AnalyticsDetailKind.cashFlow =>
-        ('净现金流', snapshot.cashFlow, snapshot.cashFlow >= 0
-            ? AnalyticsPalette.positive
-            : AnalyticsPalette.expense),
-      AnalyticsDetailKind.savings =>
-        ('净结余', snapshot.cashFlow, snapshot.cashFlow >= 0
-            ? AnalyticsPalette.positive
-            : AnalyticsPalette.expense),
-      AnalyticsDetailKind.reimbursements =>
-        ('已扣回', snapshot.reimbursed, AnalyticsPalette.reimbursement),
+      AnalyticsDetailKind.expense => (
+          '原始支出',
+          snapshot.expense,
+          AnalyticsPalette.expense
+        ),
+      AnalyticsDetailKind.income => (
+          '普通收入',
+          snapshot.income,
+          AnalyticsPalette.income
+        ),
+      AnalyticsDetailKind.cashFlow => (
+          '净现金流',
+          snapshot.cashFlow,
+          snapshot.cashFlow >= 0
+              ? AnalyticsPalette.positive
+              : AnalyticsPalette.expense
+        ),
+      AnalyticsDetailKind.savings => (
+          '净结余',
+          snapshot.cashFlow,
+          snapshot.cashFlow >= 0
+              ? AnalyticsPalette.positive
+              : AnalyticsPalette.expense
+        ),
+      AnalyticsDetailKind.reimbursements => (
+          '已扣回',
+          snapshot.reimbursed,
+          AnalyticsPalette.reimbursement
+        ),
       _ => ('统计周期', snapshot.netExpense, Theme.of(context).colorScheme.primary),
     };
     return GlassPanel(
@@ -562,10 +582,22 @@ class _PaceMetrics extends StatelessWidget {
       mainAxisSpacing: 10,
       childAspectRatio: 1.85,
       children: [
-        StatCard(label: '日均支出', value: moneyText(snapshot.averageDailyExpense), icon: QingheIcons.calendar),
-        StatCard(label: '单笔中位数', value: moneyText(snapshot.medianExpense), icon: QingheIcons.scales),
-        StatCard(label: '无支出日', value: '${snapshot.noSpendDays} 天', icon: QingheIcons.calendarCheck),
-        StatCard(label: '波动系数', value: snapshot.expenseVolatility.toStringAsFixed(2), icon: QingheIcons.chartLine),
+        StatCard(
+            label: '日均支出',
+            value: moneyText(snapshot.averageDailyExpense),
+            icon: QingheIcons.calendar),
+        StatCard(
+            label: '单笔中位数',
+            value: moneyText(snapshot.medianExpense),
+            icon: QingheIcons.scales),
+        StatCard(
+            label: '无支出日',
+            value: '${snapshot.noSpendDays} 天',
+            icon: QingheIcons.calendarCheck),
+        StatCard(
+            label: '波动系数',
+            value: snapshot.expenseVolatility.toStringAsFixed(2),
+            icon: QingheIcons.chartLine),
       ],
     );
   }
@@ -584,8 +616,15 @@ class _SavingsPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('净结余率', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-              Text('${(rate * 100).toStringAsFixed(1)}%', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
+              Expanded(
+                  child: Text('净结余率',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w900))),
+              Text(snapshot.savingsRateDisplay,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 22)),
             ],
           ),
           const SizedBox(height: 12),
@@ -594,8 +633,10 @@ class _SavingsPanel extends StatelessWidget {
           Row(
             children: [
               Expanded(child: _MiniValue(label: '收入', value: snapshot.income)),
-              Expanded(child: _MiniValue(label: '净支出', value: snapshot.netExpense)),
-              Expanded(child: _MiniValue(label: '净结余', value: snapshot.cashFlow)),
+              Expanded(
+                  child: _MiniValue(label: '净支出', value: snapshot.netExpense)),
+              Expanded(
+                  child: _MiniValue(label: '净结余', value: snapshot.cashFlow)),
             ],
           ),
         ],
@@ -612,7 +653,8 @@ class _MiniValue extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         children: [
           Text(label, style: Theme.of(context).textTheme.labelSmall),
-          Text(moneyText(value), style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(moneyText(value),
+              style: const TextStyle(fontWeight: FontWeight.w900)),
         ],
       );
 }
@@ -626,13 +668,18 @@ class _CategoryList extends StatelessWidget {
     return GlassPanel(
       padding: const EdgeInsets.all(10),
       child: Column(
-        children: categories.map((item) => ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          leading: CircleAvatar(child: Text('${(item.share * 100).round()}%')),
-          title: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text('${item.count} 笔 · 笔均 ${moneyText(item.average)}'),
-          trailing: MoneyText(item.amount),
-        )).toList(),
+        children: categories
+            .map((item) => ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: CircleAvatar(
+                      child: Text('${(item.share * 100).round()}%')),
+                  title: Text(item.name,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle:
+                      Text('${item.count} 笔 · 笔均 ${moneyText(item.average)}'),
+                  trailing: MoneyText(item.amount),
+                ))
+            .toList(),
       ),
     );
   }
@@ -648,12 +695,19 @@ class _EntryList extends StatelessWidget {
     return GlassPanel(
       padding: const EdgeInsets.all(4),
       child: Column(
-        children: entries.take(30).map((entry) => EntryTile(
-          entry: entry,
-          categoryName: store.categoryById(entry.categoryId)?.name ?? '未分类',
-          walletName: store.walletById(entry.walletId)?.name ?? '未知钱包',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EntryEditorPage(existing: entry))),
-        )).toList(),
+        children: entries
+            .take(30)
+            .map((entry) => EntryTile(
+                  entry: entry,
+                  categoryName:
+                      store.categoryById(entry.categoryId)?.name ?? '未分类',
+                  walletName: store.walletById(entry.walletId)?.name ?? '未知钱包',
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => EntryEditorPage(existing: entry))),
+                ))
+            .toList(),
       ),
     );
   }
@@ -676,14 +730,21 @@ class _BudgetDetailCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Expanded(child: Text(row.budget.name, style: const TextStyle(fontWeight: FontWeight.w900))),
-              Text('${(row.spentRatio * 100).toStringAsFixed(0)}%', style: TextStyle(color: color, fontWeight: FontWeight.w900)),
+              Expanded(
+                  child: Text(row.budget.name,
+                      style: const TextStyle(fontWeight: FontWeight.w900))),
+              Text('${(row.spentRatio * 100).toStringAsFixed(0)}%',
+                  style: TextStyle(color: color, fontWeight: FontWeight.w900)),
             ]),
             const SizedBox(height: 10),
             ProgressBar(value: row.spentRatio, color: color),
             const SizedBox(height: 10),
-            Text('已用 ${moneyText(row.spent)} / ${moneyText(row.budget.totalAmount)}'),
-            Text('按当前节奏预计 ${moneyText(row.forecast)}', style: Theme.of(context).textTheme.bodySmall),
+            Text(
+                '已用 ${moneyText(row.spent)} / ${moneyText(row.budget.totalAmount)}'),
+            Text(
+              '预测 ${moneyText(row.forecast)} · ${row.forecastMethod}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
       ),
@@ -703,8 +764,14 @@ class _ReimbursementSummary extends StatelessWidget {
         mainAxisSpacing: 10,
         childAspectRatio: 1.8,
         children: [
-          StatCard(label: '已扣回', value: moneyText(snapshot.reimbursed), icon: QingheIcons.repeat),
-          StatCard(label: '待报销', value: moneyText(snapshot.pendingReimbursement), icon: QingheIcons.clock),
+          StatCard(
+              label: '已扣回',
+              value: moneyText(snapshot.reimbursed),
+              icon: QingheIcons.repeat),
+          StatCard(
+              label: '待报销',
+              value: moneyText(snapshot.pendingReimbursement),
+              icon: QingheIcons.clock),
         ],
       );
 }
@@ -714,7 +781,8 @@ class _GoalCard extends StatelessWidget {
   final Goal goal;
   @override
   Widget build(BuildContext context) {
-    final ratio = goal.targetAmount <= 0 ? 0.0 : goal.currentAmount / goal.targetAmount;
+    final ratio =
+        goal.targetAmount <= 0 ? 0.0 : goal.currentAmount / goal.targetAmount;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassPanel(
@@ -723,13 +791,18 @@ class _GoalCard extends StatelessWidget {
             Row(children: [
               Icon(iconFromName(goal.icon), color: Color(goal.color)),
               const SizedBox(width: 10),
-              Expanded(child: Text(goal.name, style: const TextStyle(fontWeight: FontWeight.w900))),
+              Expanded(
+                  child: Text(goal.name,
+                      style: const TextStyle(fontWeight: FontWeight.w900))),
               Text('${(ratio * 100).clamp(0, 999).toStringAsFixed(0)}%'),
             ]),
             const SizedBox(height: 10),
             ProgressBar(value: ratio, color: Color(goal.color)),
             const SizedBox(height: 8),
-            Align(alignment: Alignment.centerLeft, child: Text('${moneyText(goal.currentAmount)} / ${moneyText(goal.targetAmount)}')),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                    '${moneyText(goal.currentAmount)} / ${moneyText(goal.targetAmount)}')),
           ],
         ),
       ),
@@ -754,13 +827,19 @@ class _InsightCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(backgroundColor: color.withValues(alpha: .14), child: Icon(QingheIcons.lightbulb, color: color)),
+            CircleAvatar(
+                backgroundColor: color.withValues(alpha: .14),
+                child: Icon(QingheIcons.lightbulb, color: color)),
             const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(insight.title, style: const TextStyle(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
-              Text(insight.detail),
-            ])),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(insight.title,
+                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text(insight.detail),
+                ])),
           ],
         ),
       ),

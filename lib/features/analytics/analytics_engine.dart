@@ -194,6 +194,7 @@ class BudgetAnalytics {
     required this.allocated,
     required this.elapsedRatio,
     required this.forecast,
+    this.forecastMethod = '线性日均',
   });
 
   final Budget budget;
@@ -201,6 +202,7 @@ class BudgetAnalytics {
   final int allocated;
   final double elapsedRatio;
   final int forecast;
+  final String forecastMethod;
 
   int get remaining => budget.totalAmount - spent;
 
@@ -257,6 +259,7 @@ class AnalyticsSnapshot {
     required this.pendingReimbursement,
     required this.cashFlow,
     required this.savingsRate,
+    this.savingsRateDefined = true,
     required this.transactionCount,
     required this.expenseCount,
     required this.averageExpense,
@@ -289,6 +292,10 @@ class AnalyticsSnapshot {
   final int pendingReimbursement;
   final int cashFlow;
   final double savingsRate;
+  final bool savingsRateDefined;
+  String get savingsRateDisplay => savingsRateDefined
+      ? '${(savingsRate * 100).toStringAsFixed(1)}%'
+      : '无收入基数';
   final int transactionCount;
   final int expenseCount;
   final int averageExpense;
@@ -318,9 +325,9 @@ class AnalyticsSnapshot {
 
   BudgetAnalytics? get highestRiskBudget {
     if (budgets.isEmpty) return null;
-    final sorted = [...budgets]
-      ..sort((left, right) =>
-          right.forecastRatio.compareTo(left.forecastRatio));
+    final sorted = [
+      ...budgets
+    ]..sort((left, right) => right.forecastRatio.compareTo(left.forecastRatio));
     return sorted.first;
   }
 }
@@ -469,6 +476,7 @@ class AnalyticsEngine {
       pendingReimbursement: currentTotals.pendingReimbursement,
       cashFlow: currentTotals.cashFlow,
       savingsRate: savingsRate,
+      savingsRateDefined: currentTotals.income > 0,
       transactionCount: currentEntries.length,
       expenseCount: expenseAmounts.length,
       averageExpense: averageExpense,
@@ -542,19 +550,22 @@ class AnalyticsEngine {
     }
 
     final ids = {...currentAmount.keys, ...previousAmount.keys};
-    final rows = ids.map((id) {
-      final amount = currentAmount[id] ?? 0;
-      final itemCount = count[id] ?? 0;
-      return CategoryAnalytics(
-        categoryId: id,
-        name: categoryName[id] ?? '未分类',
-        amount: amount,
-        previousAmount: previousAmount[id] ?? 0,
-        count: itemCount,
-        share: totalExpense <= 0 ? 0 : amount / totalExpense,
-        average: itemCount == 0 ? 0 : (amount / itemCount).round(),
-      );
-    }).where((row) => row.amount > 0 || row.previousAmount > 0).toList();
+    final rows = ids
+        .map((id) {
+          final amount = currentAmount[id] ?? 0;
+          final itemCount = count[id] ?? 0;
+          return CategoryAnalytics(
+            categoryId: id,
+            name: categoryName[id] ?? '未分类',
+            amount: amount,
+            previousAmount: previousAmount[id] ?? 0,
+            count: itemCount,
+            share: totalExpense <= 0 ? 0 : amount / totalExpense,
+            average: itemCount == 0 ? 0 : (amount / itemCount).round(),
+          );
+        })
+        .where((row) => row.amount > 0 || row.previousAmount > 0)
+        .toList();
 
     rows.sort((left, right) => right.amount.compareTo(left.amount));
     return rows;
@@ -571,8 +582,7 @@ class AnalyticsEngine {
 
     for (final entry in currentEntries) {
       if (entry.type == EntryType.expense) {
-        expense[entry.walletId] =
-            (expense[entry.walletId] ?? 0) + entry.amount;
+        expense[entry.walletId] = (expense[entry.walletId] ?? 0) + entry.amount;
         if (entry.reimbursedAmount > 0) {
           final walletId = entry.reimburseWalletId ?? entry.walletId;
           reimbursed[walletId] =
@@ -582,8 +592,7 @@ class AnalyticsEngine {
         reimbursed[entry.walletId] =
             (reimbursed[entry.walletId] ?? 0) + entry.amount;
       } else {
-        income[entry.walletId] =
-            (income[entry.walletId] ?? 0) + entry.amount;
+        income[entry.walletId] = (income[entry.walletId] ?? 0) + entry.amount;
       }
     }
 
@@ -597,8 +606,7 @@ class AnalyticsEngine {
         expense: walletExpense,
         income: income[wallet.id] ?? 0,
         reimbursed: reimbursed[wallet.id] ?? 0,
-        expenseShare:
-            totalExpense <= 0 ? 0 : walletExpense / totalExpense,
+        expenseShare: totalExpense <= 0 ? 0 : walletExpense / totalExpense,
       );
     }).toList();
 
@@ -616,7 +624,8 @@ class AnalyticsEngine {
     final rows = <BudgetAnalytics>[];
     for (final budget in budgets) {
       if (budget.status != BudgetStatus.active) continue;
-      if (budget.end.isBefore(period.start) || budget.start.isAfter(period.end)) {
+      if (budget.end.isBefore(period.start) ||
+          budget.start.isAfter(period.end)) {
         continue;
       }
 
@@ -629,10 +638,12 @@ class AnalyticsEngine {
         if (entry.type != EntryType.expense || entry.excludeFromAnalytics) {
           continue;
         }
-        if (entry.date.isBefore(budget.start) || entry.date.isAfter(budget.end)) {
+        if (entry.date.isBefore(budget.start) ||
+            entry.date.isAfter(budget.end)) {
           continue;
         }
-        if (entry.budgetId == budget.id || itemIds.contains(entry.budgetItemId)) {
+        if (entry.budgetId == budget.id ||
+            itemIds.contains(entry.budgetItemId)) {
           spent += entry.budgetImpact;
         }
       }
@@ -640,11 +651,25 @@ class AnalyticsEngine {
       final allocated = budgetItems
           .where((item) => item.budgetId == budget.id)
           .fold<int>(0, (sum, item) => sum + item.amount);
-      final pace = FinancialCalculations.budgetPace(
+      final dailySpending = <DateTime, int>{};
+      for (final entry in entries) {
+        if (entry.type != EntryType.expense ||
+            entry.excludeFromAnalytics ||
+            entry.date.isBefore(budget.start) ||
+            entry.date.isAfter(now) ||
+            (entry.budgetId != budget.id &&
+                !itemIds.contains(entry.budgetItemId))) {
+          continue;
+        }
+        final day = DateTime(entry.date.year, entry.date.month, entry.date.day);
+        dailySpending[day] = (dailySpending[day] ?? 0) + entry.budgetImpact;
+      }
+      final pace = FinancialCalculations.budgetPaceFromDailySpending(
         spent: spent,
         start: budget.start,
         end: budget.end,
         asOf: now,
+        dailySpending: dailySpending,
       );
 
       rows.add(
@@ -654,6 +679,7 @@ class AnalyticsEngine {
           allocated: allocated,
           elapsedRatio: pace.elapsedRatio,
           forecast: pace.forecast,
+          forecastMethod: pace.method,
         ),
       );
     }
@@ -691,7 +717,8 @@ class AnalyticsEngine {
           final proposedEnd = cursor
               .add(const Duration(days: 7))
               .subtract(const Duration(microseconds: 1));
-          final end = proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
+          final end =
+              proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
           buckets.add(
             _Bucket(
               start: cursor,
@@ -724,7 +751,8 @@ class AnalyticsEngine {
       var income = 0;
       var reimbursed = 0;
       for (final entry in entries) {
-        if (entry.date.isBefore(bucket.start) || entry.date.isAfter(bucket.end)) {
+        if (entry.date.isBefore(bucket.start) ||
+            entry.date.isAfter(bucket.end)) {
           continue;
         }
         if (entry.type == EntryType.expense) {
@@ -766,7 +794,8 @@ class AnalyticsEngine {
     }
 
     final result = <HeatmapDay>[];
-    var cursor = DateTime(period.start.year, period.start.month, period.start.day);
+    var cursor =
+        DateTime(period.start.year, period.start.month, period.start.day);
     final last = DateTime(period.end.year, period.end.month, period.end.day);
     while (!cursor.isAfter(last)) {
       result.add(
@@ -788,7 +817,6 @@ class AnalyticsEngine {
   static double _coefficientOfVariation(List<int> values) =>
       FinancialCalculations.coefficientOfVariation(values);
 
-
   static LedgerEntry? _largestExpense(List<LedgerEntry> entries) {
     LedgerEntry? result;
     for (final entry in entries) {
@@ -803,7 +831,6 @@ class AnalyticsEngine {
         income: income,
         cashFlow: cashFlow,
       );
-
 
   static List<FinancialInsight> _insights({
     required AnalyticsPeriod period,
@@ -831,8 +858,8 @@ class AnalyticsEngine {
     }
 
     if (previousTotals.expense > 0) {
-      final change = (totals.expense - previousTotals.expense) /
-          previousTotals.expense;
+      final change =
+          (totals.expense - previousTotals.expense) / previousTotals.expense;
       if (change >= .2) {
         result.add(
           FinancialInsight(
@@ -856,11 +883,12 @@ class AnalyticsEngine {
       }
     }
 
-    if (savingsRate >= .2) {
+    if (totals.income > 0 && savingsRate >= .2) {
       result.add(
         FinancialInsight(
           title: '结余表现良好',
-          detail: '净结余率达到 ${(savingsRate * 100).toStringAsFixed(1)}%，收入对净支出的覆盖较充分。',
+          detail:
+              '净结余率达到 ${(savingsRate * 100).toStringAsFixed(1)}%，收入对净支出的覆盖较充分。',
           tone: InsightTone.positive,
           code: 'savings-good',
         ),
@@ -869,7 +897,8 @@ class AnalyticsEngine {
       result.add(
         FinancialInsight(
           title: '本期出现负结余',
-          detail: '净支出超过收入 ${moneyText(totals.netExpense - totals.income)}，需要关注可延后或可压缩的消费。',
+          detail:
+              '净支出超过收入 ${moneyText(totals.netExpense - totals.income)}，需要关注可延后或可压缩的消费。',
           tone: InsightTone.danger,
           code: 'negative-cashflow',
         ),
@@ -927,7 +956,8 @@ class AnalyticsEngine {
       result.add(
         FinancialInsight(
           title: '有待回收报销款',
-          detail: '尚有 ${moneyText(totals.pendingReimbursement)} 未到账，到账后净支出和预算占用会同步下降。',
+          detail:
+              '尚有 ${moneyText(totals.pendingReimbursement)} 未到账，到账后净支出和预算占用会同步下降。',
           tone: InsightTone.neutral,
           code: 'reimbursement-pending',
         ),
@@ -937,7 +967,8 @@ class AnalyticsEngine {
     if (highestSpendDay != null && highestSpendDay.expense > 0) {
       result.add(
         FinancialInsight(
-          title: '支出峰值出现在${highestSpendDay.date.month}月${highestSpendDay.date.day}日',
+          title:
+              '支出峰值出现在${highestSpendDay.date.month}月${highestSpendDay.date.day}日',
           detail:
               '当天支出 ${moneyText(highestSpendDay.expense)}，共 ${highestSpendDay.count} 笔流水。',
           tone: InsightTone.neutral,

@@ -118,12 +118,14 @@ class BudgetRiskItem {
     required this.spent,
     required this.forecast,
     required this.elapsedRatio,
+    this.forecastMethod = '线性日均',
   });
 
   final Budget budget;
   final int spent;
   final int forecast;
   final double elapsedRatio;
+  final String forecastMethod;
 
   int get remaining => budget.totalAmount - spent;
 
@@ -209,6 +211,9 @@ class DeepDiveSnapshot {
         income: income,
         cashFlow: cashFlow,
       );
+
+  String get savingsRateDisplay =>
+      income <= 0 ? '无收入基数' : '${(savingsRate * 100).toStringAsFixed(1)}%';
 
   int get transactionCount => entries.length;
 
@@ -340,7 +345,8 @@ abstract final class DeepDiveEngine {
           filter.start.month,
           filter.start.day + index,
         );
-        final end = DateTime(start.year, start.month, start.day, 23, 59, 59, 999);
+        final end =
+            DateTime(start.year, start.month, start.day, 23, 59, 59, 999);
         return _seriesPoint(start, end, '${start.month}/${start.day}', entries);
       });
     }
@@ -541,9 +547,8 @@ abstract final class DeepDiveEngine {
         },
         amount: amount,
         count: counts[source] ?? 0,
-        subtitle: source == 'manual'
-            ? '应用内手动创建$refundText'
-            : '外部账单导入$refundText',
+        subtitle:
+            source == 'manual' ? '应用内手动创建$refundText' : '外部账单导入$refundText',
       );
     }).toList()
       ..sort((left, right) => right.amount.compareTo(left.amount));
@@ -598,7 +603,8 @@ abstract final class DeepDiveEngine {
         ..sort((left, right) => left.date.compareTo(right.date));
       var intervalTotal = 0;
       for (var index = 1; index < sorted.length; index++) {
-        intervalTotal += sorted[index].date.difference(sorted[index - 1].date).inDays.abs();
+        intervalTotal +=
+            sorted[index].date.difference(sorted[index - 1].date).inDays.abs();
       }
       final total = sorted.fold<int>(
         0,
@@ -677,7 +683,8 @@ abstract final class DeepDiveEngine {
     final amounts = List<int>.filled(4, 0);
     final counts = List<int>.filled(4, 0);
     for (final entry in entries) {
-      if (entry.type != EntryType.expense || entry.reimbursementRemaining <= 0) {
+      if (entry.type != EntryType.expense ||
+          entry.reimbursementRemaining <= 0) {
         continue;
       }
       final days = max(0, end.difference(entry.date).inDays);
@@ -744,11 +751,25 @@ abstract final class DeepDiveEngine {
                     itemIds.contains(entry.budgetItemId)),
           )
           .fold<int>(0, (sum, entry) => sum + entry.budgetImpact);
-      final pace = FinancialCalculations.budgetPace(
+      final dailySpending = <DateTime, int>{};
+      for (final entry in entries) {
+        if (entry.type != EntryType.expense ||
+            entry.excludeFromAnalytics ||
+            entry.date.isBefore(budget.start) ||
+            entry.date.isAfter(effectiveEnd) ||
+            (entry.budgetId != budget.id &&
+                !itemIds.contains(entry.budgetItemId))) {
+          continue;
+        }
+        final day = DateTime(entry.date.year, entry.date.month, entry.date.day);
+        dailySpending[day] = (dailySpending[day] ?? 0) + entry.budgetImpact;
+      }
+      final pace = FinancialCalculations.budgetPaceFromDailySpending(
         spent: spent,
         start: budget.start,
         end: budget.end,
         asOf: effectiveEnd,
+        dailySpending: dailySpending,
       );
       result.add(
         BudgetRiskItem(
@@ -756,19 +777,21 @@ abstract final class DeepDiveEngine {
           spent: spent,
           forecast: pace.forecast,
           elapsedRatio: pace.elapsedRatio,
+          forecastMethod: pace.method,
         ),
       );
     }
-    result.sort((left, right) => right.forecastRatio.compareTo(left.forecastRatio));
+    result.sort(
+        (left, right) => right.forecastRatio.compareTo(left.forecastRatio));
     return result;
   }
 
   static List<DataQualitySignal> _dataQuality(List<LedgerEntry> entries) {
-    final emptyDescription = entries
-        .where((entry) => entry.description.trim().isEmpty)
-        .length;
+    final emptyDescription =
+        entries.where((entry) => entry.description.trim().isEmpty).length;
     final noTags = entries.where((entry) => entry.tags.isEmpty).length;
-    final future = entries.where((entry) => entry.date.isAfter(DateTime.now())).length;
+    final future =
+        entries.where((entry) => entry.date.isAfter(DateTime.now())).length;
     final zero = entries.where((entry) => entry.amount <= 0).length;
     final duplicates = _duplicateCount(entries);
     return [
