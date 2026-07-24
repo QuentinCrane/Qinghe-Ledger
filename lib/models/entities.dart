@@ -10,6 +10,8 @@ enum ReimbursementStatus { none, pending, partial, reimbursed }
 
 enum BudgetCalculationType { manual, formula, calendar }
 
+enum RefundMatchConfidence { none, probable, exact }
+
 String newId() {
   final timestamp = DateTime.now().microsecondsSinceEpoch;
   final random = Random.secure().nextInt(1 << 32);
@@ -117,7 +119,8 @@ class Wallet {
       balance: moneyFromStoredValue(json['balance']),
       color: colorFromStoredValue(json['color'], 0xFF67B99A),
       userId: _stringOr(json['user_id'], 'local'),
-      icon: _stringOr(json['icon'], _walletTypeIconKey(json['type']?.toString())),
+      icon:
+          _stringOr(json['icon'], _walletTypeIconKey(json['type']?.toString())),
       createdAt: parseStoredDate(json['created_at']),
     );
   }
@@ -199,6 +202,7 @@ class LedgerEntry {
     this.tags = const [],
     this.source = 'manual',
     this.externalId,
+    this.merchantOrderId,
     this.counterparty,
     this.originalCategory,
     this.paymentMethod,
@@ -208,6 +212,9 @@ class LedgerEntry {
     this.affectsBalance = true,
     this.excludeFromAnalytics = false,
     this.isRefund = false,
+    this.refundForEntryId,
+    this.refundMatchConfidence = RefundMatchConfidence.none,
+    this.refundedAmount = 0,
   });
 
   final String id;
@@ -228,6 +235,7 @@ class LedgerEntry {
   final List<String> tags;
   final String source;
   final String? externalId;
+  final String? merchantOrderId;
   final String? counterparty;
   final String? originalCategory;
   final String? paymentMethod;
@@ -237,10 +245,13 @@ class LedgerEntry {
   final bool affectsBalance;
   final bool excludeFromAnalytics;
   final bool isRefund;
+  final String? refundForEntryId;
+  final RefundMatchConfidence refundMatchConfidence;
+  final int refundedAmount;
 
   int get budgetImpact {
     if (type != EntryType.expense || excludeFromAnalytics) return 0;
-    return max(0, amount - reimbursedAmount);
+    return max(0, amount - reimbursedAmount - refundedAmount);
   }
 
   int get reimbursementRemaining =>
@@ -269,6 +280,8 @@ class LedgerEntry {
     String? source,
     String? externalId,
     bool clearExternalId = false,
+    String? merchantOrderId,
+    bool clearMerchantOrderId = false,
     String? counterparty,
     bool clearCounterparty = false,
     String? originalCategory,
@@ -284,6 +297,10 @@ class LedgerEntry {
     bool? affectsBalance,
     bool? excludeFromAnalytics,
     bool? isRefund,
+    String? refundForEntryId,
+    bool clearRefundForEntry = false,
+    RefundMatchConfidence? refundMatchConfidence,
+    int? refundedAmount,
   }) {
     return LedgerEntry(
       id: id,
@@ -294,14 +311,12 @@ class LedgerEntry {
       createdAt: createdAt,
       type: type ?? this.type,
       categoryId: categoryId ?? this.categoryId,
-      budgetId: clearBudget || clearBudgetId
-          ? null
-          : (budgetId ?? this.budgetId),
+      budgetId:
+          clearBudget || clearBudgetId ? null : (budgetId ?? this.budgetId),
       budgetItemId: clearBudget || clearBudgetItemId
           ? null
           : (budgetItemId ?? this.budgetItemId),
-      reimbursementStatus:
-          reimbursementStatus ?? this.reimbursementStatus,
+      reimbursementStatus: reimbursementStatus ?? this.reimbursementStatus,
       reimbursementExpected:
           reimbursementExpected ?? this.reimbursementExpected,
       reimbursedAmount: reimbursedAmount ?? this.reimbursedAmount,
@@ -313,24 +328,31 @@ class LedgerEntry {
       tags: tags ?? this.tags,
       source: source ?? this.source,
       externalId: clearExternalId ? null : (externalId ?? this.externalId),
-      counterparty: clearCounterparty ? null : (counterparty ?? this.counterparty),
+      merchantOrderId: clearMerchantOrderId
+          ? null
+          : (merchantOrderId ?? this.merchantOrderId),
+      counterparty:
+          clearCounterparty ? null : (counterparty ?? this.counterparty),
       originalCategory: clearOriginalCategory
           ? null
           : (originalCategory ?? this.originalCategory),
-      paymentMethod: clearPaymentMethod
-          ? null
-          : (paymentMethod ?? this.paymentMethod),
+      paymentMethod:
+          clearPaymentMethod ? null : (paymentMethod ?? this.paymentMethod),
       transactionStatus: clearTransactionStatus
           ? null
           : (transactionStatus ?? this.transactionStatus),
       rawNote: clearRawNote ? null : (rawNote ?? this.rawNote),
-      importBatchId: clearImportBatchId
-          ? null
-          : (importBatchId ?? this.importBatchId),
+      importBatchId:
+          clearImportBatchId ? null : (importBatchId ?? this.importBatchId),
       affectsBalance: affectsBalance ?? this.affectsBalance,
-      excludeFromAnalytics:
-          excludeFromAnalytics ?? this.excludeFromAnalytics,
+      excludeFromAnalytics: excludeFromAnalytics ?? this.excludeFromAnalytics,
       isRefund: isRefund ?? this.isRefund,
+      refundForEntryId: clearRefundForEntry
+          ? null
+          : (refundForEntryId ?? this.refundForEntryId),
+      refundMatchConfidence:
+          refundMatchConfidence ?? this.refundMatchConfidence,
+      refundedAmount: refundedAmount ?? this.refundedAmount,
     );
   }
 
@@ -351,17 +373,18 @@ class LedgerEntry {
         // Original Qinghe field names are retained for backup compatibility.
         'is_pending_reimbursement': reimbursementExpected > 0,
         'pending_reimbursement_amount': reimbursementExpected,
-        'pending_reimbursement_status': reimbursementStatus ==
-                ReimbursementStatus.reimbursed
-            ? 'reimbursed'
-            : reimbursementExpected > 0
-                ? 'pending'
-                : null,
+        'pending_reimbursement_status':
+            reimbursementStatus == ReimbursementStatus.reimbursed
+                ? 'reimbursed'
+                : reimbursementExpected > 0
+                    ? 'pending'
+                    : null,
         'reimbursed_at': reimbursedAt?.toIso8601String(),
         'reimburse_wallet_id': reimburseWalletId,
         'tags': tags,
         'source': source,
         'external_id': externalId,
+        'merchant_order_id': merchantOrderId,
         'counterparty': counterparty,
         'original_category': originalCategory,
         'payment_method': paymentMethod,
@@ -371,12 +394,14 @@ class LedgerEntry {
         'affects_balance': affectsBalance,
         'exclude_from_analytics': excludeFromAnalytics,
         'is_refund': isRefund,
+        'refund_for_entry_id': refundForEntryId,
+        'refund_match_confidence': refundMatchConfidence.name,
+        'refunded_amount': refundedAmount,
       };
 
   factory LedgerEntry.fromJson(Map<String, dynamic> json) {
     final expected = moneyFromStoredValue(
-      json['reimbursement_expected'] ??
-          json['pending_reimbursement_amount'],
+      json['reimbursement_expected'] ?? json['pending_reimbursement_amount'],
     );
     final legacyStatus = json['pending_reimbursement_status'];
     final reimbursed = moneyFromStoredValue(
@@ -418,8 +443,7 @@ class LedgerEntry {
       reimbursementStatus: status,
       reimbursementExpected: expected,
       reimbursedAmount: reimbursed,
-      reimburseWalletId:
-          nullableStoredString(json['reimburse_wallet_id']),
+      reimburseWalletId: nullableStoredString(json['reimburse_wallet_id']),
       reimbursedAt: parseStoredDate(json['reimbursed_at']),
       tags: (json['tags'] as List?)
               ?.map((value) => value.toString())
@@ -428,6 +452,7 @@ class LedgerEntry {
           const [],
       source: _stringOr(json['source'], 'manual'),
       externalId: nullableStoredString(json['external_id']),
+      merchantOrderId: nullableStoredString(json['merchant_order_id']),
       counterparty: nullableStoredString(json['counterparty']),
       originalCategory: nullableStoredString(json['original_category']),
       paymentMethod: nullableStoredString(json['payment_method']),
@@ -437,6 +462,66 @@ class LedgerEntry {
       affectsBalance: json['affects_balance'] != false,
       excludeFromAnalytics: json['exclude_from_analytics'] == true,
       isRefund: json['is_refund'] == true,
+      refundForEntryId: nullableStoredString(json['refund_for_entry_id']),
+      refundMatchConfidence: RefundMatchConfidence.values.firstWhere(
+        (value) => value.name == json['refund_match_confidence'],
+        orElse: () => json['refund_for_entry_id'] == null
+            ? RefundMatchConfidence.none
+            : RefundMatchConfidence.probable,
+      ),
+      refundedAmount: moneyFromStoredValue(json['refunded_amount']),
+    );
+  }
+}
+
+/// A reimbursement is a cash event, not a mutable flag on the expense.
+/// LedgerEntry keeps a denormalized summary for old backups and old widgets.
+class ReimbursementEvent {
+  const ReimbursementEvent({
+    required this.id,
+    required this.expenseEntryId,
+    required this.amount,
+    required this.occurredAt,
+    required this.walletId,
+    required this.createdAt,
+    this.source = 'manual',
+    this.externalId,
+    this.note = '',
+  });
+
+  final String id;
+  final String expenseEntryId;
+  final int amount;
+  final DateTime occurredAt;
+  final String walletId;
+  final DateTime createdAt;
+  final String source;
+  final String? externalId;
+  final String note;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'expense_entry_id': expenseEntryId,
+        'amount': amount,
+        'occurred_at': occurredAt.toIso8601String(),
+        'wallet_id': walletId,
+        'created_at': createdAt.toIso8601String(),
+        'source': source,
+        'external_id': externalId,
+        'note': note,
+      };
+
+  factory ReimbursementEvent.fromJson(Map<String, dynamic> json) {
+    return ReimbursementEvent(
+      id: _requiredId(json['id']),
+      expenseEntryId: _stringOr(json['expense_entry_id'], ''),
+      amount: moneyFromStoredValue(json['amount']),
+      occurredAt: parseStoredDate(json['occurred_at']) ?? DateTime.now(),
+      walletId: _stringOr(json['wallet_id'], ''),
+      createdAt: parseStoredDate(json['created_at']) ?? DateTime.now(),
+      source: _stringOr(json['source'], 'manual'),
+      externalId: nullableStoredString(json['external_id']),
+      note: _stringOr(json['note'], ''),
     );
   }
 }
@@ -1039,8 +1124,7 @@ class BudgetSettlement {
 
   int get remaining => totalAmount - netSpent;
 
-  double get utilization =>
-      totalAmount <= 0 ? 0 : netSpent / totalAmount;
+  double get utilization => totalAmount <= 0 ? 0 : netSpent / totalAmount;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -1175,10 +1259,10 @@ class ReportSnapshot {
     this.period,
     this.reportType,
   })  : reimbursedAmount = reimbursedAmount ?? 0,
-        netExpense = netExpense ??
-            max(0, totalExpense - (reimbursedAmount ?? 0)),
-        cashFlow = cashFlow ??
-            (totalIncome + (reimbursedAmount ?? 0) - totalExpense),
+        netExpense =
+            netExpense ?? max(0, totalExpense - (reimbursedAmount ?? 0)),
+        cashFlow =
+            cashFlow ?? (totalIncome + (reimbursedAmount ?? 0) - totalExpense),
         savingsRate = savingsRate ??
             (totalIncome <= 0
                 ? ((cashFlow ??
@@ -1207,6 +1291,7 @@ class ReportSnapshot {
   /// All expense entries before reimbursement deduction.
   final int totalExpense;
   final int totalIncome;
+
   /// Application reimbursement plus imported platform refund deductions.
   final int reimbursedAmount;
 

@@ -106,7 +106,6 @@ class AnimatedMetricIcon extends StatelessWidget {
   }
 }
 
-
 class InfoIconButton extends StatelessWidget {
   const InfoIconButton({
     super.key,
@@ -287,10 +286,10 @@ class MoneyText extends StatelessWidget {
     final prefix = signed && cents > 0 ? '+' : '';
     final resolvedStyle = style ??
         Theme.of(context).textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w800,
-          fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: size,
-        );
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              fontSize: size,
+            );
     return AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -399,10 +398,15 @@ class EntryTile extends StatelessWidget {
             ? QingheColors.income
             : QingheColors.danger;
     final reimbursementRemaining =
-        (entry.reimbursementExpected - entry.reimbursedAmount).clamp(0, 1 << 62);
+        (entry.reimbursementExpected - entry.reimbursedAmount)
+            .clamp(0, 1 << 62);
     final reimbursementLabel = entry.reimbursementExpected > 0
         ? ' · 待报销 ${moneyText(reimbursementRemaining.toInt())}'
         : '';
+    final refundLabel =
+        entry.type == EntryType.expense && entry.refundedAmount > 0
+            ? ' · 已退款 ${moneyText(entry.refundedAmount)}'
+            : '';
     final sourceLabel = switch (entry.source) {
       'wechat' => '微信',
       'alipay' => '支付宝',
@@ -466,7 +470,8 @@ class EntryTile extends StatelessWidget {
           '${entry.date.month}/${entry.date.day}'
           '${sourceLabel == null ? '' : ' · $sourceLabel'}'
           '${neutral ? ' · 不计收支' : ''}'
-          '$reimbursementLabel',
+          '$reimbursementLabel'
+          '$refundLabel',
         ),
         trailing: MoneyText(
           neutral ? entry.amount : (income ? entry.amount : -entry.amount),
@@ -505,7 +510,8 @@ class EmptyState extends StatelessWidget {
             Icon(
               icon,
               size: 54,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: .65),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: .65),
             ),
             const SizedBox(height: 16),
             Text(
@@ -553,7 +559,6 @@ class ProgressBar extends StatelessWidget {
 }
 
 IconData iconFromName(String name) => QingheIconCatalog.fromStoredName(name);
-
 
 class QingheSelectOption<T> {
   const QingheSelectOption({
@@ -663,9 +668,8 @@ class QingheSelectField<T> extends StatelessWidget {
             child: SafeArea(
               top: false,
               child: Column(
-                mainAxisSize: options.length > 6
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
+                mainAxisSize:
+                    options.length > 6 ? MainAxisSize.max : MainAxisSize.min,
                 children: [
                   const SizedBox(height: 10),
                   Container(
@@ -698,7 +702,9 @@ class QingheSelectField<T> extends StatelessWidget {
                     ),
                   ),
                   if (options.length > 6)
-                    Expanded(child: _QingheSelectList<T>(options: options, value: value))
+                    Expanded(
+                        child: _QingheSelectList<T>(
+                            options: options, value: value))
                   else
                     _QingheSelectList<T>(
                       options: options,

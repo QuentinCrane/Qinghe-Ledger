@@ -37,24 +37,24 @@ abstract final class StatementImportService {
       final defaultCategory = type == EntryType.income
           ? options.defaultIncomeCategoryId
           : options.defaultExpenseCategoryId;
-      final categoryId = options.autoCategorize
-          ? row.effectiveCategoryId
-          : defaultCategory;
+      final categoryId =
+          options.autoCategorize ? row.effectiveCategoryId : defaultCategory;
       final tags = <String>{
         ...options.tags.map((tag) => tag.trim()),
         ...row.additionalTags.map((tag) => tag.trim()),
         if (options.addPlatformTag) parsed.source.label,
-        if (options.addOriginalCategoryTag && row.originalCategory.trim().isNotEmpty)
+        if (options.addOriginalCategoryTag &&
+            row.originalCategory.trim().isNotEmpty)
           '原分类:${row.originalCategory.trim()}',
         if (options.addPaymentMethodTag && row.paymentMethod.trim().isNotEmpty)
           '支付方式:${row.paymentMethod.trim()}',
         if (row.isRefund) '退款',
         if (row.neutral) '不计收支',
       }..removeWhere((tag) => tag.isEmpty);
-      final displayName = row.counterparty.trim().isNotEmpty &&
-              row.counterparty.trim() != '/'
-          ? row.counterparty.trim()
-          : row.title;
+      final displayName =
+          row.counterparty.trim().isNotEmpty && row.counterparty.trim() != '/'
+              ? row.counterparty.trim()
+              : row.title;
       final entry = LedgerEntry(
         id: newId(),
         walletId: options.walletId,
@@ -66,16 +66,18 @@ abstract final class StatementImportService {
         categoryId: categoryId,
         tags: tags.toList(growable: false),
         source: parsed.source.storageValue,
-        externalId: row.externalId.trim().isEmpty ? null : row.externalId.trim(),
-        counterparty: row.counterparty.trim().isEmpty
+        externalId:
+            row.externalId.trim().isEmpty ? null : row.externalId.trim(),
+        merchantOrderId: row.merchantOrderId.trim().isEmpty
             ? null
-            : row.counterparty.trim(),
+            : row.merchantOrderId.trim(),
+        counterparty:
+            row.counterparty.trim().isEmpty ? null : row.counterparty.trim(),
         originalCategory: row.originalCategory.trim().isEmpty
             ? null
             : row.originalCategory.trim(),
-        paymentMethod: row.paymentMethod.trim().isEmpty
-            ? null
-            : row.paymentMethod.trim(),
+        paymentMethod:
+            row.paymentMethod.trim().isEmpty ? null : row.paymentMethod.trim(),
         transactionStatus: row.status.trim().isEmpty ? null : row.status.trim(),
         rawNote: _rawNote(row),
         importBatchId: batchId,
@@ -118,11 +120,20 @@ abstract final class StatementImportService {
     final parts = <String>[];
     final description = row.description.trim();
     final note = row.note.trim();
-    if (description.isNotEmpty && description != '/' &&
+    if (description.isNotEmpty &&
+        description != '/' &&
         description != row.counterparty.trim()) {
       parts.add('原商品:$description');
     }
     if (note.isNotEmpty && note != '/') parts.add('原备注:$note');
+    final transactionId = row.externalId.trim();
+    if (transactionId.isNotEmpty && transactionId != '/') {
+      parts.add('交易单号:$transactionId');
+    }
+    final merchantOrderId = row.merchantOrderId.trim();
+    if (merchantOrderId.isNotEmpty && merchantOrderId != '/') {
+      parts.add('商户单号:$merchantOrderId');
+    }
     return parts.isEmpty ? null : parts.join(' · ');
   }
 }

@@ -38,7 +38,8 @@ void main() {
     await store.initialize();
   });
 
-  test('expense, reimbursement and delete form an exact wallet rollback', () async {
+  test('expense, reimbursement and delete form an exact wallet rollback',
+      () async {
     final wallet = store.wallets.first;
     final entry = LedgerEntry(
       id: 'expense-1',
@@ -67,7 +68,8 @@ void main() {
     expect(store.entries, isEmpty);
   });
 
-  test('later partial reimbursements keep using the first destination', () async {
+  test('later partial reimbursements keep using the first destination',
+      () async {
     final source = store.wallets.first;
     final destinationA = Wallet(
       id: 'refund-a',
@@ -107,7 +109,8 @@ void main() {
     expect(store.entries.single.reimburseWalletId, destinationA.id);
   });
 
-  test('editing transaction reverses old wallet and applies new wallet', () async {
+  test('editing transaction reverses old wallet and applies new wallet',
+      () async {
     final oldWallet = store.wallets.first;
     final newWallet = Wallet(
       id: 'wallet-2',
@@ -129,7 +132,8 @@ void main() {
       categoryId: 'food',
     );
     await store.addEntry(entry);
-    await store.updateEntry(entry.copyWith(walletId: newWallet.id, amount: 8000));
+    await store
+        .updateEntry(entry.copyWith(walletId: newWallet.id, amount: 8000));
 
     expect(store.walletById(oldWallet.id)!.balance, 0);
     expect(store.walletById(newWallet.id)!.balance, -8000);
@@ -230,7 +234,6 @@ void main() {
     expect(store.budgets.single.start, DateTime(2026, 7, 1));
   });
 
-
   test('budget template creates an independent budget and item ids', () async {
     final source = store.budgets.first;
     final template = await store.saveBudgetAsTemplate(
@@ -250,14 +253,14 @@ void main() {
         .where((item) => item.budgetId == source.id)
         .map((item) => item.id)
         .toSet();
-    final createdItems = store.budgetItems
-        .where((item) => item.budgetId == created.id)
-        .toList();
+    final createdItems =
+        store.budgetItems.where((item) => item.budgetId == created.id).toList();
     expect(createdItems, hasLength(template.items.length));
     expect(createdItems.every((item) => !sourceIds.contains(item.id)), isTrue);
   });
 
-  test('budget settlement freezes gross reimbursement net and category', () async {
+  test('budget settlement freezes gross reimbursement net and category',
+      () async {
     final budget = store.budgets.first;
     final item = store.budgetItems.first;
     final wallet = store.wallets.first;
@@ -367,7 +370,8 @@ void main() {
     expect(store.spentForItem(item.id), 4000);
   });
 
-  test('schema v6 preserves local profile tags and full theme preferences', () async {
+  test('schema v6 preserves local profile tags and full theme preferences',
+      () async {
     await store.updateLocalProfile(
       name: '李屹轩',
       tags: const ['学生', '本地账本'],
@@ -415,16 +419,17 @@ void main() {
     );
     await store.updateBudgetItem(updated);
 
-    final actual = store.budgetItems.firstWhere((item) => item.id == original.id);
+    final actual =
+        store.budgetItems.firstWhere((item) => item.id == original.id);
     expect(actual.id, original.id);
     expect(actual.budgetId, original.budgetId);
     expect(actual.name, '日常餐饮');
     expect(actual.amount, 160000);
   });
 
-
-  test('import removes orphan budget items before repairing entry references', () async {
-    final storage = MemoryStorage();
+  test('import removes orphan budget items before repairing entry references',
+      () async {
+    final storage = FakePlatformStorage();
     final store = LedgerStore(storage);
     await store.initialize();
 
@@ -451,7 +456,8 @@ void main() {
     expect(store.entries.single.budgetItemId, isNull);
   });
 
-  test('legacy category ids, aliases and template references stay canonical', () async {
+  test('legacy category ids, aliases and template references stay canonical',
+      () async {
     final payload = jsonEncode({
       'schemaVersion': 3,
       'wallets': [
@@ -630,8 +636,8 @@ void main() {
     );
   });
 
-
-  test('schema v6 preserves detailed preferences and default entry choices', () async {
+  test('schema v6 preserves detailed preferences and default entry choices',
+      () async {
     final wallet = store.wallets.first;
     await store.updatePreferences(
       defaultWalletId: wallet.id,
@@ -660,7 +666,9 @@ void main() {
     expect(restored.showHealthScore, isFalse);
   });
 
-  test('report snapshot stores detailed trend, note, sections and recommendations', () async {
+  test(
+      'report snapshot stores detailed trend, note, sections and recommendations',
+      () async {
     final wallet = store.wallets.first;
     await store.addEntry(
       LedgerEntry(
@@ -706,7 +714,8 @@ void main() {
     expect(report.extendedStats['reportSchemaVersion'], 3);
   });
 
-  test('duplicate cleanup removes later exact record and rolls back balance', () async {
+  test('duplicate cleanup removes later exact record and rolls back balance',
+      () async {
     final wallet = store.wallets.first;
     LedgerEntry duplicate(String id, DateTime createdAt) => LedgerEntry(
           id: id,
@@ -725,7 +734,8 @@ void main() {
 
     final removed = await store.removeExactDuplicateEntries();
     expect(removed, 1);
-    expect(store.entries.where((entry) => entry.description == '重复早餐'), hasLength(1));
+    expect(store.entries.where((entry) => entry.description == '重复早餐'),
+        hasLength(1));
     expect(store.wallets.first.balance, -1000);
   });
 
@@ -757,8 +767,9 @@ void main() {
     expect(year.reportType, 'year');
   });
 
-
-  test('statement import records preview skips and undo restores wallet exactly', () async {
+  test(
+      'statement import records preview skips and undo restores wallet exactly',
+      () async {
     final wallet = store.wallets.first;
     final batch = ImportBatch(
       id: 'statement-batch-1',
@@ -839,7 +850,8 @@ void main() {
 
     final restored = LedgerStore(FakePlatformStorage());
     await restored.importJson(store.exportJson(), persist: false);
-    final imported = restored.entries.firstWhere((entry) => entry.id == expense.id);
+    final imported =
+        restored.entries.firstWhere((entry) => entry.id == expense.id);
     expect(imported.source, 'wechat');
     expect(imported.externalId, 'wx-order-1');
     expect(imported.counterparty, '便利店');
@@ -850,11 +862,11 @@ void main() {
     expect(restored.importBatches.single.fileName, '微信支付账单.xlsx');
 
     expect(await restored.undoImportBatch(batch.id), isTrue);
-    expect(restored.entries.where((entry) => entry.importBatchId == batch.id), isEmpty);
+    expect(restored.entries.where((entry) => entry.importBatchId == batch.id),
+        isEmpty);
     expect(restored.importBatches, isEmpty);
     expect(restored.walletById(wallet.id)!.balance, 0);
   });
-
 
   test('import batch keeps skipped and duplicate counters disjoint', () async {
     final wallet = store.wallets.first;
@@ -904,7 +916,9 @@ void main() {
     expect(store.importBatches.first.duplicateCount, 2);
   });
 
-  test('editing imported entry with copyWith keeps source metadata and balance policy', () async {
+  test(
+      'editing imported entry with copyWith keeps source metadata and balance policy',
+      () async {
     final imported = LedgerEntry(
       id: 'alipay-entry',
       walletId: store.wallets.first.id,
@@ -938,8 +952,9 @@ void main() {
     expect(edited.affectsBalance, isFalse);
   });
 
-
-  test('report treats imported platform refund as deduction not ordinary income', () async {
+  test(
+      'report treats imported platform refund as deduction not ordinary income',
+      () async {
     final wallet = store.wallets.first;
     await store.addEntry(
       LedgerEntry(
@@ -1010,7 +1025,6 @@ void main() {
     expect(wechat['netExpense'], 3000);
   });
 
-
   test('manual refresh reloads the latest local snapshot', () async {
     final snapshot = store.toJsonMap();
     final wallets = (snapshot['wallets'] as List).cast<Map<String, dynamic>>();
@@ -1024,8 +1038,6 @@ void main() {
     expect(store.wallets.first.name, '刷新后的钱包');
     expect(store.wallets.first.icon, 'bank');
   });
-
-
 
   test('excluded neutral entries never consume a budget', () async {
     final budget = Budget(
@@ -1062,7 +1074,8 @@ void main() {
     expect(settlement.transactionCount, 0);
   });
 
-  test('deleting budget detaches entries and keeps financial history intact', () async {
+  test('deleting budget detaches entries and keeps financial history intact',
+      () async {
     final wallet = store.wallets.first;
     final budget = Budget(
       id: 'delete-budget',
@@ -1107,11 +1120,21 @@ void main() {
     expect(impact.linkedEntryCount, 1);
     expect(impact.settlementCount, 1);
     expect(store.budgetById(budget.id), isNull);
-    expect(store.budgetItems.where((value) => value.budgetId == budget.id), isEmpty);
-    expect(store.entries.singleWhere((entry) => entry.id == 'linked-entry').budgetId, isNull);
-    expect(store.entries.singleWhere((entry) => entry.id == 'linked-entry').budgetItemId, isNull);
+    expect(store.budgetItems.where((value) => value.budgetId == budget.id),
+        isEmpty);
+    expect(
+        store.entries
+            .singleWhere((entry) => entry.id == 'linked-entry')
+            .budgetId,
+        isNull);
+    expect(
+        store.entries
+            .singleWhere((entry) => entry.id == 'linked-entry')
+            .budgetItemId,
+        isNull);
     expect(store.walletById(wallet.id)!.balance, balanceBeforeDelete);
-    expect(store.budgetSettlements.map((value) => value.id), contains(settlement.id));
+    expect(store.budgetSettlements.map((value) => value.id),
+        contains(settlement.id));
   });
 
   test('budget deletion can also remove frozen settlement snapshots', () async {
@@ -1136,8 +1159,8 @@ void main() {
     );
   });
 
-
-  test('repair only converts Alipay investment yield and preserves wallet', () async {
+  test('repair only converts Alipay investment yield and preserves wallet',
+      () async {
     final wallet = store.wallets.first;
     final originalBalance = wallet.balance;
     final batch = ImportBatch(
@@ -1210,14 +1233,15 @@ void main() {
     final repaired = await store.repairAlipayInvestmentIncomeDirections();
 
     expect(repaired, 1);
-    final yield = store.entries.singleWhere((entry) => entry.id == legacyYield.id);
+    final repairedEntry =
+        store.entries.singleWhere((entry) => entry.id == legacyYield.id);
     final untouchedTransfer =
         store.entries.singleWhere((entry) => entry.id == transfer.id);
-    expect(yield.type, EntryType.income);
-    expect(yield.categoryId, 'investment');
-    expect(yield.excludeFromAnalytics, isFalse);
-    expect(yield.tags, contains('投资收益'));
-    expect(yield.tags, isNot(contains('不计收支')));
+    expect(repairedEntry.type, EntryType.income);
+    expect(repairedEntry.categoryId, 'investment');
+    expect(repairedEntry.excludeFromAnalytics, isFalse);
+    expect(repairedEntry.tags, contains('投资收益'));
+    expect(repairedEntry.tags, isNot(contains('不计收支')));
     expect(untouchedTransfer.type, EntryType.expense);
     expect(untouchedTransfer.excludeFromAnalytics, isTrue);
     expect(store.walletById(wallet.id)!.balance, originalBalance);
@@ -1225,7 +1249,8 @@ void main() {
     expect(store.importBatches.single.expenseAmount, 0);
   });
 
-  test('report preserves excess platform refund as positive cash movement', () async {
+  test('report preserves excess platform refund as positive cash movement',
+      () async {
     final wallet = store.wallets.first;
     await store.addEntry(
       LedgerEntry(
@@ -1279,5 +1304,4 @@ void main() {
     expect(report.cashFlow, 4000);
     expect(report.savingsRate, 1);
   });
-
 }

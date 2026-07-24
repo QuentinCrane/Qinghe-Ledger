@@ -8,7 +8,6 @@ import '../core/finance_calculations.dart';
 import '../models/entities.dart';
 import '../services/platform_storage.dart';
 
-
 class BudgetDeleteImpact {
   const BudgetDeleteImpact({
     required this.budgetId,
@@ -69,6 +68,7 @@ class LedgerStore extends ChangeNotifier {
   List<Wallet> wallets = [];
   List<Category> categories = [];
   List<LedgerEntry> entries = [];
+  List<ReimbursementEvent> reimbursementEvents = [];
   List<Budget> budgets = [];
   List<BudgetItem> budgetItems = [];
   List<BudgetTemplate> budgetTemplates = [];
@@ -95,7 +95,6 @@ class LedgerStore extends ChangeNotifier {
       notifyListeners();
     }
   }
-
 
   Future<bool> refreshFromDisk() async {
     final previousLoading = loading;
@@ -414,7 +413,13 @@ class LedgerStore extends ChangeNotifier {
     _applyBaseEntry(normalized, multiplier: 1);
     await _changed();
     if (soundEnabled) {
-      await SystemSound.play(SystemSoundType.click);
+      try {
+        await SystemSound.play(SystemSoundType.click);
+      } on Object catch (_) {
+        // Unit tests and some desktop targets have no ServicesBinding/audio
+        // channel. The accounting mutation must not fail because a click sound
+        // cannot be routed.
+      }
     }
   }
 
@@ -444,10 +449,19 @@ class LedgerStore extends ChangeNotifier {
     final old = entries.removeAt(index);
     _applyBaseEntry(old, multiplier: -1);
     _applyReimbursement(old, multiplier: -1);
+    reimbursementEvents.removeWhere((event) => event.expenseEntryId == id);
     await _changed();
   }
 
-  Future<void> reimburse(String id, int amount, String requestedWalletId) async {
+  Future<void> reimburse(
+    String id,
+    int amount,
+    String requestedWalletId, {
+    DateTime? occurredAt,
+    String source = 'manual',
+    String? externalId,
+    String note = '',
+  }) async {
     final index = entries.indexWhere((entry) => entry.id == id);
     if (index < 0 || amount <= 0) return;
 
@@ -456,27 +470,57 @@ class LedgerStore extends ChangeNotifier {
       return;
     }
 
-    // The compact schema stores one reimbursement destination per expense.
-    // Once the first partial reimbursement has happened, later installments
-    // deliberately keep using that wallet so edit/delete rollback remains exact.
-    final walletId = old.reimburseWalletId ?? requestedWalletId;
+    if (reimbursementEvents
+            .where((event) => event.expenseEntryId == id)
+            .isEmpty &&
+        old.reimbursedAmount > 0) {
+      reimbursementEvents.add(
+        ReimbursementEvent(
+          id: 'legacy-${old.id}',
+          expenseEntryId: old.id,
+          amount: old.reimbursedAmount,
+          occurredAt: old.reimbursedAt ?? old.date,
+          walletId: old.reimburseWalletId ?? old.walletId,
+          createdAt: old.createdAt,
+          source: 'legacy',
+          note: '从旧版流水报销字段迁移',
+        ),
+      );
+    }
+
+    final alreadyReimbursed = reimbursementEvents
+        .where((event) => event.expenseEntryId == id)
+        .fold<int>(0, (sum, event) => sum + event.amount);
+    final walletId = requestedWalletId;
     if (walletById(walletId) == null) {
       throw StateError('Wallet $walletId does not exist.');
     }
 
-    final applied = min(amount, old.reimbursementRemaining);
-    final total = old.reimbursedAmount + applied;
+    final applied =
+        min(amount, max(0, old.reimbursementExpected - alreadyReimbursed));
+    final total = alreadyReimbursed + applied;
     final status = total >= old.reimbursementExpected
         ? ReimbursementStatus.reimbursed
         : ReimbursementStatus.partial;
 
+    final event = ReimbursementEvent(
+      id: newId(),
+      expenseEntryId: id,
+      amount: applied,
+      occurredAt: occurredAt ?? DateTime.now(),
+      walletId: walletId,
+      createdAt: DateTime.now(),
+      source: source,
+      externalId: externalId,
+      note: note,
+    );
+    reimbursementEvents.add(event);
     entries[index] = old.copyWith(
       reimbursedAmount: total,
       reimburseWalletId: walletId,
       reimbursementStatus: status,
-      reimbursedAt:
-          status == ReimbursementStatus.reimbursed ? DateTime.now() : null,
-      clearReimbursedAt: status != ReimbursementStatus.reimbursed,
+      reimbursedAt: event.occurredAt,
+      clearReimbursedAt: false,
     );
     _applyWalletDelta(walletId, applied);
     await _changed();
@@ -506,6 +550,7 @@ class LedgerStore extends ChangeNotifier {
       accepted.add(_normalizedEntry(candidate));
     }
 
+    _linkImportedRefunds(accepted);
     for (final entry in accepted) {
       entries.add(entry);
       _applyBaseEntry(entry, multiplier: 1);
@@ -675,8 +720,8 @@ class LedgerStore extends ChangeNotifier {
     // balances, reimbursements and historical cash flow remain unchanged.
     entries = entries.map((entry) {
       final linkedBudget = entry.budgetId == budgetId;
-      final linkedItem = entry.budgetItemId != null &&
-          itemIds.contains(entry.budgetItemId);
+      final linkedItem =
+          entry.budgetItemId != null && itemIds.contains(entry.budgetItemId);
       if (!linkedBudget && !linkedItem) return entry;
       return entry.copyWith(
         clearBudgetId: linkedBudget,
@@ -701,7 +746,8 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Future<void> updateBudgetItem(BudgetItem item) async {
-    final index = budgetItems.indexWhere((candidate) => candidate.id == item.id);
+    final index =
+        budgetItems.indexWhere((candidate) => candidate.id == item.id);
     if (index < 0) return;
     budgetItems[index] = item;
     await _changed();
@@ -1025,7 +1071,8 @@ class LedgerStore extends ChangeNotifier {
           (sourceReimbursement[source] ?? 0) + entry.reimbursedAmount;
       sourceCounts[source] = (sourceCounts[source] ?? 0) + 1;
     }
-    for (final entry in scoped.where((entry) => entry.type == EntryType.income)) {
+    for (final entry
+        in scoped.where((entry) => entry.type == EntryType.income)) {
       final source = entry.source.trim().isEmpty ? 'manual' : entry.source;
       sourceCounts[source] = (sourceCounts[source] ?? 0) + 1;
       if (entry.isRefund) {
@@ -1154,8 +1201,7 @@ class LedgerStore extends ChangeNotifier {
       row['count'] = (row['count'] ?? 0) + 1;
       if (entry.type == EntryType.expense) {
         row['expense'] = (row['expense'] ?? 0) + entry.amount;
-        row['reimbursed'] =
-            (row['reimbursed'] ?? 0) + entry.reimbursedAmount;
+        row['reimbursed'] = (row['reimbursed'] ?? 0) + entry.reimbursedAmount;
       } else if (entry.isRefund) {
         row['refund'] = (row['refund'] ?? 0) + entry.amount;
       } else {
@@ -1188,8 +1234,7 @@ class LedgerStore extends ChangeNotifier {
       (sum, value) => sum + value,
     );
     if (sortedCategories.isNotEmpty && categorizedNetExpense > 0) {
-      final topShare =
-          sortedCategories.first.value / categorizedNetExpense;
+      final topShare = sortedCategories.first.value / categorizedNetExpense;
       if (topShare >= .35) {
         final name = categoryById(sortedCategories.first.key)?.name ??
             sortedCategories.first.key;
@@ -1232,8 +1277,7 @@ class LedgerStore extends ChangeNotifier {
       ..sort(
         (left, right) => ((right['grossExpense'] as int) +
                 (right['income'] as int))
-            .compareTo((left['grossExpense'] as int) +
-                (left['income'] as int)),
+            .compareTo((left['grossExpense'] as int) + (left['income'] as int)),
       );
 
     final extendedStats = <String, dynamic>{
@@ -1245,13 +1289,15 @@ class LedgerStore extends ChangeNotifier {
           'key': 'cashFlow',
           'label': '现金流与结余',
           'score': healthResult.cashFlowScore,
-          'detail': '现金流 ${moneyText(cashFlow)} · 储蓄率 ${(savingsRate * 100).toStringAsFixed(1)}%',
+          'detail':
+              '现金流 ${moneyText(cashFlow)} · 储蓄率 ${(savingsRate * 100).toStringAsFixed(1)}%',
         },
         {
           'key': 'stability',
           'label': '日支出稳定性',
           'score': healthResult.stabilityScore,
-          'detail': '无支出日 $noSpendDays 天 · 波动系数 ${dailyVolatility.toStringAsFixed(2)}',
+          'detail':
+              '无支出日 $noSpendDays 天 · 波动系数 ${dailyVolatility.toStringAsFixed(2)}',
         },
         {
           'key': 'budget',
@@ -1622,7 +1668,12 @@ class LedgerStore extends ChangeNotifier {
       if (parts.length != 2) return fallback;
       final hour = int.tryParse(parts[0]);
       final minute = int.tryParse(parts[1]);
-      if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      if (hour == null ||
+          minute == null ||
+          hour < 0 ||
+          hour > 23 ||
+          minute < 0 ||
+          minute > 59) {
         return fallback;
       }
       return hour * 60 + minute;
@@ -1663,7 +1714,7 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJsonMap() => {
-        'schemaVersion': 6,
+        'schemaVersion': 7,
         'meta': {
           'version': '1.9.1',
           'exportDate': DateTime.now().toIso8601String(),
@@ -1676,6 +1727,8 @@ class LedgerStore extends ChangeNotifier {
             .map((item) => item.toJson())
             .toList(),
         'expenses': entries.map((item) => item.toJson()).toList(),
+        'reimbursementEvents':
+            reimbursementEvents.map((item) => item.toJson()).toList(),
         'budgets': budgets.map((item) => item.toJson()).toList(),
         'budgetItems': budgetItems.map(_budgetItemExport).toList(),
         'budgetTemplates':
@@ -1747,7 +1800,8 @@ class LedgerStore extends ChangeNotifier {
         },
       };
 
-  String exportJson() => const JsonEncoder.withIndent('  ').convert(toJsonMap());
+  String exportJson() =>
+      const JsonEncoder.withIndent('  ').convert(toJsonMap());
 
   Future<void> importJson(String raw, {bool persist = true}) async {
     final decoded = jsonDecode(raw);
@@ -1797,6 +1851,17 @@ class LedgerStore extends ChangeNotifier {
       return LedgerEntry.fromJson(item);
     }).toList();
 
+    final importedReimbursementEvents = _list(root['reimbursementEvents'])
+        .map((rawItem) {
+          final item = _map(rawItem);
+          if (item.containsKey('amount')) {
+            item['amount'] = normalizeMoney(item['amount']);
+          }
+          return ReimbursementEvent.fromJson(item);
+        })
+        .where((event) => event.amount > 0)
+        .toList();
+
     final importedBudgets = _list(root['budgets']).map((rawItem) {
       final item = _map(rawItem);
       item['total_amount'] = normalizeMoney(item['total_amount']);
@@ -1804,9 +1869,8 @@ class LedgerStore extends ChangeNotifier {
     }).toList();
 
     final nestedBudgets = _list(root['budgetsNested']);
-    final nestedItems = nestedBudgets
-        .expand((budget) => _list(_map(budget)['items']))
-        .toList();
+    final nestedItems =
+        nestedBudgets.expand((budget) => _list(_map(budget)['items'])).toList();
     final itemSource =
         nestedItems.isNotEmpty ? nestedItems : _list(root['budgetItems']);
     final importedBudgetItems = itemSource.map((rawItem) {
@@ -1851,8 +1915,8 @@ class LedgerStore extends ChangeNotifier {
           formula['daily_cost'] = normalizeMoney(formula['daily_cost']);
         }
         templateItem['formula_params'] = formula;
-        templateItem['allocations'] = _list(templateItem['allocations'])
-            .map((rawAllocation) {
+        templateItem['allocations'] =
+            _list(templateItem['allocations']).map((rawAllocation) {
           final allocation = _map(rawAllocation);
           allocation['amount'] = normalizeMoney(allocation['amount']);
           return allocation;
@@ -1935,9 +1999,8 @@ class LedgerStore extends ChangeNotifier {
             return point;
           }).toList();
         }
-        stats['monthIntensity'] = _list(stats['monthIntensity'])
-            .map(normalizeMoney)
-            .toList();
+        stats['monthIntensity'] =
+            _list(stats['monthIntensity']).map(normalizeMoney).toList();
         item['stats'] = stats;
       }
       return ReportSnapshot.fromJson(item);
@@ -1983,6 +2046,8 @@ class LedgerStore extends ChangeNotifier {
     }
     categories = categoryMap.values.toList(growable: false);
     entries = importedEntries;
+    reimbursementEvents = importedReimbursementEvents;
+    _migrateLegacyReimbursements();
     budgets = importedBudgets;
     budgetItems = importedBudgetItems;
     budgetTemplates = importedTemplates;
@@ -1995,12 +2060,12 @@ class LedgerStore extends ChangeNotifier {
     setupCompleted = user['setupCompleted'] != false;
     profileTags = importedTags.toList(growable: false);
     final importedThemeMode = theme['themeMode']?.toString();
-    themeMode = const {'light', 'dark', 'system', 'time'}
-            .contains(importedThemeMode)
-        ? importedThemeMode!
-        : ((theme['darkMode'] == true || theme['isDarkMode'] == true)
-            ? 'dark'
-            : 'light');
+    themeMode =
+        const {'light', 'dark', 'system', 'time'}.contains(importedThemeMode)
+            ? importedThemeMode!
+            : ((theme['darkMode'] == true || theme['isDarkMode'] == true)
+                ? 'dark'
+                : 'light');
     themeColor = nullableStoredString(theme['themeColor']) ?? 'emerald';
     themeIntensity = nullableStoredString(theme['themeIntensity']) ?? 'bold';
     layoutDensity = nullableStoredString(theme['layoutDensity']) ?? 'standard';
@@ -2017,11 +2082,11 @@ class LedgerStore extends ChangeNotifier {
         nullableStoredString(theme['defaultExpenseCategoryId']);
     defaultIncomeCategoryId =
         nullableStoredString(theme['defaultIncomeCategoryId']);
-    defaultEntryType = theme['defaultEntryType'] == 'income' ? 'income' : 'expense';
-    analyticsRangeDays =
-        ((theme['analyticsRangeDays'] as num?)?.toInt() ?? 90)
-            .clamp(7, 1095)
-            .toInt();
+    defaultEntryType =
+        theme['defaultEntryType'] == 'income' ? 'income' : 'expense';
+    analyticsRangeDays = ((theme['analyticsRangeDays'] as num?)?.toInt() ?? 90)
+        .clamp(7, 1095)
+        .toInt();
     analyticsUseNetExpense = theme['analyticsUseNetExpense'] != false;
     showCents = theme['showCents'] != false;
     setMoneyShowCents(showCents);
@@ -2036,6 +2101,7 @@ class LedgerStore extends ChangeNotifier {
     reducedMotion = theme['reducedMotion'] == true;
 
     _repairImportedReferences();
+    _syncLegacyReimbursementSummaries();
     if (!wallets.any((wallet) => wallet.id == defaultWalletId)) {
       defaultWalletId = wallets.isEmpty ? null : wallets.first.id;
     }
@@ -2121,6 +2187,152 @@ class LedgerStore extends ChangeNotifier {
     );
   }
 
+  void _migrateLegacyReimbursements() {
+    final eventExpenseIds =
+        reimbursementEvents.map((event) => event.expenseEntryId).toSet();
+    for (final entry in entries) {
+      if (entry.type != EntryType.expense ||
+          entry.reimbursedAmount <= 0 ||
+          eventExpenseIds.contains(entry.id)) {
+        continue;
+      }
+      reimbursementEvents.add(
+        ReimbursementEvent(
+          id: 'legacy-${entry.id}',
+          expenseEntryId: entry.id,
+          amount: entry.reimbursedAmount,
+          occurredAt: entry.reimbursedAt ?? entry.date,
+          walletId: entry.reimburseWalletId ?? entry.walletId,
+          createdAt: entry.createdAt,
+          source: 'legacy',
+          note: '从旧版流水报销字段迁移',
+        ),
+      );
+    }
+  }
+
+  void _syncLegacyReimbursementSummaries() {
+    final entryIds = entries.map((entry) => entry.id).toSet();
+    reimbursementEvents = reimbursementEvents
+        .where((event) =>
+            entryIds.contains(event.expenseEntryId) &&
+            event.amount > 0 &&
+            walletById(event.walletId) != null)
+        .toList();
+    final eventsByEntry = <String, List<ReimbursementEvent>>{};
+    for (final event in reimbursementEvents) {
+      (eventsByEntry[event.expenseEntryId] ??= []).add(event);
+    }
+    entries = entries.map((entry) {
+      if (entry.type != EntryType.expense) return entry;
+      final related = eventsByEntry[entry.id] ?? const <ReimbursementEvent>[];
+      final total = related
+          .fold<int>(0, (sum, event) => sum + event.amount)
+          .clamp(0, entry.amount)
+          .toInt();
+      final status = entry.reimbursementExpected <= 0
+          ? ReimbursementStatus.none
+          : total <= 0
+              ? ReimbursementStatus.pending
+              : total >= entry.reimbursementExpected
+                  ? ReimbursementStatus.reimbursed
+                  : ReimbursementStatus.partial;
+      final last = related.isEmpty
+          ? null
+          : ([...related]..sort(
+                  (left, right) => left.occurredAt.compareTo(right.occurredAt),
+                ))
+              .last;
+      return entry.copyWith(
+        reimbursedAmount: total,
+        reimbursementStatus: status,
+        reimburseWalletId: last?.walletId,
+        reimbursedAt: last?.occurredAt,
+        clearReimburseWallet: last == null,
+        clearReimbursedAt: last == null,
+      );
+    }).toList();
+  }
+
+  void _linkImportedRefunds(List<LedgerEntry> accepted) {
+    final expenses = <LedgerEntry>[
+      ...entries.where((entry) => entry.type == EntryType.expense),
+      ...accepted.where((entry) => entry.type == EntryType.expense),
+    ];
+    final linked = <String>{};
+    for (final refund in accepted.where((entry) => entry.isRefund)) {
+      LedgerEntry? matched;
+      var confidence = RefundMatchConfidence.none;
+      final exact = expenses.where((entry) {
+        return entry.source == refund.source &&
+            refund.merchantOrderId != null &&
+            refund.merchantOrderId!.isNotEmpty &&
+            entry.merchantOrderId == refund.merchantOrderId;
+      }).toList();
+      if (exact.length == 1) {
+        matched = exact.single;
+        confidence = RefundMatchConfidence.exact;
+      } else {
+        final probable = expenses.where((entry) {
+          final sameSource = entry.source == refund.source;
+          final sameCounterparty = entry.counterparty != null &&
+              entry.counterparty == refund.counterparty;
+          final dateOk = !entry.date.isAfter(refund.date) &&
+              refund.date.difference(entry.date).inDays <= 30;
+          return sameSource &&
+              sameCounterparty &&
+              dateOk &&
+              entry.amount >= refund.amount &&
+              !linked.contains(entry.id);
+        }).toList()
+          ..sort((left, right) {
+            final leftDays = refund.date.difference(left.date).inDays;
+            final rightDays = refund.date.difference(right.date).inDays;
+            return leftDays.compareTo(rightDays);
+          });
+        if (probable.length == 1 ||
+            (probable.length > 1 &&
+                refund.date.difference(probable[0].date).inDays <
+                    refund.date.difference(probable[1].date).inDays)) {
+          matched = probable.first;
+          confidence = RefundMatchConfidence.probable;
+        }
+      }
+      if (matched == null) continue;
+      linked.add(matched.id);
+      final linkedRefund = refund.copyWith(
+        refundForEntryId: matched.id,
+        refundMatchConfidence: confidence,
+      );
+      final acceptedIndex =
+          accepted.indexWhere((entry) => entry.id == refund.id);
+      if (acceptedIndex >= 0) accepted[acceptedIndex] = linkedRefund;
+      final expenseIndex =
+          entries.indexWhere((entry) => entry.id == matched!.id);
+      if (expenseIndex >= 0) {
+        final expense = entries[expenseIndex];
+        entries[expenseIndex] = expense.copyWith(
+          refundedAmount:
+              min(expense.amount, expense.refundedAmount + refund.amount),
+        );
+      } else {
+        final acceptedExpenseIndex =
+            accepted.indexWhere((entry) => entry.id == matched!.id);
+        if (acceptedExpenseIndex >= 0) {
+          final expense = accepted[acceptedExpenseIndex];
+          accepted[acceptedExpenseIndex] = expense.copyWith(
+            refundedAmount:
+                min(expense.amount, expense.refundedAmount + refund.amount),
+          );
+        }
+      }
+    }
+    for (final candidate in accepted) {
+      final index = entries.indexWhere((entry) => entry.id == candidate.id);
+      if (index >= 0) entries[index] = candidate;
+    }
+  }
+
   void _applyBaseEntry(LedgerEntry entry, {required int multiplier}) {
     if (!entry.affectsBalance) return;
     final signedAmount =
@@ -2129,6 +2341,15 @@ class LedgerStore extends ChangeNotifier {
   }
 
   void _applyReimbursement(LedgerEntry entry, {required int multiplier}) {
+    final related = reimbursementEvents
+        .where((event) => event.expenseEntryId == entry.id)
+        .toList(growable: false);
+    if (related.isNotEmpty) {
+      for (final event in related) {
+        _applyWalletDelta(event.walletId, event.amount * multiplier);
+      }
+      return;
+    }
     if (entry.reimbursedAmount <= 0) return;
     final walletId = entry.reimburseWalletId ?? entry.walletId;
     _applyWalletDelta(walletId, entry.reimbursedAmount * multiplier);
@@ -2184,9 +2405,8 @@ class LedgerStore extends ChangeNotifier {
     };
 
     entries = entries.map((entry) {
-      final linkedItem = entry.budgetItemId == null
-          ? null
-          : itemById[entry.budgetItemId];
+      final linkedItem =
+          entry.budgetItemId == null ? null : itemById[entry.budgetItemId];
       final hasValidBudget =
           entry.budgetId == null || budgetIds.contains(entry.budgetId);
       final hasValidItem = entry.budgetItemId == null || linkedItem != null;
@@ -2198,8 +2418,9 @@ class LedgerStore extends ChangeNotifier {
 
       return _normalizedEntry(
         entry.copyWith(
-          walletId:
-              walletIds.contains(entry.walletId) ? entry.walletId : defaultWallet,
+          walletId: walletIds.contains(entry.walletId)
+              ? entry.walletId
+              : defaultWallet,
           categoryId: _canonicalCategoryId(entry.categoryId, entry.type),
           clearBudgetId: !hasValidBudget || !associationMatches,
           clearBudgetItemId: !hasValidItem || !associationMatches,
@@ -2229,8 +2450,7 @@ class LedgerStore extends ChangeNotifier {
 
   Future<void> _persist() => _storage.write(jsonEncode(toJsonMap()));
 
-  static List<dynamic> _list(dynamic value) =>
-      value is List ? value : const [];
+  static List<dynamic> _list(dynamic value) => value is List ? value : const [];
 
   static Map<String, dynamic> _map(dynamic value) =>
       value is Map ? value.cast<String, dynamic>() : <String, dynamic>{};

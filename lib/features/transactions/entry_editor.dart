@@ -83,7 +83,8 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           : store.defaultIncomeCategoryId;
       defaultsApplied = true;
     }
-    final categories = store.categories.where((item) => item.type == type).toList();
+    final categories =
+        store.categories.where((item) => item.type == type).toList();
     final activeBudgets = store.budgets
         .where((budget) => budget.status == BudgetStatus.active)
         .toList();
@@ -93,9 +94,8 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
         !categories.any((category) => category.id == categoryId)) {
       categoryId = categories.first.id;
     }
-    final budgetItems = store.budgetItems
-        .where((item) => item.budgetId == budgetId)
-        .toList();
+    final budgetItems =
+        store.budgetItems.where((item) => item.budgetId == budgetId).toList();
     if (budgetItemId != null &&
         !budgetItems.any((item) => item.id == budgetItemId)) {
       budgetItemId = null;
@@ -145,7 +145,8 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
               });
             },
           ),
-          if (widget.existing != null && widget.existing!.source != 'manual') ...[
+          if (widget.existing != null &&
+              widget.existing!.source != 'manual') ...[
             const SizedBox(height: 14),
             GlassPanel(
               radius: 20,
@@ -165,11 +166,15 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
                   const SizedBox(height: 8),
                   if ((widget.existing!.counterparty ?? '').trim().isNotEmpty)
                     Text('交易对方：${widget.existing!.counterparty}'),
-                  if ((widget.existing!.originalCategory ?? '').trim().isNotEmpty)
+                  if ((widget.existing!.originalCategory ?? '')
+                      .trim()
+                      .isNotEmpty)
                     Text('平台分类：${widget.existing!.originalCategory}'),
                   if ((widget.existing!.paymentMethod ?? '').trim().isNotEmpty)
                     Text('支付方式：${widget.existing!.paymentMethod}'),
-                  if ((widget.existing!.transactionStatus ?? '').trim().isNotEmpty)
+                  if ((widget.existing!.transactionStatus ?? '')
+                      .trim()
+                      .isNotEmpty)
                     Text('交易状态：${widget.existing!.transactionStatus}'),
                   if ((widget.existing!.externalId ?? '').trim().isNotEmpty)
                     Text(
@@ -197,7 +202,8 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
                 .textTheme
                 .displaySmall
                 ?.copyWith(fontWeight: FontWeight.w900),
-            decoration: const InputDecoration(prefixText: '¥ ', labelText: '金额'),
+            decoration:
+                const InputDecoration(prefixText: '¥ ', labelText: '金额'),
           ),
           const SizedBox(height: 14),
           TextField(
@@ -245,7 +251,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           ],
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
-                borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(18),
             initialValue: walletId,
             decoration: const InputDecoration(
               labelText: '钱包',
@@ -255,7 +261,8 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
                 .map(
                   (wallet) => DropdownMenuItem(
                     value: wallet.id,
-                    child: Text('${wallet.name} · ${moneyText(wallet.balance)}'),
+                    child:
+                        Text('${wallet.name} · ${moneyText(wallet.balance)}'),
                   ),
                 )
                 .toList(),
@@ -263,7 +270,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
-                borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(18),
             initialValue: categoryId,
             decoration: const InputDecoration(
               labelText: '分类',
@@ -310,7 +317,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
           if (type == EntryType.expense) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<String?>(
-                borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(18),
               initialValue: budgetId,
               decoration: const InputDecoration(
                 labelText: '关联预算（可选）',
@@ -411,15 +418,11 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
     }
 
     final reimbursementExpected = reimbursable
-        ? moneyFromYuan(reimbursementController.text)
-            .clamp(0, amount)
-            .toInt()
+        ? moneyFromYuan(reimbursementController.text).clamp(0, amount).toInt()
         : 0;
     final old = widget.existing;
-    final reimbursedAmount = old?.reimbursedAmount
-            .clamp(0, reimbursementExpected)
-            .toInt() ??
-        0;
+    final reimbursedAmount =
+        old?.reimbursedAmount.clamp(0, reimbursementExpected).toInt() ?? 0;
     final reimbursementStatus = reimbursementExpected == 0
         ? ReimbursementStatus.none
         : reimbursedAmount >= reimbursementExpected
@@ -459,6 +462,7 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
         // category.
         source: old?.source ?? 'manual',
         externalId: old?.externalId,
+        merchantOrderId: old?.merchantOrderId,
         counterparty: old?.counterparty,
         originalCategory: old?.originalCategory,
         paymentMethod: old?.paymentMethod,
@@ -468,6 +472,10 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
         affectsBalance: old?.affectsBalance ?? true,
         excludeFromAnalytics: old?.excludeFromAnalytics ?? false,
         isRefund: old?.isRefund ?? false,
+        refundForEntryId: old?.refundForEntryId,
+        refundMatchConfidence:
+            old?.refundMatchConfidence ?? RefundMatchConfidence.none,
+        refundedAmount: old?.refundedAmount ?? 0,
       );
       if (old == null) {
         await store.addEntry(entry);
