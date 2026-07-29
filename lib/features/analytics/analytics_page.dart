@@ -1297,6 +1297,27 @@ class _TrendSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SectionHeader('近 6 个月滚动趋势'),
+        AnalyticsChartCard(
+          label: '近六个月收入、支出与净现金流趋势',
+          child: Column(
+            children: snapshot.rollingTrend.map((point) {
+              final color = point.cashFlow >= 0
+                  ? AnalyticsPalette.positive
+                  : AnalyticsPalette.expense;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: AnalyticsValueRow(
+                  label: point.period.label,
+                  detail:
+                      '收 ${moneyText(point.income)} / 支 ${moneyText(point.expense)}',
+                  value: moneyText(point.cashFlow),
+                  valueColor: color,
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
         SectionHeader('收支趋势',
             action: '详情',
             onAction: () => _openAnalyticsDetail(
@@ -1372,6 +1393,23 @@ class _TrendSection extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               CumulativeCashFlowChart(series: snapshot.series),
+              if (snapshot.cashFlowEvents.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: snapshot.cashFlowEvents.take(4).map((event) {
+                    final positive = event.amount >= 0;
+                    return AnalyticsStatusBadge(
+                      label:
+                          '${event.date.month}/${event.date.day} ${event.label} ${moneyText(event.amount.abs())}',
+                      color: positive
+                          ? AnalyticsPalette.positive
+                          : AnalyticsPalette.expense,
+                    );
+                  }).toList(growable: false),
+                ),
+              ],
             ],
           ),
         ),
@@ -1410,6 +1448,34 @@ class _TrendSection extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        SectionHeader('每周消费节奏',
+            action: '详情',
+            onAction: () => _openAnalyticsDetail(
+                context, snapshot.period, AnalyticsDetailKind.pace)),
+        AnalyticsChartCard(
+          label: '按星期汇总的净支出和笔数',
+          child: Column(
+            children: snapshot.weekdayPace
+                .map((item) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: AnalyticsValueRow(
+                        label: item.label,
+                        detail: '${item.count}笔',
+                        value: moneyText(item.expense),
+                        valueColor: AnalyticsPalette.expense,
+                      ),
+                    ))
+                .toList(growable: false),
+          ),
+        ),
+        SectionHeader('消费热力日历',
+            action: '详情',
+            onAction: () => _openAnalyticsDetail(
+                context, snapshot.period, AnalyticsDetailKind.heatmap)),
+        AnalyticsChartCard(
+          label: '按日期展示的支出热力日历',
+          child: SpendingHeatmap(days: snapshot.heatmap),
         ),
       ],
     );
