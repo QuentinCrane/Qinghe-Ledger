@@ -749,7 +749,7 @@ class _OverviewSection extends StatelessWidget {
                 title: '从流入到分配',
                 infoTitle: '资金分流如何计算',
                 infoMessage:
-                    '资金流入由收入与已回流报销组成。必要支出和弹性消费会依据分类名称自动归组；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于趋势洞察，不替代个人财务判断。',
+                    '资金流入由收入、到账报销与平台退款扣回组成。必要支出仅使用内置稳定分类映射，未配置的自定义分类均归入弹性消费；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于消费洞察，不构成财务建议。',
               ),
               const SizedBox(height: 6),
               AnimatedMoneyFlowChart(
@@ -965,7 +965,18 @@ class _MoneyFlowSummary {
 }
 
 _MoneyFlowSummary _deriveMoneyFlowSummary(AnalyticsSnapshot snapshot) {
-  const essentialKeywords = <String>[
+  const essentialCategoryIds = <String>{
+    'housing',
+    'rent',
+    'utilities',
+    'transport',
+    'medical',
+    'insurance',
+    'education',
+    'telecom',
+    'loan',
+  };
+  const essentialCategoryNames = <String>{
     '居住',
     '房租',
     '住房',
@@ -973,8 +984,6 @@ _MoneyFlowSummary _deriveMoneyFlowSummary(AnalyticsSnapshot snapshot) {
     '燃气',
     '物业',
     '餐饮',
-    '食品',
-    '买菜',
     '交通',
     '通勤',
     '医疗',
@@ -987,23 +996,20 @@ _MoneyFlowSummary _deriveMoneyFlowSummary(AnalyticsSnapshot snapshot) {
     '日用',
     '还款',
     '贷款',
-  ];
+  };
   final categoryTotal = snapshot.categories.fold<int>(
     0,
     (sum, item) => sum + item.amount,
   );
   final essentialCategoryAmount = snapshot.categories
       .where(
-        (item) => essentialKeywords.any(
-          (keyword) => item.name.contains(keyword),
-        ),
+        (item) =>
+            essentialCategoryIds.contains(item.categoryId) ||
+            essentialCategoryNames.contains(item.name),
       )
       .fold<int>(0, (sum, item) => sum + item.amount);
-  final essentialRatio = categoryTotal > 0
-      ? essentialCategoryAmount / categoryTotal
-      : snapshot.expense > 0
-          ? .65
-          : 0.0;
+  final essentialRatio =
+      categoryTotal > 0 ? essentialCategoryAmount / categoryTotal : 0.0;
   final essential = (snapshot.expense * essentialRatio)
       .round()
       .clamp(0, snapshot.expense)
