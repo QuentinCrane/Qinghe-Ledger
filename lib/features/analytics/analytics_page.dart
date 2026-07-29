@@ -1,6 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import '../../core/qinghe_icons.dart';
 
@@ -60,7 +58,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
-          '数据洞察',
+          '分析',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -102,7 +100,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             showHealthScore: store.showHealthScore,
           ),
           const SizedBox(height: 12),
-          _KpiGrid(snapshot: snapshot),
+          _KpiSummaryStrip(snapshot: snapshot),
           const SizedBox(height: 16),
           _SectionSelector(
             value: section,
@@ -197,36 +195,44 @@ class _PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       radius: 22,
-      blur: 14,
       child: Column(
         children: [
-          SegmentedButton<AnalyticsPeriodKind>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: AnalyticsPeriodKind.month,
-                label: Text('月度'),
-              ),
-              ButtonSegment(
-                value: AnalyticsPeriodKind.quarter,
-                label: Text('季度'),
-              ),
-              ButtonSegment(
-                value: AnalyticsPeriodKind.year,
-                label: Text('年度'),
-              ),
-            ],
-            selected: {kind},
-            onSelectionChanged: (values) => onKindChanged(values.first),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh.withValues(alpha: .72),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                _PeriodKindButton(
+                  label: '月度',
+                  selected: kind == AnalyticsPeriodKind.month,
+                  onTap: () => onKindChanged(AnalyticsPeriodKind.month),
+                ),
+                _PeriodKindButton(
+                  label: '季度',
+                  selected: kind == AnalyticsPeriodKind.quarter,
+                  onTap: () => onKindChanged(AnalyticsPeriodKind.quarter),
+                ),
+                _PeriodKindButton(
+                  label: '年度',
+                  selected: kind == AnalyticsPeriodKind.year,
+                  onTap: () => onKindChanged(AnalyticsPeriodKind.year),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
               IconButton(
                 tooltip: '上一周期',
+                visualDensity: VisualDensity.compact,
                 onPressed: onPrevious,
                 icon: const Icon(QingheIcons.chevron_left_rounded),
               ),
@@ -235,27 +241,79 @@ class _PeriodSelector extends StatelessWidget {
                   children: [
                     Text(
                       period.label,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w900),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       '${_shortDate(period.start)} — ${_shortDate(period.end)}',
-                      style: Theme.of(context).textTheme.labelMedium,
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: '下一周期',
+                visualDensity: VisualDensity.compact,
                 onPressed: onNext,
                 icon: const Icon(QingheIcons.chevron_right_rounded),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PeriodKindButton extends StatelessWidget {
+  const _PeriodKindButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: .16),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -484,156 +542,71 @@ class _HeroMiniMetric extends StatelessWidget {
   }
 }
 
-class _KpiGrid extends StatelessWidget {
-  const _KpiGrid({required this.snapshot});
+class _KpiSummaryStrip extends StatelessWidget {
+  const _KpiSummaryStrip({required this.snapshot});
 
   final AnalyticsSnapshot snapshot;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                label: '总支出',
-                value: moneyText(snapshot.expense),
-                note:
-                    '${snapshot.expenseCount}笔 · 笔均${moneyText(snapshot.averageExpense)}',
-                icon: QingheIcons.north_east_rounded,
-                color: AnalyticsPalette.expense,
-                comparison: snapshot.expenseComparison,
-                higherIsBetter: false,
-                period: snapshot.period,
-                detailKind: AnalyticsDetailKind.expense,
-              ),
-            ),
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                label: '净支出',
-                value: moneyText(snapshot.netExpense),
-                note: '已扣除报销 ${moneyText(snapshot.reimbursed)}',
-                icon: QingheIcons.filter_alt_outlined,
-                color: AnalyticsPalette.warning,
-                comparison: snapshot.netExpenseComparison,
-                higherIsBetter: false,
-                period: snapshot.period,
-                detailKind: AnalyticsDetailKind.expense,
-              ),
-            ),
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                label: '总收入',
-                value: moneyText(snapshot.income),
-                note: '对比上一${_periodWord(snapshot.period.kind)}',
-                icon: QingheIcons.south_west_rounded,
-                color: AnalyticsPalette.income,
-                comparison: snapshot.incomeComparison,
-                higherIsBetter: true,
-                period: snapshot.period,
-                detailKind: AnalyticsDetailKind.income,
-              ),
-            ),
-            SizedBox(
-              width: width,
-              child: _RatioMetricCard(
-                label: '净结余率',
-                value: snapshot.savingsRate,
-                previous: snapshot.savingsRateComparison.previous,
-                icon: QingheIcons.donut_large_rounded,
-                color: AnalyticsPalette.positive,
-                period: snapshot.period,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    required this.note,
-    required this.icon,
-    required this.color,
-    required this.comparison,
-    required this.higherIsBetter,
-    required this.period,
-    required this.detailKind,
-  });
-
-  final String label;
-  final String value;
-  final String note;
-  final IconData icon;
-  final Color color;
-  final AmountComparison comparison;
-  final bool higherIsBetter;
-  final AnalyticsPeriod period;
-  final AnalyticsDetailKind detailKind;
-
-  @override
-  Widget build(BuildContext context) {
+    final cashFlowColor = snapshot.cashFlow >= 0
+        ? AnalyticsPalette.positive
+        : AnalyticsPalette.expense;
     return GlassPanel(
-      onTap: () => _openAnalyticsDetail(context, period, detailKind),
-      padding: const EdgeInsets.all(14),
-      radius: 22,
-      blur: 14,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      radius: 20,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: AnimatedMetricIcon(icon: icon, size: 18, color: color),
-              ),
-              const Spacer(),
-              _ComparisonBadge(
-                comparison: comparison,
-                higherIsBetter: higherIsBetter,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 240),
-            child: Text(
-              value,
-              key: ValueKey(value),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: -.4,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          Expanded(
+            child: _KpiSummaryItem(
+              label: '收入',
+              value: moneyText(snapshot.income),
+              color: AnalyticsPalette.income,
+              onTap: () => _openAnalyticsDetail(
+                context,
+                snapshot.period,
+                AnalyticsDetailKind.income,
               ),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 3),
-          Text(
-            note,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall,
+          const _KpiSummaryDivider(),
+          Expanded(
+            child: _KpiSummaryItem(
+              label: '净支出',
+              value: moneyText(snapshot.netExpense),
+              color: AnalyticsPalette.expense,
+              onTap: () => _openAnalyticsDetail(
+                context,
+                snapshot.period,
+                AnalyticsDetailKind.expense,
+              ),
+            ),
+          ),
+          const _KpiSummaryDivider(),
+          Expanded(
+            child: _KpiSummaryItem(
+              label: '净现金流',
+              value: moneyText(snapshot.cashFlow),
+              color: cashFlowColor,
+              onTap: () => _openAnalyticsDetail(
+                context,
+                snapshot.period,
+                AnalyticsDetailKind.cashFlow,
+              ),
+            ),
+          ),
+          const _KpiSummaryDivider(),
+          Expanded(
+            child: _KpiSummaryItem(
+              label: '结余率',
+              value: snapshot.savingsRateDisplay,
+              color: AnalyticsPalette.positive,
+              onTap: () => _openAnalyticsDetail(
+                context,
+                snapshot.period,
+                AnalyticsDetailKind.savings,
+              ),
+            ),
           ),
         ],
       ),
@@ -641,77 +614,64 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-class _RatioMetricCard extends StatelessWidget {
-  const _RatioMetricCard({
-    required this.label,
-    required this.value,
-    required this.previous,
-    required this.icon,
-    required this.color,
-    required this.period,
-  });
-
-  final String label;
-  final double value;
-  final double previous;
-  final IconData icon;
-  final Color color;
-  final AnalyticsPeriod period;
+class _KpiSummaryDivider extends StatelessWidget {
+  const _KpiSummaryDivider();
 
   @override
   Widget build(BuildContext context) {
-    final difference = value - previous;
-    final positive = difference >= 0;
-    return GlassPanel(
-      onTap: () =>
-          _openAnalyticsDetail(context, period, AnalyticsDetailKind.savings),
-      padding: const EdgeInsets.all(14),
-      radius: 22,
-      blur: 14,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(11),
+    return Container(
+      width: 1,
+      height: 38,
+      color:
+          Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .58),
+    );
+  }
+}
+
+class _KpiSummaryItem extends StatelessWidget {
+  const _KpiSummaryItem({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                child: AnimatedMetricIcon(icon: icon, size: 18, color: color),
-              ),
-              const Spacer(),
-              _RawDeltaBadge(
-                text:
-                    '${difference >= 0 ? '+' : ''}${(difference * 100).toStringAsFixed(1)}pt',
-                positive: positive,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 240),
-            child: Text(
-              _percent(value),
-              key: ValueKey(value),
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: -.4,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 3),
-          Text(
-            '上期 ${_percent(previous)}',
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -796,34 +756,79 @@ class _SectionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SegmentedButton<_AnalyticsSection>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(
-            value: _AnalyticsSection.overview,
-            icon: Icon(QingheIcons.space_dashboard_outlined),
-            label: Text('总览'),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          _AnalyticsSectionButton(
+            label: '总览',
+            selected: value == _AnalyticsSection.overview,
+            onTap: () => onChanged(_AnalyticsSection.overview),
           ),
-          ButtonSegment(
-            value: _AnalyticsSection.trend,
-            icon: Icon(QingheIcons.show_chart_rounded),
-            label: Text('趋势'),
+          _AnalyticsSectionButton(
+            label: '趋势',
+            selected: value == _AnalyticsSection.trend,
+            onTap: () => onChanged(_AnalyticsSection.trend),
           ),
-          ButtonSegment(
-            value: _AnalyticsSection.structure,
-            icon: Icon(QingheIcons.donut_large_rounded),
-            label: Text('结构'),
+          _AnalyticsSectionButton(
+            label: '结构',
+            selected: value == _AnalyticsSection.structure,
+            onTap: () => onChanged(_AnalyticsSection.structure),
           ),
-          ButtonSegment(
-            value: _AnalyticsSection.budget,
-            icon: Icon(QingheIcons.speed_rounded),
-            label: Text('预算'),
+          _AnalyticsSectionButton(
+            label: '预算',
+            selected: value == _AnalyticsSection.budget,
+            onTap: () => onChanged(_AnalyticsSection.budget),
           ),
         ],
-        selected: {value},
-        onSelectionChanged: (values) => onChanged(values.first),
+      ),
+    );
+  }
+}
+
+class _AnalyticsSectionButton extends StatelessWidget {
+  const _AnalyticsSectionButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -836,68 +841,365 @@ class _OverviewSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final flow = _deriveMoneyFlowSummary(snapshot);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader('现金流构成',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-                context, snapshot.period, AnalyticsDetailKind.cashFlow)),
-        GlassPanel(
-          onTap: () => _openAnalyticsDetail(
-              context, snapshot.period, AnalyticsDetailKind.cashFlow),
-          child: CashFlowBridgeChart(
-            income: snapshot.income,
-            expense: snapshot.expense,
-            reimbursed: snapshot.reimbursed,
+        SectionHeader(
+          '资金去向',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.cashFlow,
           ),
         ),
-        SectionHeader('消费节奏',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-                context, snapshot.period, AnalyticsDetailKind.pace)),
-        _BehaviorGrid(snapshot: snapshot),
-        SectionHeader('分类结构',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-                context, snapshot.period, AnalyticsDetailKind.categories)),
         GlassPanel(
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
-          onTap: () => _openAnalyticsDetail(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CompactSectionTitle(
+                title: '从流入到分配',
+                infoTitle: '资金分流如何计算',
+                infoMessage:
+                    '资金流入由收入与已回流报销组成。必要支出和弹性消费会依据分类名称自动归组；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于趋势洞察，不替代个人财务判断。',
+              ),
+              const SizedBox(height: 6),
+              AnimatedMoneyFlowChart(
+                inflow: flow.inflow,
+                destinations: [
+                  MoneyFlowDestination(
+                    label: '必要支出',
+                    amount: flow.essential,
+                    color: AnalyticsPalette.positive,
+                    icon: QingheIcons.receipt_long_outlined,
+                    subtitle:
+                        '${_shareText(flow.essential, max(1, snapshot.expense))}支出',
+                  ),
+                  MoneyFlowDestination(
+                    label: '弹性消费',
+                    amount: flow.flexible,
+                    color: AnalyticsPalette.warning,
+                    icon: QingheIcons.shopping,
+                    subtitle:
+                        '${_shareText(flow.flexible, max(1, snapshot.expense))}支出',
+                  ),
+                  MoneyFlowDestination(
+                    label: flow.hasDeficit ? '资金缺口' : '储蓄沉淀',
+                    amount: flow.reserveOrGap,
+                    color: flow.hasDeficit
+                        ? AnalyticsPalette.expense
+                        : AnalyticsPalette.income,
+                    icon: flow.hasDeficit
+                        ? QingheIcons.warning_amber_rounded
+                        : QingheIcons.savings_outlined,
+                    subtitle: flow.hasDeficit
+                        ? '需要补充资金'
+                        : '${_shareText(flow.reserveOrGap, max(1, flow.inflow))}流入',
+                    reverse: flow.hasDeficit,
+                  ),
+                ],
+              ),
+              Divider(
+                height: 16,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    QingheIcons.bolt_rounded,
+                    size: 17,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      flow.hasDeficit
+                          ? '本期支出高于资金流入，动态光点仍按实际去向展示，建议优先核对大额与弹性消费。'
+                          : '流动光点表示资金方向；轻点任一分支可聚焦查看对应去向。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            height: 1.4,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SectionHeader(
+          '收支趋势',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.expense,
+          ),
+        ),
+        GlassPanel(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _ChartLegendDot(
+                    label: '收入',
+                    color: AnalyticsPalette.income,
+                  ),
+                  const SizedBox(width: 12),
+                  _ChartLegendDot(
+                    label: '支出',
+                    color: AnalyticsPalette.expense,
+                  ),
+                  const Spacer(),
+                  Text(
+                    '轻点查看节点',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              InteractiveTrendChart(
+                series: snapshot.series,
+                height: 204,
+              ),
+            ],
+          ),
+        ),
+        SectionHeader(
+          '消费结构',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
             context,
             snapshot.period,
             AnalyticsDetailKind.categories,
           ),
-          child: DonutBreakdownChart(items: snapshot.categories),
         ),
-        SectionHeader('支出日历',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-                context, snapshot.period, AnalyticsDetailKind.heatmap)),
+        GlassPanel(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+          child: Column(
+            children: [
+              DonutBreakdownChart(
+                items: snapshot.categories,
+                height: 196,
+              ),
+              if (snapshot.categories.isNotEmpty) ...[
+                Divider(
+                  height: 18,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                for (final row
+                    in snapshot.categories.take(4).toList().asMap().entries)
+                  _CategoryPreviewRow(
+                    item: row.value,
+                    color: AnalyticsPalette.categories[
+                        row.key % AnalyticsPalette.categories.length],
+                  ),
+              ],
+            ],
+          ),
+        ),
+        SectionHeader(
+          '消费节奏',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.pace,
+          ),
+        ),
+        _BehaviorGrid(snapshot: snapshot),
+        SectionHeader(
+          '支出日历',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.heatmap,
+          ),
+        ),
         GlassPanel(
           onTap: () => _openAnalyticsDetail(
-              context, snapshot.period, AnalyticsDetailKind.heatmap),
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.heatmap,
+          ),
           child: SpendingHeatmap(days: snapshot.heatmap),
         ),
-        SectionHeader('自动洞察',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-                context, snapshot.period, AnalyticsDetailKind.insights)),
+        SectionHeader(
+          '自动洞察',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.insights,
+          ),
+        ),
         if (snapshot.insights.isEmpty)
           const GlassPanel(child: Text('当前数据尚不足以生成洞察。'))
         else
           Column(
             children: snapshot.insights
+                .take(4)
                 .map(
                   (insight) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child:
-                        _InsightCard(insight: insight, period: snapshot.period),
+                    child: _InsightCard(
+                      insight: insight,
+                      period: snapshot.period,
+                    ),
                   ),
                 )
                 .toList(growable: false),
           ),
       ],
+    );
+  }
+}
+
+class _MoneyFlowSummary {
+  const _MoneyFlowSummary({
+    required this.inflow,
+    required this.essential,
+    required this.flexible,
+    required this.reserveOrGap,
+    required this.hasDeficit,
+  });
+
+  final int inflow;
+  final int essential;
+  final int flexible;
+  final int reserveOrGap;
+  final bool hasDeficit;
+}
+
+_MoneyFlowSummary _deriveMoneyFlowSummary(AnalyticsSnapshot snapshot) {
+  const essentialKeywords = <String>[
+    '居住',
+    '房租',
+    '住房',
+    '水电',
+    '燃气',
+    '物业',
+    '餐饮',
+    '食品',
+    '买菜',
+    '交通',
+    '通勤',
+    '医疗',
+    '保险',
+    '教育',
+    '通讯',
+    '话费',
+    '家庭',
+    '育儿',
+    '日用',
+    '还款',
+    '贷款',
+  ];
+  final categoryTotal = snapshot.categories.fold<int>(
+    0,
+    (sum, item) => sum + item.amount,
+  );
+  final essentialCategoryAmount = snapshot.categories
+      .where(
+        (item) => essentialKeywords.any(
+          (keyword) => item.name.contains(keyword),
+        ),
+      )
+      .fold<int>(0, (sum, item) => sum + item.amount);
+  final essentialRatio = categoryTotal > 0
+      ? essentialCategoryAmount / categoryTotal
+      : snapshot.expense > 0
+          ? .65
+          : 0.0;
+  final essential = (snapshot.expense * essentialRatio)
+      .round()
+      .clamp(0, snapshot.expense)
+      .toInt();
+  final flexible = max(0, snapshot.expense - essential);
+  final inflow = max(0, snapshot.expense + snapshot.cashFlow);
+  final hasDeficit = snapshot.cashFlow < 0;
+  return _MoneyFlowSummary(
+    inflow: inflow,
+    essential: essential,
+    flexible: flexible,
+    reserveOrGap: snapshot.cashFlow.abs(),
+    hasDeficit: hasDeficit,
+  );
+}
+
+String _shareText(int amount, int total) {
+  if (total <= 0) return '0%';
+  return '${(amount / total * 100).toStringAsFixed(1)}%';
+}
+
+class _ChartLegendDot extends StatelessWidget {
+  const _ChartLegendDot({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+      ],
+    );
+  }
+}
+
+class _CategoryPreviewRow extends StatelessWidget {
+  const _CategoryPreviewRow({required this.item, required this.color});
+
+  final CategoryAnalytics item;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          Text(
+            '${(item.share * 100).toStringAsFixed(0)}%',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(width: 12),
+          Text(
+            moneyText(item.amount),
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2028,14 +2330,3 @@ String _shortDate(DateTime value) =>
     '${value.year}.${value.month.toString().padLeft(2, '0')}.${value.day.toString().padLeft(2, '0')}';
 
 String _percent(double value) => '${(value * 100).toStringAsFixed(1)}%';
-
-String _periodWord(AnalyticsPeriodKind kind) {
-  switch (kind) {
-    case AnalyticsPeriodKind.month:
-      return '月';
-    case AnalyticsPeriodKind.quarter:
-      return '季度';
-    case AnalyticsPeriodKind.year:
-      return '年度';
-  }
-}

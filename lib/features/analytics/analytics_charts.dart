@@ -1,6 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import '../../core/qinghe_icons.dart';
 
@@ -41,8 +39,7 @@ class InteractiveTrendChart extends StatefulWidget {
   final bool showIncome;
 
   @override
-  State<InteractiveTrendChart> createState() =>
-      _InteractiveTrendChartState();
+  State<InteractiveTrendChart> createState() => _InteractiveTrendChartState();
 }
 
 class _InteractiveTrendChartState extends State<InteractiveTrendChart> {
@@ -70,7 +67,8 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart> {
         builder: (context, constraints) {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (details) => _select(details.localPosition.dx, constraints.maxWidth),
+            onTapDown: (details) =>
+                _select(details.localPosition.dx, constraints.maxWidth),
             onHorizontalDragStart: (details) =>
                 _select(details.localPosition.dx, constraints.maxWidth),
             onHorizontalDragUpdate: (details) =>
@@ -168,7 +166,8 @@ class _TrendChartPainter extends CustomPainter {
     const right = 12.0;
     const top = 22.0;
     const bottom = 28.0;
-    final chart = Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
+    final chart =
+        Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
     if (chart.width <= 0 || chart.height <= 0) return;
 
     final values = <int>[0];
@@ -274,8 +273,7 @@ class _TrendChartPainter extends CustomPainter {
       ..lineTo(points.last.dx, chart.bottom)
       ..lineTo(points.first.dx, chart.bottom)
       ..close();
-    final fillPaint = Paint()
-      ..color = color.withValues(alpha: .075);
+    final fillPaint = Paint()..color = color.withValues(alpha: .075);
     final linePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -295,7 +293,8 @@ class _TrendChartPainter extends CustomPainter {
       indexes.add(0);
     } else {
       for (var index = 0; index < desiredLabels; index++) {
-        indexes.add((index * (series.length - 1) / (desiredLabels - 1)).round());
+        indexes
+            .add((index * (series.length - 1) / (desiredLabels - 1)).round());
       }
     }
 
@@ -317,7 +316,8 @@ class _TrendChartPainter extends CustomPainter {
       painter.paint(
         canvas,
         Offset(
-          (x - painter.width / 2).clamp(0.0, max(0.0, chart.right - painter.width)),
+          (x - painter.width / 2)
+              .clamp(0.0, max(0.0, chart.right - painter.width)),
           chart.bottom + 8,
         ),
       );
@@ -331,11 +331,13 @@ class _TrendChartPainter extends CustomPainter {
     final selectionPaint = Paint()
       ..color = textColor.withValues(alpha: .22)
       ..strokeWidth = 1;
-    canvas.drawLine(Offset(x, chart.top), Offset(x, chart.bottom), selectionPaint);
+    canvas.drawLine(
+        Offset(x, chart.top), Offset(x, chart.bottom), selectionPaint);
 
     void point(int value, Color color) {
       final y = chart.bottom - chart.height * value / maximum;
-      canvas.drawCircle(Offset(x, y), 6, Paint()..color = color.withValues(alpha: .2));
+      canvas.drawCircle(
+          Offset(x, y), 6, Paint()..color = color.withValues(alpha: .2));
       canvas.drawCircle(Offset(x, y), 3.2, Paint()..color = color);
     }
 
@@ -385,10 +387,10 @@ class CumulativeCashFlowChart extends StatelessWidget {
         child: SizedBox.expand(
           child: CustomPaint(
             painter: _CumulativePainter(
-            series: series,
-            positiveColor: AnalyticsPalette.positive,
-            negativeColor: AnalyticsPalette.expense,
-            gridColor: Theme.of(context).colorScheme.outlineVariant,
+              series: series,
+              positiveColor: AnalyticsPalette.positive,
+              negativeColor: AnalyticsPalette.expense,
+              gridColor: Theme.of(context).colorScheme.outlineVariant,
               textColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -419,7 +421,8 @@ class _CumulativePainter extends CustomPainter {
     const right = 12.0;
     const top = 16.0;
     const bottom = 26.0;
-    final chart = Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
+    final chart =
+        Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
     if (chart.width <= 0 || chart.height <= 0) return;
 
     var running = 0;
@@ -477,7 +480,8 @@ class _CumulativePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
     if (points.length == 1) {
-      canvas.drawCircle(points.first, 5.5, Paint()..color = color.withValues(alpha: .2));
+      canvas.drawCircle(
+          points.first, 5.5, Paint()..color = color.withValues(alpha: .2));
       canvas.drawCircle(points.first, 3.0, Paint()..color = color);
     }
 
@@ -525,9 +529,10 @@ class _DonutBreakdownChartState extends State<DonutBreakdownChart> {
   @override
   Widget build(BuildContext context) {
     final total = widget.items.fold<int>(0, (sum, item) => sum + item.amount);
-    final selected = selectedIndex == null || selectedIndex! >= widget.items.length
-        ? null
-        : widget.items[selectedIndex!];
+    final selected =
+        selectedIndex == null || selectedIndex! >= widget.items.length
+            ? null
+            : widget.items[selectedIndex!];
 
     return SizedBox(
       height: widget.height,
@@ -712,8 +717,10 @@ class SpendingHeatmap extends StatelessWidget {
       for (final item in days)
         DateTime(item.date.year, item.date.month, item.date.day): item,
     };
-    final first = DateTime(days.first.date.year, days.first.date.month, days.first.date.day);
-    final last = DateTime(days.last.date.year, days.last.date.month, days.last.date.day);
+    final first = DateTime(
+        days.first.date.year, days.first.date.month, days.first.date.day);
+    final last =
+        DateTime(days.last.date.year, days.last.date.month, days.last.date.day);
     final gridStart = first.subtract(Duration(days: first.weekday - 1));
     final gridEnd = last.add(Duration(days: 7 - last.weekday));
     final weekCount = gridEnd.difference(gridStart).inDays ~/ 7 + 1;
@@ -732,7 +739,8 @@ class SpendingHeatmap extends StatelessWidget {
                 width: cellSize,
                 height: cellSize,
                 decoration: BoxDecoration(
-                  color: _heatColor(scheme.primary, level / 4, scheme.surfaceContainerHighest),
+                  color: _heatColor(scheme.primary, level / 4,
+                      scheme.surfaceContainerHighest),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -760,7 +768,8 @@ class SpendingHeatmap extends StatelessWidget {
                         Duration(days: weekIndex * 7 + weekdayIndex),
                       );
                       final item = byDate[date];
-                      final inside = !date.isBefore(first) && !date.isAfter(last);
+                      final inside =
+                          !date.isBefore(first) && !date.isAfter(last);
                       final ratio = item == null ? 0.0 : item.expense / maximum;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 6),
@@ -782,7 +791,8 @@ class SpendingHeatmap extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4),
                               border: inside && item != null && item.income > 0
                                   ? Border.all(
-                                      color: AnalyticsPalette.income.withValues(alpha: .8),
+                                      color: AnalyticsPalette.income
+                                          .withValues(alpha: .8),
                                       width: 1,
                                     )
                                   : null,
@@ -803,8 +813,7 @@ class SpendingHeatmap extends StatelessWidget {
 
   Color _heatColor(Color base, double ratio, Color empty) {
     if (ratio <= 0) return empty.withValues(alpha: .7);
-    final adjusted = (.22 +
-            sqrt(ratio.clamp(0.0, 1.0).toDouble()) * .78)
+    final adjusted = (.22 + sqrt(ratio.clamp(0.0, 1.0).toDouble()) * .78)
         .clamp(0.0, 1.0)
         .toDouble();
     return Color.lerp(empty, base, adjusted) ?? base;
@@ -864,7 +873,9 @@ class CashFlowBridgeChart extends StatelessWidget {
                       : AnalyticsPalette.expense)
                   .withValues(alpha: .14),
               child: Icon(
-                net >= 0 ? QingheIcons.trending_up_rounded : QingheIcons.trending_down_rounded,
+                net >= 0
+                    ? QingheIcons.trending_up_rounded
+                    : QingheIcons.trending_down_rounded,
                 size: 20,
                 color: net >= 0
                     ? AnalyticsPalette.positive
@@ -873,7 +884,8 @@ class CashFlowBridgeChart extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             const Expanded(
-              child: Text('净现金流', style: TextStyle(fontWeight: FontWeight.w800)),
+              child:
+                  Text('净现金流', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
             Text(
               moneyText(net),
@@ -954,6 +966,475 @@ class _FlowBar extends StatelessWidget {
   }
 }
 
+class MoneyFlowDestination {
+  const MoneyFlowDestination({
+    required this.label,
+    required this.amount,
+    required this.color,
+    required this.icon,
+    this.subtitle,
+    this.reverse = false,
+  });
+
+  final String label;
+  final int amount;
+  final Color color;
+  final IconData icon;
+  final String? subtitle;
+  final bool reverse;
+}
+
+class AnimatedMoneyFlowChart extends StatefulWidget {
+  const AnimatedMoneyFlowChart({
+    super.key,
+    required this.inflow,
+    required this.destinations,
+    this.height = 244,
+  }) : assert(destinations.length == 3);
+
+  final int inflow;
+  final List<MoneyFlowDestination> destinations;
+  final double height;
+
+  @override
+  State<AnimatedMoneyFlowChart> createState() => _AnimatedMoneyFlowChartState();
+}
+
+class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool? _motionDisabled;
+  int? _selectedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    if (_motionDisabled == disabled) return;
+    _motionDisabled = disabled;
+    if (disabled) {
+      _controller
+        ..stop()
+        ..value = .18;
+    } else {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final visibleDestinations = widget.destinations.take(3).toList();
+    final denominator = max(1, widget.inflow);
+
+    return Semantics(
+      label: [
+        '本期资金流入${moneyText(widget.inflow)}',
+        for (final item in visibleDestinations)
+          '${item.label}${moneyText(item.amount)}',
+      ].join('，'),
+      child: SizedBox(
+        height: widget.height,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final sourceWidth = (width * .25).clamp(88.0, 100.0).toDouble();
+            final targetWidth = (width * .34).clamp(110.0, 128.0).toDouble();
+            const nodeHeight = 64.0;
+            final sourceTop = (widget.height - nodeHeight) / 2;
+            final targetGap = (widget.height - nodeHeight * 3) / 2;
+            final targetTops = <double>[
+              0,
+              nodeHeight + targetGap,
+              (nodeHeight + targetGap) * 2,
+            ];
+            final sourceAnchor = Offset(sourceWidth - 2, widget.height / 2);
+            final targetLeft = width - targetWidth;
+            final targetAnchors = <Offset>[
+              Offset(targetLeft + 2, targetTops[0] + nodeHeight / 2),
+              Offset(targetLeft + 2, targetTops[1] + nodeHeight / 2),
+              Offset(targetLeft + 2, targetTops[2] + nodeHeight / 2),
+            ];
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _MoneyFlowPainter(
+                        animation: _controller,
+                        motionEnabled: !MediaQuery.disableAnimationsOf(context),
+                        source: sourceAnchor,
+                        targets: targetAnchors,
+                        destinations: visibleDestinations,
+                        selectedIndex: _selectedIndex,
+                        primaryColor: scheme.primary,
+                        trackColor: scheme.outlineVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: sourceTop,
+                  width: sourceWidth,
+                  height: nodeHeight,
+                  child: _MoneyFlowNode(
+                    label: '本期流入',
+                    value: moneyText(widget.inflow),
+                    subtitle: '收入与回流',
+                    icon: QingheIcons.account_balance_wallet_outlined,
+                    color: scheme.primary,
+                    selected: _selectedIndex == null,
+                    compact: true,
+                    onTap: () => setState(() => _selectedIndex = null),
+                  ),
+                ),
+                for (var index = 0; index < visibleDestinations.length; index++)
+                  Positioned(
+                    left: targetLeft,
+                    top: targetTops[index],
+                    width: targetWidth,
+                    height: nodeHeight,
+                    child: _MoneyFlowNode(
+                      label: visibleDestinations[index].label,
+                      value: moneyText(visibleDestinations[index].amount),
+                      subtitle: visibleDestinations[index].subtitle ??
+                          '${(visibleDestinations[index].amount / denominator * 100).toStringAsFixed(1)}%',
+                      icon: visibleDestinations[index].icon,
+                      color: visibleDestinations[index].color,
+                      selected:
+                          _selectedIndex == null || _selectedIndex == index,
+                      compact: false,
+                      onTap: () => setState(() {
+                        _selectedIndex = _selectedIndex == index ? null : index;
+                      }),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _MoneyFlowNode extends StatelessWidget {
+  const _MoneyFlowNode({
+    required this.label,
+    required this.value,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.compact,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedOpacity(
+      opacity: selected ? 1 : .48,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(17),
+          child: Ink(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 7 : 10,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: Color.lerp(
+                scheme.surfaceContainerLowest,
+                color,
+                Theme.of(context).brightness == Brightness.dark ? .10 : .055,
+              ),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(
+                color: color.withValues(alpha: selected ? .34 : .16),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: selected ? .08 : .02),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: compact ? 26 : 30,
+                  height: compact ? 26 : 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: compact ? 15 : 17, color: color),
+                ),
+                SizedBox(width: compact ? 6 : 8),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: compact ? 10.5 : null,
+                                ),
+                      ),
+                      const SizedBox(height: 1),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          value,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: compact ? 13 : 14,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: compact ? 8.8 : 9.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoneyFlowPainter extends CustomPainter {
+  _MoneyFlowPainter({
+    required this.animation,
+    required this.motionEnabled,
+    required this.source,
+    required this.targets,
+    required this.destinations,
+    required this.selectedIndex,
+    required this.primaryColor,
+    required this.trackColor,
+  }) : super(repaint: animation);
+
+  final Animation<double> animation;
+  final bool motionEnabled;
+  final Offset source;
+  final List<Offset> targets;
+  final List<MoneyFlowDestination> destinations;
+  final int? selectedIndex;
+  final Color primaryColor;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (targets.isEmpty || destinations.isEmpty) return;
+    final hub = Offset(
+      source.dx + (targets.first.dx - source.dx) * .38,
+      source.dy,
+    );
+    final maximum = max(
+      1,
+      destinations.fold<int>(0, (value, item) => max(value, item.amount)),
+    );
+    final trunk = Path()
+      ..moveTo(source.dx, source.dy)
+      ..cubicTo(
+        source.dx + 18,
+        source.dy,
+        hub.dx - 16,
+        hub.dy,
+        hub.dx,
+        hub.dy,
+      );
+
+    canvas.drawPath(
+      trunk,
+      Paint()
+        ..color = trackColor.withValues(alpha: .34)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 24
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      trunk,
+      Paint()
+        ..color = primaryColor.withValues(alpha: .52)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 16
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final branchPaths = <Path>[];
+    for (var index = 0; index < targets.length; index++) {
+      final target = targets[index];
+      final path = Path()
+        ..moveTo(hub.dx, hub.dy)
+        ..cubicTo(
+          hub.dx + 28,
+          hub.dy,
+          target.dx - 34,
+          target.dy,
+          target.dx,
+          target.dy,
+        );
+      branchPaths.add(path);
+
+      final destination = destinations[index];
+      final ratio =
+          destination.amount <= 0 ? 0.0 : sqrt(destination.amount / maximum);
+      final active = selectedIndex == null || selectedIndex == index;
+      final width = 7 + ratio * 14 + (selectedIndex == index ? 2 : 0);
+
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = trackColor.withValues(alpha: active ? .28 : .12)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 7
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = destination.color.withValues(
+            alpha: active ? .62 : .14,
+          )
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    canvas.drawCircle(
+      hub,
+      12,
+      Paint()..color = primaryColor.withValues(alpha: .12),
+    );
+    canvas.drawCircle(
+      hub,
+      5,
+      Paint()..color = primaryColor.withValues(alpha: .92),
+    );
+
+    if (motionEnabled) {
+      _drawParticles(
+        canvas,
+        trunk,
+        primaryColor,
+        animation.value,
+        active: true,
+        count: 2,
+      );
+      for (var index = 0; index < branchPaths.length; index++) {
+        final active = selectedIndex == null || selectedIndex == index;
+        _drawParticles(
+          canvas,
+          branchPaths[index],
+          destinations[index].color,
+          (animation.value + index * .12) % 1,
+          active: active,
+          count: 3,
+          reverse: destinations[index].reverse,
+        );
+      }
+    }
+  }
+
+  void _drawParticles(
+    Canvas canvas,
+    Path path,
+    Color color,
+    double phase, {
+    required bool active,
+    required int count,
+    bool reverse = false,
+  }) {
+    final metrics = path.computeMetrics();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
+    for (var index = 0; index < count; index++) {
+      final rawProgress = (phase + index / count) % 1;
+      final progress = reverse ? 1 - rawProgress : rawProgress;
+      final tangent = metric.getTangentForOffset(metric.length * progress);
+      if (tangent == null) continue;
+      final opacity = active ? .95 : .24;
+      canvas.drawCircle(
+        tangent.position,
+        active ? 5.2 : 4.2,
+        Paint()..color = color.withValues(alpha: opacity * .16),
+      );
+      canvas.drawCircle(
+        tangent.position,
+        active ? 2.4 : 1.8,
+        Paint()..color = color.withValues(alpha: opacity),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MoneyFlowPainter oldDelegate) {
+    return oldDelegate.source != source ||
+        oldDelegate.motionEnabled != motionEnabled ||
+        oldDelegate.targets != targets ||
+        oldDelegate.destinations != destinations ||
+        oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.trackColor != trackColor;
+  }
+}
+
 class WalletFlowBars extends StatelessWidget {
   const WalletFlowBars({super.key, required this.wallets});
 
@@ -965,7 +1446,8 @@ class WalletFlowBars extends StatelessWidget {
       1,
       wallets.fold<int>(
         0,
-        (current, wallet) => max(current, max(wallet.expense, wallet.income + wallet.reimbursed)),
+        (current, wallet) => max(
+            current, max(wallet.expense, wallet.income + wallet.reimbursed)),
       ),
     );
     return Column(
@@ -981,11 +1463,13 @@ class WalletFlowBars extends StatelessWidget {
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration:
+                        BoxDecoration(color: color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(wallet.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    child: Text(wallet.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   Text(
                     '净流量 ${moneyText(wallet.netFlow)}',
@@ -1045,7 +1529,8 @@ class _DualBar extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                   ),
                   FractionallySizedBox(
                     alignment: Alignment.centerLeft,
@@ -1064,15 +1549,14 @@ class _DualBar extends StatelessWidget {
             moneyText(amount),
             textAlign: TextAlign.end,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
     );
   }
 }
-
 
 class RankedAmountDatum {
   const RankedAmountDatum({
@@ -1143,7 +1627,8 @@ class RankedAmountBarChart extends StatelessWidget {
               ),
               if (item.subtitle != null) ...[
                 const SizedBox(height: 2),
-                Text(item.subtitle!, style: Theme.of(context).textTheme.labelSmall),
+                Text(item.subtitle!,
+                    style: Theme.of(context).textTheme.labelSmall),
               ],
               const SizedBox(height: 7),
               ClipRRect(
@@ -1152,7 +1637,8 @@ class RankedAmountBarChart extends StatelessWidget {
                   children: [
                     Container(
                       height: 9,
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
                     ),
                     FractionallySizedBox(
                       widthFactor: ratio,
@@ -1181,7 +1667,8 @@ class DailySpendingBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visible = days.where((day) => day.expense > 0 || day.income > 0).toList();
+    final visible =
+        days.where((day) => day.expense > 0 || day.income > 0).toList();
     if (visible.isEmpty) {
       return SizedBox(
         height: height,
@@ -1372,7 +1859,9 @@ class _ChartTooltip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+            Text(title,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
             const SizedBox(height: 5),
             for (final line in lines)
               Padding(
@@ -1383,10 +1872,12 @@ class _ChartTooltip extends StatelessWidget {
                     Container(
                       width: 7,
                       height: 7,
-                      decoration: BoxDecoration(color: line.color, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                          color: line.color, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 6),
-                    Text('${line.label} ${line.value}', style: const TextStyle(fontSize: 11)),
+                    Text('${line.label} ${line.value}',
+                        style: const TextStyle(fontSize: 11)),
                   ],
                 ),
               ),
@@ -1398,7 +1889,8 @@ class _ChartTooltip extends StatelessWidget {
 }
 
 class _TooltipLine {
-  const _TooltipLine({required this.label, required this.value, required this.color});
+  const _TooltipLine(
+      {required this.label, required this.value, required this.color});
 
   final String label;
   final String value;

@@ -1,0 +1,17 @@
+Qinghe Analytics Flow Validation
+========================================
+width=320: source=88.0, target=110.0, flow_gap=122.0, pass=True
+width=360: source=90.0, target=122.4, flow_gap=147.6, pass=True
+width=390: source=97.5, target=128.0, flow_gap=164.5, pass=True
+width=412: source=100.0, target=128.0, flow_gap=184.0, pass=True
+width=600: source=100.0, target=128.0, flow_gap=372.0, pass=True
+positive: expense + reserve == inflow (1358000+428600=1786600), pass=True
+balanced: expense + reserve == inflow (894000+0=894000), pass=True
+deficit: inflow + gap == expense (800000+200000=1000000), pass=True
+motion: AnimationController duration=3200ms; reduced-motion disables particle drawing and stops continuous animation.
+interaction: tapping a destination focuses the branch; tapping again restores all branches.
+visual: no LinearGradient/Gradient usage in the new money-flow implementation.
+static source scan: delimiter/import/runtime-placeholder checks passed.
+flutter analyze --no-pub lib/features/analytics/analytics_page.dart lib/features/analytics/analytics_charts.dart: passed with no issues.
+flutter test --no-pub test/analytics_engine_test.dart test/calculation_consistency_test.dart test/recovery_events_test.dart: 8 tests passed.
+flutter build apk --release --no-pub: passed; app-release.apk generated at 2026-07-29 13:31:29, 26,472,932 bytes.
