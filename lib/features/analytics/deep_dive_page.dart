@@ -1468,13 +1468,6 @@ class _Definition extends StatelessWidget {
   }
 }
 
-String _sourceLabel(String source) => switch (source) {
-      'wechat' => '微信支付',
-      'alipay' => '支付宝',
-      'manual' => '手动记账',
-      _ => source,
-    };
-
 String _date(DateTime value) =>
     '${value.year}-${value.month.toString().padLeft(2, '0')}-'
     '${value.day.toString().padLeft(2, '0')}';
