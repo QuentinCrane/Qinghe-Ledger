@@ -8,6 +8,7 @@ import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
 import 'analytics_detail_page.dart';
 import 'analytics_engine.dart';
+import 'analytics_ui_components.dart';
 import 'deep_dive_page.dart';
 
 enum _AnalyticsSection { overview, trend, structure, budget }
@@ -195,37 +196,30 @@ class _PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GlassPanel(
+    return AnalyticsSurfaceCard(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       radius: 22,
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh.withValues(alpha: .72),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Row(
-              children: [
-                _PeriodKindButton(
-                  label: '月度',
-                  selected: kind == AnalyticsPeriodKind.month,
-                  onTap: () => onKindChanged(AnalyticsPeriodKind.month),
-                ),
-                _PeriodKindButton(
-                  label: '季度',
-                  selected: kind == AnalyticsPeriodKind.quarter,
-                  onTap: () => onKindChanged(AnalyticsPeriodKind.quarter),
-                ),
-                _PeriodKindButton(
-                  label: '年度',
-                  selected: kind == AnalyticsPeriodKind.year,
-                  onTap: () => onKindChanged(AnalyticsPeriodKind.year),
-                ),
-              ],
-            ),
+          AnalyticsSegmentedControl(
+            compact: true,
+            options: [
+              AnalyticsSegmentOption(
+                label: '月度',
+                selected: kind == AnalyticsPeriodKind.month,
+                onTap: () => onKindChanged(AnalyticsPeriodKind.month),
+              ),
+              AnalyticsSegmentOption(
+                label: '季度',
+                selected: kind == AnalyticsPeriodKind.quarter,
+                onTap: () => onKindChanged(AnalyticsPeriodKind.quarter),
+              ),
+              AnalyticsSegmentOption(
+                label: '年度',
+                selected: kind == AnalyticsPeriodKind.year,
+                onTap: () => onKindChanged(AnalyticsPeriodKind.year),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Row(
@@ -262,58 +256,6 @@ class _PeriodSelector extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PeriodKindButton extends StatelessWidget {
-  const _PeriodKindButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: .16),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -756,80 +698,30 @@ class _SectionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: .72),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          _AnalyticsSectionButton(
-            label: '总览',
-            selected: value == _AnalyticsSection.overview,
-            onTap: () => onChanged(_AnalyticsSection.overview),
-          ),
-          _AnalyticsSectionButton(
-            label: '趋势',
-            selected: value == _AnalyticsSection.trend,
-            onTap: () => onChanged(_AnalyticsSection.trend),
-          ),
-          _AnalyticsSectionButton(
-            label: '结构',
-            selected: value == _AnalyticsSection.structure,
-            onTap: () => onChanged(_AnalyticsSection.structure),
-          ),
-          _AnalyticsSectionButton(
-            label: '预算',
-            selected: value == _AnalyticsSection.budget,
-            onTap: () => onChanged(_AnalyticsSection.budget),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AnalyticsSectionButton extends StatelessWidget {
-  const _AnalyticsSectionButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(13),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
-          ),
+    return AnalyticsSegmentedControl(
+      compact: true,
+      options: [
+        AnalyticsSegmentOption(
+          label: '总览',
+          selected: value == _AnalyticsSection.overview,
+          onTap: () => onChanged(_AnalyticsSection.overview),
         ),
-      ),
+        AnalyticsSegmentOption(
+          label: '趋势',
+          selected: value == _AnalyticsSection.trend,
+          onTap: () => onChanged(_AnalyticsSection.trend),
+        ),
+        AnalyticsSegmentOption(
+          label: '结构',
+          selected: value == _AnalyticsSection.structure,
+          onTap: () => onChanged(_AnalyticsSection.structure),
+        ),
+        AnalyticsSegmentOption(
+          label: '预算',
+          selected: value == _AnalyticsSection.budget,
+          onTap: () => onChanged(_AnalyticsSection.budget),
+        ),
+      ],
     );
   }
 }
@@ -854,7 +746,8 @@ class _OverviewSection extends StatelessWidget {
             AnalyticsDetailKind.cashFlow,
           ),
         ),
-        GlassPanel(
+        AnalyticsChartCard(
+          label: '资金去向图，本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
