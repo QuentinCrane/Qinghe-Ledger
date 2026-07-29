@@ -11,7 +11,7 @@ import 'analytics_engine.dart';
 import 'analytics_ui_components.dart';
 import 'deep_dive_page.dart';
 
-enum _AnalyticsSection { overview, trend, structure, budget }
+enum _AnalyticsSection { overview, trend, structure }
 
 void _openAnalyticsDetail(
   BuildContext context,
@@ -173,8 +173,6 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         );
       case _AnalyticsSection.structure:
         return _StructureSection(snapshot: snapshot);
-      case _AnalyticsSection.budget:
-        return _BudgetSection(snapshot: snapshot);
     }
   }
 }
@@ -716,11 +714,6 @@ class _SectionSelector extends StatelessWidget {
           selected: value == _AnalyticsSection.structure,
           onTap: () => onChanged(_AnalyticsSection.structure),
         ),
-        AnalyticsSegmentOption(
-          label: '预算',
-          selected: value == _AnalyticsSection.budget,
-          onTap: () => onChanged(_AnalyticsSection.budget),
-        ),
       ],
     );
   }
@@ -948,6 +941,8 @@ class _OverviewSection extends StatelessWidget {
                 )
                 .toList(growable: false),
           ),
+        const SizedBox(height: 6),
+        _BudgetSection(snapshot: snapshot),
       ],
     );
   }
