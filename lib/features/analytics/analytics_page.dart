@@ -730,91 +730,93 @@ class _OverviewSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          '资金去向',
-          action: '详情',
-          onAction: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.cashFlow,
+        if (snapshot.expense < 0) ...[
+          SectionHeader(
+            '资金去向',
+            action: '详情',
+            onAction: () => _openAnalyticsDetail(
+              context,
+              snapshot.period,
+              AnalyticsDetailKind.cashFlow,
+            ),
           ),
-        ),
-        AnalyticsChartCard(
-          label: '资金去向图，本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CompactSectionTitle(
-                title: '从流入到分配',
-                infoTitle: '资金分流如何计算',
-                infoMessage:
-                    '资金流入由收入、到账报销与平台退款扣回组成。必要支出仅使用内置稳定分类映射，未配置的自定义分类均归入弹性消费；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于消费洞察，不构成财务建议。',
-              ),
-              const SizedBox(height: 6),
-              AnimatedMoneyFlowChart(
-                inflow: flow.inflow,
-                destinations: [
-                  MoneyFlowDestination(
-                    label: '必要支出',
-                    amount: flow.essential,
-                    color: AnalyticsPalette.positive,
-                    icon: QingheIcons.receipt_long_outlined,
-                    subtitle:
-                        '${_shareText(flow.essential, max(1, snapshot.expense))}支出',
-                  ),
-                  MoneyFlowDestination(
-                    label: '弹性消费',
-                    amount: flow.flexible,
-                    color: AnalyticsPalette.warning,
-                    icon: QingheIcons.shopping,
-                    subtitle:
-                        '${_shareText(flow.flexible, max(1, snapshot.expense))}支出',
-                  ),
-                  MoneyFlowDestination(
-                    label: flow.hasDeficit ? '资金缺口' : '储蓄沉淀',
-                    amount: flow.reserveOrGap,
-                    color: flow.hasDeficit
-                        ? AnalyticsPalette.expense
-                        : AnalyticsPalette.income,
-                    icon: flow.hasDeficit
-                        ? QingheIcons.warning_amber_rounded
-                        : QingheIcons.savings_outlined,
-                    subtitle: flow.hasDeficit
-                        ? '需要补充资金'
-                        : '${_shareText(flow.reserveOrGap, max(1, flow.inflow))}流入',
-                    reverse: flow.hasDeficit,
-                  ),
-                ],
-              ),
-              Divider(
-                height: 16,
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    QingheIcons.bolt_rounded,
-                    size: 17,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      flow.hasDeficit
-                          ? '本期支出高于资金流入，动态光点仍按实际去向展示，建议优先核对大额与弹性消费。'
-                          : '流动光点表示资金方向；轻点任一分支可聚焦查看对应去向。',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            height: 1.4,
-                          ),
+          AnalyticsChartCard(
+            label: '资金去向图，本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CompactSectionTitle(
+                  title: '从流入到分配',
+                  infoTitle: '资金分流如何计算',
+                  infoMessage:
+                      '资金流入由收入、到账报销与平台退款扣回组成。必要支出仅使用内置稳定分类映射，未配置的自定义分类均归入弹性消费；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于消费洞察，不构成财务建议。',
+                ),
+                const SizedBox(height: 6),
+                AnimatedMoneyFlowChart(
+                  inflow: flow.inflow,
+                  destinations: [
+                    MoneyFlowDestination(
+                      label: '必要支出',
+                      amount: flow.essential,
+                      color: AnalyticsPalette.positive,
+                      icon: QingheIcons.receipt_long_outlined,
+                      subtitle:
+                          '${_shareText(flow.essential, max(1, snapshot.expense))}支出',
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    MoneyFlowDestination(
+                      label: '弹性消费',
+                      amount: flow.flexible,
+                      color: AnalyticsPalette.warning,
+                      icon: QingheIcons.shopping,
+                      subtitle:
+                          '${_shareText(flow.flexible, max(1, snapshot.expense))}支出',
+                    ),
+                    MoneyFlowDestination(
+                      label: flow.hasDeficit ? '资金缺口' : '储蓄沉淀',
+                      amount: flow.reserveOrGap,
+                      color: flow.hasDeficit
+                          ? AnalyticsPalette.expense
+                          : AnalyticsPalette.income,
+                      icon: flow.hasDeficit
+                          ? QingheIcons.warning_amber_rounded
+                          : QingheIcons.savings_outlined,
+                      subtitle: flow.hasDeficit
+                          ? '需要补充资金'
+                          : '${_shareText(flow.reserveOrGap, max(1, flow.inflow))}流入',
+                      reverse: flow.hasDeficit,
+                    ),
+                  ],
+                ),
+                Divider(
+                  height: 16,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      QingheIcons.bolt_rounded,
+                      size: 17,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        flow.hasDeficit
+                            ? '本期支出高于资金流入，动态光点仍按实际去向展示，建议优先核对大额与弹性消费。'
+                            : '流动光点表示资金方向；轻点任一分支可聚焦查看对应去向。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              height: 1.4,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
         SectionHeader(
           '收支趋势',
           action: '详情',
@@ -855,6 +857,14 @@ class _OverviewSection extends StatelessWidget {
             ],
           ),
         ),
+        if (snapshot.insights.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _InsightCard(
+              insight: snapshot.insights.first,
+              period: snapshot.period,
+            ),
+          ),
         SectionHeader(
           '消费结构',
           action: '详情',
