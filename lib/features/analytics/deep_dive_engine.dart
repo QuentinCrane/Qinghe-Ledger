@@ -382,7 +382,7 @@ abstract final class DeepDiveEngine {
         _seriesPoint(
           monthStart,
           monthEnd,
-          '${cursor.year.toString().substring(2)}/${cursor.month}',
+          '${cursor.month}月',
           entries,
           reimbursementEvents,
         ),
@@ -707,7 +707,7 @@ abstract final class DeepDiveEngine {
     List<LedgerEntry> entries,
     DateTime end,
   ) {
-    const labels = ['0–7天', '8–30天', '31–90天', '90天以上'];
+    const labels = ['0–7天', '8–15天', '16–30天', '30天以上'];
     final amounts = List<int>.filled(4, 0);
     final counts = List<int>.filled(4, 0);
     for (final entry in entries) {
@@ -718,9 +718,9 @@ abstract final class DeepDiveEngine {
       final days = max(0, end.difference(entry.date).inDays);
       final index = days <= 7
           ? 0
-          : days <= 30
+          : days <= 15
               ? 1
-              : days <= 90
+              : days <= 30
                   ? 2
                   : 3;
       amounts[index] += entry.reimbursementRemaining;

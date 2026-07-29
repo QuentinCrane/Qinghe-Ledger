@@ -7,6 +7,8 @@ enum AnalyticsPeriodKind { month, quarter, year }
 
 enum InsightTone { positive, neutral, warning, danger }
 
+enum CashFlowEventType { income, refund, reimbursement, expense }
+
 class AnalyticsPeriod {
   const AnalyticsPeriod({
     required this.kind,
@@ -236,6 +238,48 @@ class HeatmapDay {
   final int count;
 }
 
+class RollingTrendPoint {
+  const RollingTrendPoint({
+    required this.period,
+    required this.expense,
+    required this.income,
+    required this.cashFlow,
+  });
+
+  final AnalyticsPeriod period;
+  final int expense;
+  final int income;
+  final int cashFlow;
+}
+
+class CashFlowEventMarker {
+  const CashFlowEventMarker({
+    required this.date,
+    required this.label,
+    required this.amount,
+    required this.type,
+  });
+
+  final DateTime date;
+  final String label;
+  final int amount;
+  final CashFlowEventType type;
+}
+
+class WeekdayPace {
+  const WeekdayPace({
+    required this.weekday,
+    required this.label,
+    required this.expense,
+    required this.count,
+  });
+
+  final int weekday;
+  final String label;
+  final int expense;
+  final int count;
+}
+
 class FinancialInsight {
   const FinancialInsight({
     required this.title,
@@ -282,6 +326,9 @@ class AnalyticsSnapshot {
     required this.wallets,
     required this.budgets,
     required this.heatmap,
+    required this.rollingTrend,
+    required this.cashFlowEvents,
+    required this.weekdayPace,
     required this.insights,
   });
 
@@ -318,6 +365,9 @@ class AnalyticsSnapshot {
   final List<WalletAnalytics> wallets;
   final List<BudgetAnalytics> budgets;
   final List<HeatmapDay> heatmap;
+  final List<RollingTrendPoint> rollingTrend;
+  final List<CashFlowEventMarker> cashFlowEvents;
+  final List<WeekdayPace> weekdayPace;
   final List<FinancialInsight> insights;
 
   int get balanceAfterPeriod => cashFlow;
@@ -352,14 +402,15 @@ class AnalyticsEngine {
     final previousEntries =
         _entriesIn(entries, previousPeriod.start, previousPeriod.end);
 
+    final cashEvents = _eventsIn(
+      reimbursementEvents,
+      period.start,
+      period.end,
+    );
     final currentTotals = _totals(
       currentEntries,
       allReimbursementEvents: reimbursementEvents,
-      cashReimbursementEvents: _eventsIn(
-        reimbursementEvents,
-        period.start,
-        period.end,
-      ),
+      cashReimbursementEvents: cashEvents,
     );
     final previousTotals = _totals(
       previousEntries,
@@ -402,6 +453,9 @@ class AnalyticsEngine {
 
     final series = _seriesFor(period, currentEntries, reimbursementEvents);
     final heatmap = _heatmapFor(period, currentEntries);
+    final rollingTrend = _rollingTrend(entries, reimbursementEvents, period);
+    final cashFlowEvents = _cashFlowEvents(currentEntries, cashEvents);
+    final weekdayPace = _weekdayPace(currentEntries);
     final expenseAmounts = currentEntries
         .where((entry) => entry.type == EntryType.expense)
         .map((entry) => entry.amount)
@@ -519,6 +573,9 @@ class AnalyticsEngine {
       wallets: walletRows,
       budgets: budgetRows,
       heatmap: heatmap,
+      rollingTrend: rollingTrend,
+      cashFlowEvents: cashFlowEvents,
+      weekdayPace: weekdayPace,
       insights: insights,
     );
   }
@@ -861,6 +918,90 @@ class AnalyticsEngine {
       cursor = cursor.add(const Duration(days: 1));
     }
     return result;
+  }
+
+  static List<RollingTrendPoint> _rollingTrend(
+    List<LedgerEntry> entries,
+    List<ReimbursementEvent> reimbursementEvents,
+    AnalyticsPeriod period,
+  ) {
+    final monthAnchor = DateTime(period.anchor.year, period.anchor.month);
+    return List.generate(6, (index) {
+      final bucket = AnalyticsPeriod.fromAnchor(
+        AnalyticsPeriodKind.month,
+        DateTime(monthAnchor.year, monthAnchor.month - 5 + index),
+      );
+      final totals = _totals(
+        _entriesIn(entries, bucket.start, bucket.end),
+        allReimbursementEvents: reimbursementEvents,
+        cashReimbursementEvents: _eventsIn(
+          reimbursementEvents,
+          bucket.start,
+          bucket.end,
+        ),
+      );
+      return RollingTrendPoint(
+        period: bucket,
+        expense: totals.expense,
+        income: totals.income,
+        cashFlow: totals.cashFlow,
+      );
+    }, growable: false);
+  }
+
+  static List<CashFlowEventMarker> _cashFlowEvents(
+    List<LedgerEntry> entries,
+    List<ReimbursementEvent> cashEvents,
+  ) {
+    final markers = <CashFlowEventMarker>[
+      for (final entry in entries)
+        if (entry.type == EntryType.income)
+          CashFlowEventMarker(
+            date: entry.date,
+            label: entry.description.isEmpty ? '收入' : entry.description,
+            amount: entry.amount,
+            type: entry.isRefund
+                ? CashFlowEventType.refund
+                : CashFlowEventType.income,
+          )
+        else if (entry.type == EntryType.expense)
+          CashFlowEventMarker(
+            date: entry.date,
+            label: entry.description.isEmpty ? '支出' : entry.description,
+            amount: -entry.amount,
+            type: CashFlowEventType.expense,
+          ),
+      for (final event in cashEvents)
+        CashFlowEventMarker(
+          date: event.occurredAt,
+          label: '报销到账',
+          amount: event.amount,
+          type: CashFlowEventType.reimbursement,
+        ),
+    ]..sort((left, right) => left.date.compareTo(right.date));
+    return markers.take(24).toList(growable: false);
+  }
+
+  static List<WeekdayPace> _weekdayPace(List<LedgerEntry> entries) {
+    const labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final amounts = List<int>.filled(7, 0);
+    final counts = List<int>.filled(7, 0);
+    for (final entry in entries) {
+      if (entry.type != EntryType.expense) continue;
+      final index = entry.date.weekday - 1;
+      amounts[index] += entry.budgetImpact;
+      counts[index]++;
+    }
+    return List.generate(
+      7,
+      (index) => WeekdayPace(
+        weekday: index + 1,
+        label: labels[index],
+        expense: amounts[index],
+        count: counts[index],
+      ),
+      growable: false,
+    );
   }
 
   static int _median(List<int> sortedValues) =>

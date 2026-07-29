@@ -4,7 +4,8 @@ import 'package:qinghe_ledger/models/entities.dart';
 
 void main() {
   group('AnalyticsEngine', () {
-    test('computes cash flow, reimbursement, categories and budget forecast', () {
+    test('computes cash flow, reimbursement, categories and budget forecast',
+        () {
       final period = AnalyticsPeriod.fromAnchor(
         AnalyticsPeriodKind.month,
         DateTime(2026, 7, 10),
@@ -117,6 +118,21 @@ void main() {
       expect(snapshot.noSpendDays, 29);
       expect(snapshot.series, hasLength(31));
       expect(snapshot.heatmap, hasLength(31));
+      expect(snapshot.rollingTrend, hasLength(6));
+      expect(snapshot.rollingTrend.last.period.label, '2026年7月');
+      expect(snapshot.rollingTrend.last.cashFlow, 8000);
+      expect(snapshot.cashFlowEvents, hasLength(3));
+      expect(
+        snapshot.cashFlowEvents.map((event) => event.amount),
+        containsAllInOrder([-10000, 20000, -5000]),
+      );
+      expect(
+        snapshot.weekdayPace.fold<int>(
+          0,
+          (total, item) => total + item.expense,
+        ),
+        12000,
+      );
       expect(snapshot.categories.first.name, '餐饮');
       expect(snapshot.categories.first.amount, 7000);
       expect(snapshot.categories.first.share, closeTo(7 / 12, .0001));
