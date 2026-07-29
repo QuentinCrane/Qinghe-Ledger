@@ -290,9 +290,9 @@ class _FinancialPulseHero extends StatelessWidget {
       ),
       child: RepaintBoundary(
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: .55),
             ),
@@ -379,25 +379,31 @@ class _FinancialPulseHero extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  _HeroMiniMetric(
-                    label: '净结余率',
-                    value: snapshot.savingsRateDisplay,
-                    icon: QingheIcons.savings_outlined,
+                  Expanded(
+                    child: _HeroMiniMetric(
+                      label: '净结余率',
+                      value: snapshot.savingsRateDisplay,
+                      icon: QingheIcons.savings_outlined,
+                    ),
                   ),
-                  _HeroMiniMetric(
-                    label: '无支出日',
-                    value: '${snapshot.noSpendDays}天',
-                    icon: QingheIcons.self_improvement_rounded,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _HeroMiniMetric(
+                      label: '无支出日',
+                      value: '${snapshot.noSpendDays}天',
+                      icon: QingheIcons.self_improvement_rounded,
+                    ),
                   ),
-                  _HeroMiniMetric(
-                    label: '待报销',
-                    value: moneyText(snapshot.pendingReimbursement),
-                    icon: QingheIcons.request_quote_outlined,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _HeroMiniMetric(
+                      label: '待报销',
+                      value: moneyText(snapshot.pendingReimbursement),
+                      icon: QingheIcons.request_quote_outlined,
+                    ),
                   ),
                 ],
               ),
@@ -461,7 +467,7 @@ class _HeroMiniMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: .58),
         borderRadius: BorderRadius.circular(15),
@@ -469,13 +475,35 @@ class _HeroMiniMetric extends StatelessWidget {
           color: scheme.outlineVariant.withValues(alpha: .45),
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: scheme.primary),
-          const SizedBox(width: 7),
-          Text('$label ', style: Theme.of(context).textTheme.labelSmall),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+          Row(
+            children: [
+              Icon(icon, size: 15, color: scheme.primary),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -726,97 +754,9 @@ class _OverviewSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final flow = _deriveMoneyFlowSummary(snapshot);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (snapshot.expense < 0) ...[
-          SectionHeader(
-            '资金去向',
-            action: '详情',
-            onAction: () => _openAnalyticsDetail(
-              context,
-              snapshot.period,
-              AnalyticsDetailKind.cashFlow,
-            ),
-          ),
-          AnalyticsChartCard(
-            label: '资金去向图，本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CompactSectionTitle(
-                  title: '从流入到分配',
-                  infoTitle: '资金分流如何计算',
-                  infoMessage:
-                      '资金流入由收入、到账报销与平台退款扣回组成。必要支出仅使用内置稳定分类映射，未配置的自定义分类均归入弹性消费；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于消费洞察，不构成财务建议。',
-                ),
-                const SizedBox(height: 6),
-                AnimatedMoneyFlowChart(
-                  inflow: flow.inflow,
-                  destinations: [
-                    MoneyFlowDestination(
-                      label: '必要支出',
-                      amount: flow.essential,
-                      color: AnalyticsPalette.positive,
-                      icon: QingheIcons.receipt_long_outlined,
-                      subtitle:
-                          '${_shareText(flow.essential, max(1, snapshot.expense))}支出',
-                    ),
-                    MoneyFlowDestination(
-                      label: '弹性消费',
-                      amount: flow.flexible,
-                      color: AnalyticsPalette.warning,
-                      icon: QingheIcons.shopping,
-                      subtitle:
-                          '${_shareText(flow.flexible, max(1, snapshot.expense))}支出',
-                    ),
-                    MoneyFlowDestination(
-                      label: flow.hasDeficit ? '资金缺口' : '储蓄沉淀',
-                      amount: flow.reserveOrGap,
-                      color: flow.hasDeficit
-                          ? AnalyticsPalette.expense
-                          : AnalyticsPalette.income,
-                      icon: flow.hasDeficit
-                          ? QingheIcons.warning_amber_rounded
-                          : QingheIcons.savings_outlined,
-                      subtitle: flow.hasDeficit
-                          ? '需要补充资金'
-                          : '${_shareText(flow.reserveOrGap, max(1, flow.inflow))}流入',
-                      reverse: flow.hasDeficit,
-                    ),
-                  ],
-                ),
-                Divider(
-                  height: 16,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      QingheIcons.bolt_rounded,
-                      size: 17,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        flow.hasDeficit
-                            ? '本期支出高于资金流入，动态光点仍按实际去向展示，建议优先核对大额与弹性消费。'
-                            : '流动光点表示资金方向；轻点任一分支可聚焦查看对应去向。',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              height: 1.4,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
         SectionHeader(
           '收支趋势',
           action: '详情',
@@ -865,94 +805,6 @@ class _OverviewSection extends StatelessWidget {
               period: snapshot.period,
             ),
           ),
-        SectionHeader(
-          '消费结构',
-          action: '详情',
-          onAction: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.categories,
-          ),
-        ),
-        GlassPanel(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-          child: Column(
-            children: [
-              DonutBreakdownChart(
-                items: snapshot.categories,
-                height: 196,
-              ),
-              if (snapshot.categories.isNotEmpty) ...[
-                Divider(
-                  height: 18,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                for (final row
-                    in snapshot.categories.take(4).toList().asMap().entries)
-                  _CategoryPreviewRow(
-                    item: row.value,
-                    color: AnalyticsPalette.categories[
-                        row.key % AnalyticsPalette.categories.length],
-                  ),
-              ],
-            ],
-          ),
-        ),
-        SectionHeader(
-          '消费节奏',
-          action: '详情',
-          onAction: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.pace,
-          ),
-        ),
-        _BehaviorGrid(snapshot: snapshot),
-        SectionHeader(
-          '支出日历',
-          action: '详情',
-          onAction: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.heatmap,
-          ),
-        ),
-        GlassPanel(
-          onTap: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.heatmap,
-          ),
-          child: SpendingHeatmap(days: snapshot.heatmap),
-        ),
-        SectionHeader(
-          '自动洞察',
-          action: '详情',
-          onAction: () => _openAnalyticsDetail(
-            context,
-            snapshot.period,
-            AnalyticsDetailKind.insights,
-          ),
-        ),
-        if (snapshot.insights.isEmpty)
-          const GlassPanel(child: Text('当前数据尚不足以生成洞察。'))
-        else
-          Column(
-            children: snapshot.insights
-                .take(4)
-                .map(
-                  (insight) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _InsightCard(
-                      insight: insight,
-                      period: snapshot.period,
-                    ),
-                  ),
-                )
-                .toList(growable: false),
-          ),
-        const SizedBox(height: 6),
-        _BudgetSection(snapshot: snapshot),
       ],
     );
   }
@@ -1039,6 +891,78 @@ _MoneyFlowSummary _deriveMoneyFlowSummary(AnalyticsSnapshot snapshot) {
 String _shareText(int amount, int total) {
   if (total <= 0) return '0%';
   return '${(amount / total * 100).toStringAsFixed(1)}%';
+}
+
+class _MoneyFlowCard extends StatelessWidget {
+  const _MoneyFlowCard({required this.snapshot});
+
+  final AnalyticsSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final flow = _deriveMoneyFlowSummary(snapshot);
+    return AnalyticsChartCard(
+      label: '资金去向图，本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CompactSectionTitle(
+            title: '从流入到分配',
+            infoTitle: '资金分流如何计算',
+            infoMessage:
+                '资金流入由收入、到账报销与平台退款扣回组成。必要支出仅使用内置稳定分类映射，未配置的自定义分类均归入弹性消费；储蓄沉淀或资金缺口按本期净现金流计算。该归组用于消费洞察，不构成财务建议。',
+          ),
+          const SizedBox(height: 6),
+          AnimatedMoneyFlowChart(
+            inflow: flow.inflow,
+            destinations: [
+              MoneyFlowDestination(
+                label: '必要支出',
+                amount: flow.essential,
+                color: AnalyticsPalette.positive,
+                icon: QingheIcons.receipt_long_outlined,
+                subtitle:
+                    '${_shareText(flow.essential, max(1, snapshot.expense))}支出',
+              ),
+              MoneyFlowDestination(
+                label: '弹性消费',
+                amount: flow.flexible,
+                color: AnalyticsPalette.warning,
+                icon: QingheIcons.shopping,
+                subtitle:
+                    '${_shareText(flow.flexible, max(1, snapshot.expense))}支出',
+              ),
+              MoneyFlowDestination(
+                label: flow.hasDeficit ? '资金缺口' : '储蓄沉淀',
+                amount: flow.reserveOrGap,
+                color: flow.hasDeficit
+                    ? AnalyticsPalette.expense
+                    : AnalyticsPalette.income,
+                icon: flow.hasDeficit
+                    ? QingheIcons.warning_amber_rounded
+                    : QingheIcons.savings_outlined,
+                subtitle: flow.hasDeficit
+                    ? '需要补充资金'
+                    : '${_shareText(flow.reserveOrGap, max(1, flow.inflow))}流入',
+                reverse: flow.hasDeficit,
+              ),
+            ],
+          ),
+          Divider(
+            height: 16,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          Text(
+            flow.hasDeficit
+                ? '本期支出高于资金流入，建议优先核对大额与弹性消费。'
+                : '资金去向用于消费洞察，不构成财务建议。',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChartLegendDot extends StatelessWidget {
@@ -1600,6 +1524,16 @@ class _StructureSection extends StatelessWidget {
             ],
           ),
         ),
+        SectionHeader(
+          '资金去向',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.cashFlow,
+          ),
+        ),
+        _MoneyFlowCard(snapshot: snapshot),
         SectionHeader('分类排行',
             action: '详情',
             onAction: () => _openAnalyticsDetail(
