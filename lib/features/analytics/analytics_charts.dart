@@ -4,7 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
-import 'analytics_engine.dart';
+import 'domain/analytics_engine.dart';
 
 part 'charts/trend_charts.dart';
 part 'charts/breakdown_charts.dart';

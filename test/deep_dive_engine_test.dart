@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qinghe_ledger/features/analytics/deep_dive_engine.dart';
+import 'package:qinghe_ledger/features/analytics/domain/deep_dive_engine.dart';
 import 'package:qinghe_ledger/models/entities.dart';
 
 void main() {

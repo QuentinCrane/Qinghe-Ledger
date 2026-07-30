@@ -8,7 +8,7 @@ import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import '../transactions/entry_editor.dart';
 import 'analytics_charts.dart';
-import 'analytics_engine.dart';
+import 'domain/analytics_engine.dart';
 import 'analytics_period_picker.dart';
 import 'analytics_ui_components.dart';
 import 'deep_dive_page.dart';

@@ -40,7 +40,7 @@ def check_required_files() -> None:
         'lib/models/entities.dart',
         'lib/core/finance_calculations.dart',
         'lib/state/ledger_store.dart',
-        'lib/features/analytics/deep_dive_engine.dart',
+        'lib/features/analytics/domain/deep_dive_engine.dart',
         'lib/features/analytics/deep_dive_page.dart',
         'lib/features/analytics/analytics_detail_page.dart',
         'lib/features/reports/report_composer_page.dart',
@@ -283,7 +283,7 @@ def check_business_markers() -> None:
     main_activity = (ROOT / 'android/app/src/main/java/cn/quentincrane/qingheledger/MainActivity.java').read_text(encoding='utf-8')
     widget = (ROOT / 'android/app/src/main/java/cn/quentincrane/qingheledger/QingheSummaryWidget.java').read_text(encoding='utf-8')
     platform_storage = (ROOT / 'lib/services/platform_storage.dart').read_text(encoding='utf-8')
-    deep_dive = (ROOT / 'lib/features/analytics/deep_dive_engine.dart').read_text(encoding='utf-8')
+    deep_dive = (ROOT / 'lib/features/analytics/domain/deep_dive_engine.dart').read_text(encoding='utf-8')
     report_detail = (ROOT / 'lib/features/reports/report_detail_page.dart').read_text(encoding='utf-8')
     report_reveal = (ROOT / 'lib/features/reports/report_reveal_page.dart').read_text(encoding='utf-8')
     finance = (ROOT / 'lib/core/finance_calculations.dart').read_text(encoding='utf-8')
@@ -358,7 +358,7 @@ def check_feature_files() -> None:
         'features/calendar/calendar_page.dart',
         'features/goals/goals_page.dart',
         'features/analytics/analytics_page.dart',
-        'features/analytics/deep_dive_engine.dart',
+        'features/analytics/domain/deep_dive_engine.dart',
         'features/analytics/deep_dive_page.dart',
         'features/analytics/analytics_detail_page.dart',
         'features/reports/report_composer_page.dart',

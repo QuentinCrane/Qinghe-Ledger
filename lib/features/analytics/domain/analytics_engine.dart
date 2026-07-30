@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import '../../core/finance_calculations.dart';
-import '../../models/entities.dart';
+import '../../../core/finance_calculations.dart';
+import '../../../models/entities.dart';
 
 enum AnalyticsPeriodKind { month, quarter, year }
 

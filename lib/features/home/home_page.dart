@@ -6,7 +6,7 @@ import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import '../analytics/analytics_detail_page.dart';
-import '../analytics/analytics_engine.dart';
+import '../analytics/domain/analytics_engine.dart';
 import '../goals/goals_page.dart';
 import '../reports/reports_page.dart';
 import '../transactions/entry_editor.dart';

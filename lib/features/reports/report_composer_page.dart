@@ -5,7 +5,7 @@ import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import '../analytics/analytics_charts.dart';
-import '../analytics/deep_dive_engine.dart';
+import '../analytics/domain/deep_dive_engine.dart';
 
 enum ReportPreset { month, quarter, year, custom }
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../core/qinghe_icons.dart';
-import 'analytics_engine.dart';
+import 'domain/analytics_engine.dart';
 
 Future<DateTime?> showQingheAnalyticsPeriodPicker({
   required BuildContext context,

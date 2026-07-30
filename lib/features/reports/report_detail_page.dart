@@ -10,7 +10,7 @@ import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
 import '../analytics/analytics_charts.dart';
-import '../analytics/analytics_engine.dart';
+import '../analytics/domain/analytics_engine.dart';
 
 class ReportDetailPage extends StatelessWidget {
   const ReportDetailPage({

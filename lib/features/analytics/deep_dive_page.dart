@@ -9,9 +9,9 @@ import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
-import 'analytics_engine.dart';
+import 'domain/analytics_engine.dart';
 import 'analytics_period_picker.dart';
-import 'deep_dive_engine.dart';
+import 'domain/deep_dive_engine.dart';
 
 enum DeepDiveSection { overview, behavior, risk, quality }
 

@@ -8,7 +8,7 @@ import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
 import 'analytics_period_picker.dart';
 import 'analytics_detail_page.dart';
-import 'analytics_engine.dart';
+import 'domain/analytics_engine.dart';
 import 'analytics_ui_components.dart';
 import 'deep_dive_page.dart';
 
