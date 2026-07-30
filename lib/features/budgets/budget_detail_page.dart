@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
@@ -48,7 +49,7 @@ class BudgetCategoryDetailPage extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.push<void>(
               context,
-              MaterialPageRoute(
+              QinghePageRoute(
                 builder: (_) => BudgetEditorPage(
                   existingBudget: budget,
                   initialDate: budget.start,
@@ -454,8 +455,8 @@ class _BudgetTrendChart extends StatelessWidget {
           ),
         ],
       ),
-      duration: const Duration(milliseconds: 480),
-      curve: Curves.easeOutCubic,
+      duration: QingheMotion.resolve(context, QingheMotion.data),
+      curve: QingheMotion.enter,
     );
   }
 }

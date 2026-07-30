@@ -5,7 +5,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/accounting_period.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
@@ -36,45 +38,29 @@ class _BudgetPeriodRange {
 
   static _BudgetPeriodRange resolve(
     DateTime anchor,
-    _BudgetPeriodMode mode,
-  ) {
-    switch (mode) {
-      case _BudgetPeriodMode.month:
-        final start = DateTime(anchor.year, anchor.month);
-        final end = DateTime(anchor.year, anchor.month + 1)
-            .subtract(const Duration(microseconds: 1));
-        return _BudgetPeriodRange(
-          start: start,
-          end: end,
-          label: '${anchor.year}年${anchor.month}月',
-          subtitle:
-              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
-        );
-      case _BudgetPeriodMode.quarter:
-        final quarter = ((anchor.month - 1) ~/ 3) + 1;
-        final startMonth = (quarter - 1) * 3 + 1;
-        final start = DateTime(anchor.year, startMonth);
-        final end = DateTime(anchor.year, startMonth + 3)
-            .subtract(const Duration(microseconds: 1));
-        return _BudgetPeriodRange(
-          start: start,
-          end: end,
-          label: '${anchor.year}年第$quarter季度',
-          subtitle:
-              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
-        );
-      case _BudgetPeriodMode.year:
-        final start = DateTime(anchor.year);
-        final end = DateTime(anchor.year + 1)
-            .subtract(const Duration(microseconds: 1));
-        return _BudgetPeriodRange(
-          start: start,
-          end: end,
-          label: '${anchor.year}年',
-          subtitle:
-              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
-        );
-    }
+    _BudgetPeriodMode mode, {
+    bool useCustomAccountingCalendar = false,
+    int accountingCycleStartDay = 1,
+    int fiscalYearStartMonth = 1,
+  }) {
+    final bounds = AccountingPeriodBounds.resolve(
+      date: anchor,
+      unit: switch (mode) {
+        _BudgetPeriodMode.month => AccountingPeriodUnit.month,
+        _BudgetPeriodMode.quarter => AccountingPeriodUnit.quarter,
+        _BudgetPeriodMode.year => AccountingPeriodUnit.year,
+      },
+      useCustomCalendar: useCustomAccountingCalendar,
+      cycleStartDay: accountingCycleStartDay,
+      fiscalYearStartMonth: fiscalYearStartMonth,
+    );
+    return _BudgetPeriodRange(
+      start: bounds.start,
+      end: bounds.end,
+      label: bounds.label,
+      subtitle:
+          '${DateFormat('yyyy.MM.dd').format(bounds.start)} — ${DateFormat('yyyy.MM.dd').format(bounds.end)}',
+    );
   }
 }
 class _BudgetDashboardData {
@@ -118,12 +104,18 @@ class BudgetsPage extends StatefulWidget {
 
 class _BudgetsPageState extends State<BudgetsPage> {
   _BudgetPeriodMode _mode = _BudgetPeriodMode.month;
-  DateTime _anchor = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _anchor = DateTime.now();
 
   @override
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
-    final range = _BudgetPeriodRange.resolve(_anchor, _mode);
+    final range = _BudgetPeriodRange.resolve(
+      _anchor,
+      _mode,
+      useCustomAccountingCalendar: store.useCustomAccountingCalendar,
+      accountingCycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
+    );
     final data = _dashboardData(store, range);
 
     return Scaffold(
@@ -177,56 +169,76 @@ class _BudgetsPageState extends State<BudgetsPage> {
             onNext: () => _movePeriod(1),
           ),
           const SizedBox(height: 14),
-          if (data.budgets.isEmpty)
-            _EmptyBudgetOverview(onCreate: () => _openEditor(context))
-          else ...[
-            _BudgetOverviewCard(data: data),
-            const SizedBox(height: 12),
-            _CreateBudgetPrompt(onTap: () => _openEditor(context)),
-            const SizedBox(height: 16),
-            SectionHeader(
-              '分类预算进度',
-              action: '查看全部',
-              onAction: () => _showAllBudgets(context, data.budgets),
-            ),
-            if (data.items.isEmpty)
-              GlassPanel(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  children: [
-                    Icon(
-                      QingheIcons.category_outlined,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('当前预算暂未设置分类小项，可编辑预算后添加。'),
-                    ),
-                  ],
-                ),
-              )
-            else
-              GlassPanel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Column(
-                  children: [
-                    for (var index = 0;
-                        index < math.min(data.items.length, 6);
-                        index++) ...[
-                      _BudgetProgressRow(
-                        snapshot: data.items[index],
-                        onTap: () => _openDetail(context, data.items[index]),
-                      ),
-                      if (index < math.min(data.items.length, 6) - 1)
-                        const Divider(height: 1),
-                    ],
-                  ],
-                ),
+          QingheSectionSwitcher(
+            appReducedMotion: store.reducedMotion,
+            child: KeyedSubtree(
+              key: ValueKey(
+                '${range.label}-${data.budgets.length}-${data.items.length}',
               ),
-          ],
+              child: data.budgets.isEmpty
+                  ? _EmptyBudgetOverview(
+                      onCreate: () => _openEditor(context),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _BudgetOverviewCard(data: data),
+                        const SizedBox(height: 12),
+                        _CreateBudgetPrompt(
+                          onTap: () => _openEditor(context),
+                        ),
+                        const SizedBox(height: 16),
+                        SectionHeader(
+                          '分类预算进度',
+                          action: '查看全部',
+                          onAction: () =>
+                              _showAllBudgets(context, data.budgets),
+                        ),
+                        if (data.items.isEmpty)
+                          GlassPanel(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  QingheIcons.category_outlined,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text(
+                                    '当前预算暂未设置分类小项，可编辑预算后添加。',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          GlassPanel(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              children: [
+                                for (var index = 0;
+                                    index < math.min(data.items.length, 6);
+                                    index++) ...[
+                                  _BudgetProgressRow(
+                                    snapshot: data.items[index],
+                                    onTap: () =>
+                                        _openDetail(context, data.items[index]),
+                                  ),
+                                  if (index <
+                                      math.min(data.items.length, 6) - 1)
+                                    const Divider(height: 1),
+                                ],
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
           if (store.budgets.any(
             (budget) => budget.status == BudgetStatus.archived,
           )) ...[
@@ -236,7 +248,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
               action: '结算档案',
               onAction: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                QinghePageRoute(
                   builder: (_) => const BudgetSettlementsPage(),
                 ),
               ),
@@ -301,24 +313,46 @@ class _BudgetsPageState extends State<BudgetsPage> {
   }
 
   void _movePeriod(int direction) {
+    final store = LedgerScope.read(context);
+    final range = _BudgetPeriodRange.resolve(
+      _anchor,
+      _mode,
+      useCustomAccountingCalendar: store.useCustomAccountingCalendar,
+      accountingCycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
+    );
+    final monthDelta = switch (_mode) {
+      _BudgetPeriodMode.month => direction,
+      _BudgetPeriodMode.quarter => direction * 3,
+      _BudgetPeriodMode.year => direction * 12,
+    };
     setState(() {
-      _anchor = switch (_mode) {
-        _BudgetPeriodMode.month =>
-          DateTime(_anchor.year, _anchor.month + direction),
-        _BudgetPeriodMode.quarter =>
-          DateTime(_anchor.year, _anchor.month + direction * 3),
-        _BudgetPeriodMode.year => DateTime(_anchor.year + direction),
-      };
+      _anchor = DateTime(
+        range.start.year,
+        range.start.month + monthDelta,
+        store.useCustomAccountingCalendar
+            ? store.accountingCycleStartDay
+            : 1,
+      );
     });
   }
 
   Future<void> _openEditor(BuildContext context, {Budget? existing}) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => BudgetEditorPage(
           existingBudget: existing,
-          initialDate: _anchor,
+          initialDate: _BudgetPeriodRange.resolve(
+            _anchor,
+            _mode,
+            useCustomAccountingCalendar:
+                LedgerScope.read(context).useCustomAccountingCalendar,
+            accountingCycleStartDay:
+                LedgerScope.read(context).accountingCycleStartDay,
+            fiscalYearStartMonth:
+                LedgerScope.read(context).fiscalYearStartMonth,
+          ).start,
         ),
       ),
     );
@@ -327,7 +361,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
   void _openDetail(BuildContext context, _BudgetItemSnapshot snapshot) {
     Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => BudgetCategoryDetailPage(
           budgetId: snapshot.budget.id,
           itemId: snapshot.item.id,
@@ -473,12 +507,31 @@ class _BudgetPeriodSelector extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Text(
-                      range.label,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
+                    AnimatedSwitcher(
+                      duration: QingheMotion.resolve(
+                        context,
+                        QingheMotion.small,
+                      ),
+                      switchInCurve: QingheMotion.enter,
+                      switchOutCurve: QingheMotion.exit,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, .2),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        range.label,
+                        key: ValueKey(range.label),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -561,8 +614,8 @@ class _BudgetOverviewCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      duration: const Duration(milliseconds: 420),
-                      curve: Curves.easeOutCubic,
+                      duration: QingheMotion.resolve(context, QingheMotion.data),
+                      curve: QingheMotion.enter,
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,

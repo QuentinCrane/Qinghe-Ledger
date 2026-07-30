@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
@@ -27,7 +28,7 @@ void _openAnalyticsDetail(
 ) {
   Navigator.push<void>(
     context,
-    MaterialPageRoute(
+    QinghePageRoute(
       builder: (_) => AnalyticsDetailPage(kind: kind, period: period),
     ),
   );
@@ -48,6 +49,24 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   _AnalyticsSection section = _AnalyticsSection.overview;
   bool showExpense = true;
   bool showIncome = true;
+  final ScrollController analyticsScrollController = ScrollController();
+  final ValueNotifier<double> controlsCollapseProgress =
+      ValueNotifier<double>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    analyticsScrollController.addListener(_handleAnalyticsScroll);
+  }
+
+  @override
+  void dispose() {
+    analyticsScrollController
+      ..removeListener(_handleAnalyticsScroll)
+      ..dispose();
+    controlsCollapseProgress.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,44 +89,43 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 50,
         titleSpacing: 14,
-        title: PopupMenuButton<_AnalyticsSection>(
-          tooltip: '切换分析视图',
-          initialValue: section,
-          onSelected: (value) => setState(() => section = value),
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: _AnalyticsSection.overview,
-              child: Text('分析总览'),
-            ),
-            PopupMenuItem(
-              value: _AnalyticsSection.trend,
-              child: Text('趋势'),
-            ),
-            PopupMenuItem(
-              value: _AnalyticsSection.structure,
-              child: Text('消费结构'),
-            ),
-            PopupMenuItem(
-              value: _AnalyticsSection.tools,
-              child: Text('分析工具'),
-            ),
-          ],
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        title: ValueListenableBuilder<double>(
+          valueListenable: controlsCollapseProgress,
+          builder: (context, progress, _) => Stack(
+            alignment: Alignment.centerLeft,
             children: [
-              Text(
-                _sectionTitle(section),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 19.5,
+              Opacity(
+                opacity: 1 - progress,
+                child: Transform.translate(
+                  offset: Offset(0, -3 * progress),
+                  child: const Text(
+                    '分析',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 20,
                       height: 1,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -.18,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 5),
-              const Icon(QingheIcons.chevron_down, size: 16),
+              Opacity(
+                opacity: progress,
+                child: Transform.translate(
+                  offset: Offset(0, 4 * (1 - progress)),
+                  child: Text(
+                    '分析 · ${period.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -119,7 +137,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               borderRadius: BorderRadius.circular(12),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                QinghePageRoute(
                   builder: (_) => DeepDiveAnalyticsPage(
                     initialStart: period.start,
                     initialEnd: period.end,
@@ -160,87 +178,107 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           if (velocity.abs() < 280) return;
           _moveSection(velocity < 0 ? 1 : -1);
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 104),
-          children: [
-            _PeriodSelector(
-              kind: periodKind,
-              period: period,
-              isCustomRange: customStart != null && customEnd != null,
-              onKindChanged: (value) {
-                setState(() {
-                  periodKind = value;
-                  customStart = null;
-                  customEnd = null;
-                });
-              },
-              onPrevious: () => setState(() {
-                final shifted = period.shift(-1);
-                if (shifted.customRange) {
-                  customStart = shifted.start;
-                  customEnd = DateTime(
-                    shifted.end.year,
-                    shifted.end.month,
-                    shifted.end.day,
-                  );
-                } else {
-                  anchor = shifted.anchor;
-                }
-              }),
-              onNext: () => setState(() {
-                final shifted = period.shift(1);
-                if (shifted.customRange) {
-                  customStart = shifted.start;
-                  customEnd = DateTime(
-                    shifted.end.year,
-                    shifted.end.month,
-                    shifted.end.day,
-                  );
-                } else {
-                  anchor = shifted.anchor;
-                }
-              }),
-              onPickCustomRange: _pickCustomRange,
-              onClearCustomRange: () => setState(() {
-                customStart = null;
-                customEnd = null;
-              }),
-            ),
-            const SizedBox(height: 10),
-            if (section == _AnalyticsSection.overview) ...[
-              _FinancialPulseHero(
-                snapshot: snapshot,
-                showHealthScore: store.showHealthScore,
-              ),
-              const SizedBox(height: 10),
-              _KpiSummaryStrip(snapshot: snapshot),
-              const SizedBox(height: 12),
-            ],
-            AnimatedSwitcher(
-              duration: LedgerScope.of(context).reducedMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 260),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                final curved = CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeOutCubic,
-                );
-                return FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(.025, 0),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: child,
+        child: CustomScrollView(
+          controller: analyticsScrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _AnalyticsControlsHeaderDelegate(
+                reducedMotion: MediaQuery.disableAnimationsOf(context),
+                expandedHeader: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  child: Column(
+                    children: [
+                      _PeriodSelector(
+                        kind: periodKind,
+                        period: period,
+                        isCustomRange:
+                            customStart != null && customEnd != null,
+                        onKindChanged: (value) {
+                          setState(() {
+                            periodKind = value;
+                            customStart = null;
+                            customEnd = null;
+                          });
+                        },
+                        onPrevious: () => setState(() {
+                          final shifted = period.shift(-1);
+                          if (shifted.customRange) {
+                            customStart = shifted.start;
+                            customEnd = DateTime(
+                              shifted.end.year,
+                              shifted.end.month,
+                              shifted.end.day,
+                            );
+                          } else {
+                            anchor = shifted.anchor;
+                          }
+                        }),
+                        onNext: () => setState(() {
+                          final shifted = period.shift(1);
+                          if (shifted.customRange) {
+                            customStart = shifted.start;
+                            customEnd = DateTime(
+                              shifted.end.year,
+                              shifted.end.month,
+                              shifted.end.day,
+                            );
+                          } else {
+                            anchor = shifted.anchor;
+                          }
+                        }),
+                        onPickCustomRange: _pickCustomRange,
+                        onClearCustomRange: () => setState(() {
+                          customStart = null;
+                          customEnd = null;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _AnalyticsSectionTabs(
+                        value: section,
+                        onChanged: (value) => setState(() => section = value),
+                      ),
+                    ],
                   ),
-                );
-              },
-              child: KeyedSubtree(
-                key: ValueKey('${period.label}-${section.name}'),
-                child: _buildSection(context, snapshot),
+                ),
+                collapsedHeader: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  child: _AnalyticsSectionTabs(
+                    value: section,
+                    onChanged: (value) => setState(() => section = value),
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 104),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate(
+                  [
+                    QingheSectionSwitcher(
+                      appReducedMotion: store.reducedMotion,
+                      child: KeyedSubtree(
+                        key: ValueKey(section.name),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (section == _AnalyticsSection.overview) ...[
+                              _FinancialPulseHero(
+                                snapshot: snapshot,
+                                showHealthScore: store.showHealthScore,
+                              ),
+                              const SizedBox(height: 10),
+                              _KpiSummaryStrip(snapshot: snapshot),
+                              const SizedBox(height: 12),
+                            ],
+                            _buildSection(context, snapshot),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -249,12 +287,81 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     );
   }
 
+  void _handleAnalyticsScroll() {
+    if (!analyticsScrollController.hasClients) return;
+    final progress =
+        (analyticsScrollController.offset / 118).clamp(0.0, 1.0).toDouble();
+    if ((progress - controlsCollapseProgress.value).abs() > .004) {
+      controlsCollapseProgress.value = progress;
+    }
+  }
+
   static String _sectionTitle(_AnalyticsSection value) => switch (value) {
         _AnalyticsSection.overview => '分析',
         _AnalyticsSection.trend => '趋势',
         _AnalyticsSection.structure => '消费结构',
-        _AnalyticsSection.tools => '分析工具',
+        _AnalyticsSection.tools => '工作台',
       };
+
+  Future<void> _showSectionPicker() async {
+    final selected = await showModalBottomSheet<_AnalyticsSection>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        const items = <(_AnalyticsSection, String, IconData)>[
+          (_AnalyticsSection.overview, '分析总览', QingheIcons.analytics),
+          (_AnalyticsSection.trend, '趋势', QingheIcons.trend),
+          (_AnalyticsSection.structure, '消费结构', QingheIcons.category),
+          (_AnalyticsSection.tools, '分析工具', QingheIcons.data_exploration_rounded),
+        ];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: Text(
+                    '切换分析视图',
+                    style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+              ),
+              for (final item in items)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Icon(
+                    item.$3,
+                    color: item.$1 == section ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontWeight: item.$1 == section ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: item.$1 == section
+                      ? Icon(QingheIcons.check, color: scheme.primary)
+                      : null,
+                  onTap: () => Navigator.pop(sheetContext, item.$1),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (selected != null && mounted) {
+      setState(() => section = selected);
+    }
+  }
 
   void _moveSection(int delta) {
     final values = _AnalyticsSection.values;
@@ -268,7 +375,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     if (customStart != null && customEnd != null) {
       return AnalyticsPeriod.customRange(customStart!, customEnd!);
     }
-    return AnalyticsPeriod.fromAnchor(periodKind, anchor);
+    final store = LedgerScope.read(context);
+    return AnalyticsPeriod.fromAnchor(
+      periodKind,
+      anchor,
+      useCustomAccountingCalendar: store.useCustomAccountingCalendar,
+      accountingCycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
+    );
   }
 
   Future<void> _pickAnchor() async {
@@ -276,10 +390,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       await _pickCustomRange();
       return;
     }
+    final store = LedgerScope.read(context);
     final value = await showQingheAnalyticsPeriodPicker(
       context: context,
       initialAnchor: anchor,
       kind: periodKind,
+      useCustomAccountingCalendar: store.useCustomAccountingCalendar,
+      accountingCycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
     );
     if (value != null && mounted) {
       setState(() {

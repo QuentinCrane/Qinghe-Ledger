@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 
 class HomeShortcutItem {
   const HomeShortcutItem({
@@ -122,7 +123,7 @@ class HomeShortcutCatalogPage extends StatelessWidget {
               child: Text(
                 group.key,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ),
@@ -152,7 +153,7 @@ class HomeShortcutCatalogPage extends StatelessWidget {
                         leading: _ShortcutIcon(item: item),
                         title: Text(
                           item.title,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(item.subtitle),
                         trailing: const Icon(QingheIcons.chevron_right, size: 18),
@@ -233,7 +234,7 @@ class _HomeShortcutManagerPageState extends State<HomeShortcutManagerPage> {
           Text(
             '当前显示',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 8),
@@ -253,6 +254,26 @@ class _HomeShortcutManagerPageState extends State<HomeShortcutManagerPage> {
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
               itemCount: selected.length,
+              proxyDecorator: (child, index, animation) {
+                return AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, _) {
+                    final progress = QingheMotion.enter.transform(
+                      animation.value,
+                    );
+                    return Transform.scale(
+                      scale: 1 + .03 * progress,
+                      child: Material(
+                        elevation: 8 * progress,
+                        shadowColor: Colors.black.withValues(alpha: .16),
+                        borderRadius: BorderRadius.circular(16),
+                        color: Theme.of(context).colorScheme.surface,
+                        child: child,
+                      ),
+                    );
+                  },
+                );
+              },
               onReorder: (oldIndex, newIndex) {
                 setState(() {
                   if (newIndex > oldIndex) newIndex--;
@@ -282,7 +303,7 @@ class _HomeShortcutManagerPageState extends State<HomeShortcutManagerPage> {
                       ),
                       title: Text(
                         item.title,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(item.subtitle),
                       trailing: ReorderableDragStartListener(
@@ -311,7 +332,7 @@ class _HomeShortcutManagerPageState extends State<HomeShortcutManagerPage> {
           Text(
             '可添加入口',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 8),

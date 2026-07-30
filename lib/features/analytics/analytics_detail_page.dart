@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
@@ -67,7 +68,7 @@ class AnalyticsDetailPage extends StatelessWidget {
           _title(kind),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontSize: 18.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: -.14,
               ),
         ),
@@ -84,7 +85,7 @@ class AnalyticsDetailPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                QinghePageRoute(
                   builder: (_) => DeepDiveAnalyticsPage(
                     initialStart: period.start,
                     initialEnd: period.end,
@@ -140,15 +141,24 @@ class AnalyticsDetailPage extends StatelessWidget {
         context: context,
         initialAnchor: period.anchor,
         kind: period.kind,
+        useCustomAccountingCalendar: period.useCustomAccountingCalendar,
+        accountingCycleStartDay: period.accountingCycleStartDay,
+        fiscalYearStartMonth: period.fiscalYearStartMonth,
       );
       if (picked != null) {
-        nextPeriod = AnalyticsPeriod.fromAnchor(period.kind, picked);
+        nextPeriod = AnalyticsPeriod.fromAnchor(
+          period.kind,
+          picked,
+          useCustomAccountingCalendar: period.useCustomAccountingCalendar,
+          accountingCycleStartDay: period.accountingCycleStartDay,
+          fiscalYearStartMonth: period.fiscalYearStartMonth,
+        );
       }
     }
     if (nextPeriod == null || !context.mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => AnalyticsDetailPage(
           kind: kind,
           period: nextPeriod!,

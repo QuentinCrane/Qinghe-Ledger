@@ -1,5 +1,95 @@
 part of '../analytics_page.dart';
 
+class _AnalyticsControlsHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _AnalyticsControlsHeaderDelegate({
+    required this.expandedHeader,
+    required this.collapsedHeader,
+    required this.reducedMotion,
+  });
+
+  final Widget expandedHeader;
+  final Widget collapsedHeader;
+  final bool reducedMotion;
+
+  @override
+  double get minExtent => 56;
+
+  @override
+  double get maxExtent => 174;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final range = maxExtent - minExtent;
+    final progress = range <= 0
+        ? 1.0
+        : (shrinkOffset / range).clamp(0.0, 1.0).toDouble();
+    final expandedOpacity = reducedMotion
+        ? (progress < .5 ? 1.0 : 0.0)
+        : 1 - Curves.easeInCubic.transform(
+            (progress / .8).clamp(0.0, 1.0).toDouble(),
+          );
+    final collapsedOpacity = reducedMotion
+        ? (progress >= .5 ? 1.0 : 0.0)
+        : Curves.easeOutCubic.transform(
+            ((progress - .42) / .58).clamp(0.0, 1.0).toDouble(),
+          );
+
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      elevation: overlapsContent ? 1 : 0,
+      shadowColor: Colors.black.withValues(alpha: .08),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            ignoring: progress > .72,
+            child: Opacity(
+              opacity: expandedOpacity,
+              child: Transform.translate(
+                offset: Offset(0, reducedMotion ? 0 : -16 * progress),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    height: maxExtent,
+                    child: expandedHeader,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IgnorePointer(
+            ignoring: progress < .54,
+            child: Opacity(
+              opacity: collapsedOpacity,
+              child: Transform.translate(
+                offset: Offset(0, reducedMotion ? 0 : 8 * (1 - progress)),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: minExtent,
+                    child: collapsedHeader,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _AnalyticsControlsHeaderDelegate oldDelegate) =>
+      oldDelegate.expandedHeader != expandedHeader ||
+      oldDelegate.collapsedHeader != collapsedHeader ||
+      oldDelegate.reducedMotion != reducedMotion;
+}
+
 class _PeriodSelector extends StatelessWidget {
   const _PeriodSelector({
     required this.kind,
@@ -73,16 +163,35 @@ class _PeriodSelector extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        isCustomRange ? '自选时间段' : period.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontSize: 15.2,
-                              height: 1.05,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -.08,
-                            ),
+                      AnimatedSwitcher(
+                        duration: QingheMotion.resolve(
+                          context,
+                          QingheMotion.small,
+                        ),
+                        switchInCurve: QingheMotion.enter,
+                        switchOutCurve: QingheMotion.exit,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, .22),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: Text(
+                          isCustomRange ? '自选时间段' : period.label,
+                          key: ValueKey(period.label),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontSize: 15.2,
+                                height: 1.05,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -.08,
+                              ),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -116,40 +225,7 @@ class _PeriodSelector extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onPickCustomRange,
-                  icon: const Icon(QingheIcons.calendar, size: 16),
-                  label: Text(isCustomRange ? '重新选择时间段' : '自选时间段'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(34),
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 11.8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              if (isCustomRange) ...[
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: onClearCustomRange,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 11.2,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  child: const Text('返回月/季/年'),
-                ),
-              ],
-            ],
-          ),
+          const SizedBox(height: 2),
         ],
       ),
     );
@@ -178,9 +254,6 @@ class _FinancialPulseHero extends StatelessWidget {
             : snapshot.healthScore >= 55
                 ? '存在可优化空间'
                 : '需要重点关注';
-    final amount =
-        '${positive ? '+' : '-'}${moneyText(snapshot.cashFlow.abs())}';
-
     return GestureDetector(
       onTap: () => _openAnalyticsDetail(
         context,
@@ -231,7 +304,7 @@ class _FinancialPulseHero extends StatelessWidget {
                                 color: scheme.primary,
                                 fontSize: 13,
                                 height: 1,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(width: 7),
@@ -254,14 +327,16 @@ class _FinancialPulseHero extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          amount,
-                          maxLines: 1,
+                        QingheAnimatedMoney(
+                          cents: snapshot.cashFlow,
+                          signed: true,
+                          formatter: (value, signed) =>
+                              '${value >= 0 ? '+' : '-'}${moneyText(value.abs())}',
                           style: TextStyle(
                             color: pulseColor,
                             fontSize: 31,
                             height: .98,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -.8,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -358,7 +433,7 @@ class _HealthRing extends StatelessWidget {
                 Text(
                   '$score',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontSize: 18,
                     height: 1,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -410,7 +485,7 @@ class _HeroMiniMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -426,7 +501,7 @@ class _HeroMiniMetric extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: 10.3,
+                        fontSize: 11.2,
                         height: 1,
                       ),
                 ),
@@ -440,9 +515,9 @@ class _HeroMiniMetric extends StatelessWidget {
               value,
               maxLines: 1,
               style: const TextStyle(
-                fontSize: 14.2,
+                fontSize: 15.2,
                 height: 1,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -464,7 +539,7 @@ class _KpiSummaryStrip extends StatelessWidget {
         ? AnalyticsPalette.positive
         : AnalyticsPalette.expense;
     return GlassPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
       radius: 16,
       child: Row(
         children: [
@@ -558,7 +633,7 @@ class _KpiSummaryItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -567,6 +642,7 @@ class _KpiSummaryItem extends StatelessWidget {
               maxLines: 1,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w700,
+                    fontSize: 12.0,
                   ),
             ),
             const SizedBox(height: 2),
@@ -577,8 +653,8 @@ class _KpiSummaryItem extends StatelessWidget {
                 maxLines: 1,
                 style: TextStyle(
                   color: color,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 15.0,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -653,7 +729,7 @@ class _RawDeltaBadge extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: compact ? 10 : 11,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -688,6 +764,98 @@ class _SectionSelector extends StatelessWidget {
           onTap: () => onChanged(_AnalyticsSection.structure),
         ),
       ],
+    );
+  }
+}
+
+class _AnalyticsSectionTabs extends StatelessWidget {
+  const _AnalyticsSectionTabs({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final _AnalyticsSection value;
+  final ValueChanged<_AnalyticsSection> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const items = <(_AnalyticsSection, String, IconData)>[
+      (_AnalyticsSection.overview, '总览', QingheIcons.analytics),
+      (_AnalyticsSection.trend, '趋势', QingheIcons.trend),
+      (_AnalyticsSection.structure, '结构', QingheIcons.category),
+      (_AnalyticsSection.tools, '工作台', QingheIcons.data_exploration_rounded),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: .45),
+        ),
+      ),
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: QingheAnimatedSelection(
+                  selected: item.$1 == value,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(13),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onChanged(item.$1),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: QingheMotion.small,
+                              child: Icon(
+                                item.$3,
+                                key: ValueKey('${item.$2}-${item.$1 == value}'),
+                                size: 16,
+                                color: item.$1 == value
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: AnimatedDefaultTextStyle(
+                                duration: QingheMotion.small,
+                                curve: QingheMotion.emphasized,
+                                style: TextStyle(
+                                  color: item.$1 == value
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
+                                  fontSize: 12.4,
+                                  fontWeight: item.$1 == value
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                                child: Text(
+                                  item.$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../services/platform_storage.dart';
 import '../../state/ledger_scope.dart';
@@ -119,8 +120,8 @@ class _ReportRevealPageState extends State<ReportRevealPage> {
                     onPressed: () => controller.nextPage(
                       duration: store.reducedMotion
                           ? Duration.zero
-                          : const Duration(milliseconds: 320),
-                      curve: Curves.easeOutCubic,
+                          : QingheMotion.page,
+                      curve: QingheMotion.emphasized,
                     ),
                     icon: const Icon(QingheIcons.arrowRight, size: 18),
                     label: Text(page == 0 ? '开启本期回顾' : '继续'),
@@ -136,7 +137,7 @@ class _ReportRevealPageState extends State<ReportRevealPage> {
   Future<void> _openDetail() async {
     await Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => ReportDetailPage(report: widget.report),
       ),
     );
@@ -513,13 +514,13 @@ class _AnimatedStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration =
-        reducedMotion ? Duration.zero : const Duration(milliseconds: 420);
+        reducedMotion ? Duration.zero : QingheMotion.data;
     return AnimatedOpacity(
       duration: duration,
       opacity: active ? 1 : .45,
       child: AnimatedScale(
         duration: duration,
-        curve: Curves.easeOutCubic,
+        curve: QingheMotion.enter,
         scale: active ? 1 : .97,
         child: child,
       ),

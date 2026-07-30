@@ -14,7 +14,7 @@ class AboutPage extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '关于青荷记账',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -41,7 +41,7 @@ class AboutPage extends StatelessWidget {
                 Text(
                   '青荷记账',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                 ),
                 const SizedBox(height: 4),
@@ -166,7 +166,7 @@ class _Principle extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Text(detail),
               ],

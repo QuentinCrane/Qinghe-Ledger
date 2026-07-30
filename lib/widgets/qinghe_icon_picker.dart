@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/qinghe_icons.dart';
+import '../core/qinghe_motion.dart';
 
 class QingheIconPicker extends StatefulWidget {
   const QingheIconPicker({
@@ -127,7 +128,7 @@ class _QingheIconPickerState extends State<QingheIconPicker> {
             borderRadius: BorderRadius.circular(16),
             onTap: () => widget.onSelected(choice.key),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: QingheMotion.resolve(context, QingheMotion.small),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: selected

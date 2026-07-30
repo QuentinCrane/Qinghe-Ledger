@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/accounting_period.dart';
 import '../../../core/finance_calculations.dart';
 import '../../../models/entities.dart';
 
@@ -15,6 +16,9 @@ class AnalyticsPeriod {
     required this.end,
     required this.label,
     this.customRange = false,
+    this.useCustomAccountingCalendar = false,
+    this.accountingCycleStartDay = 1,
+    this.fiscalYearStartMonth = 1,
   });
 
   final AnalyticsPeriodKind kind;
@@ -23,51 +27,40 @@ class AnalyticsPeriod {
   final DateTime end;
   final String label;
   final bool customRange;
+  final bool useCustomAccountingCalendar;
+  final int accountingCycleStartDay;
+  final int fiscalYearStartMonth;
 
   factory AnalyticsPeriod.fromAnchor(
     AnalyticsPeriodKind kind,
-    DateTime rawAnchor,
-  ) {
-    switch (kind) {
-      case AnalyticsPeriodKind.month:
-        final anchor = DateTime(rawAnchor.year, rawAnchor.month);
-        return AnalyticsPeriod(
-          kind: kind,
-          anchor: anchor,
-          start: anchor,
-          end: DateTime(anchor.year, anchor.month + 1)
-              .subtract(const Duration(microseconds: 1)),
-          label: '${anchor.year}年${anchor.month}月',
-          customRange: false,
-        );
-      case AnalyticsPeriodKind.quarter:
-        final quarter = ((rawAnchor.month - 1) ~/ 3) + 1;
-        final firstMonth = (quarter - 1) * 3 + 1;
-        final anchor = DateTime(rawAnchor.year, firstMonth);
-        return AnalyticsPeriod(
-          kind: kind,
-          anchor: anchor,
-          start: anchor,
-          end: DateTime(anchor.year, anchor.month + 3)
-              .subtract(const Duration(microseconds: 1)),
-          label: '${anchor.year}年第$quarter季度',
-          customRange: false,
-        );
-      case AnalyticsPeriodKind.year:
-        final anchor = DateTime(rawAnchor.year);
-        return AnalyticsPeriod(
-          kind: kind,
-          anchor: anchor,
-          start: anchor,
-          end: DateTime(anchor.year + 1)
-              .subtract(const Duration(microseconds: 1)),
-          label: '${anchor.year}年',
-          customRange: false,
-        );
-    }
+    DateTime rawAnchor, {
+    bool useCustomAccountingCalendar = false,
+    int accountingCycleStartDay = 1,
+    int fiscalYearStartMonth = 1,
+  }) {
+    final bounds = AccountingPeriodBounds.resolve(
+      date: rawAnchor,
+      unit: switch (kind) {
+        AnalyticsPeriodKind.month => AccountingPeriodUnit.month,
+        AnalyticsPeriodKind.quarter => AccountingPeriodUnit.quarter,
+        AnalyticsPeriodKind.year => AccountingPeriodUnit.year,
+      },
+      useCustomCalendar: useCustomAccountingCalendar,
+      cycleStartDay: accountingCycleStartDay,
+      fiscalYearStartMonth: fiscalYearStartMonth,
+    );
+    return AnalyticsPeriod(
+      kind: kind,
+      anchor: bounds.anchor,
+      start: bounds.start,
+      end: bounds.end,
+      label: bounds.label,
+      customRange: false,
+      useCustomAccountingCalendar: useCustomAccountingCalendar,
+      accountingCycleStartDay: accountingCycleStartDay.clamp(1, 28).toInt(),
+      fiscalYearStartMonth: fiscalYearStartMonth.clamp(1, 12).toInt(),
+    );
   }
-
-
 
   factory AnalyticsPeriod.customRange(
     DateTime rawStart,
@@ -116,23 +109,23 @@ class AnalyticsPeriod {
         ),
       );
     }
-    switch (kind) {
-      case AnalyticsPeriodKind.month:
-        return AnalyticsPeriod.fromAnchor(
-          kind,
-          DateTime(anchor.year, anchor.month + amount),
-        );
-      case AnalyticsPeriodKind.quarter:
-        return AnalyticsPeriod.fromAnchor(
-          kind,
-          DateTime(anchor.year, anchor.month + amount * 3),
-        );
-      case AnalyticsPeriodKind.year:
-        return AnalyticsPeriod.fromAnchor(
-          kind,
-          DateTime(anchor.year + amount),
-        );
-    }
+    final monthDelta = switch (kind) {
+      AnalyticsPeriodKind.month => amount,
+      AnalyticsPeriodKind.quarter => amount * 3,
+      AnalyticsPeriodKind.year => amount * 12,
+    };
+    final shiftedAnchor = DateTime(
+      start.year,
+      start.month + monthDelta,
+      useCustomAccountingCalendar ? accountingCycleStartDay : 1,
+    );
+    return AnalyticsPeriod.fromAnchor(
+      kind,
+      shiftedAnchor,
+      useCustomAccountingCalendar: useCustomAccountingCalendar,
+      accountingCycleStartDay: accountingCycleStartDay,
+      fiscalYearStartMonth: fiscalYearStartMonth,
+    );
   }
 
   AnalyticsPeriod get previous => shift(-1);
@@ -188,7 +181,7 @@ class AnalyticsSeriesPoint {
 
   int get netExpense => max(0, expense - reimbursed);
 
-  int get cashFlow => income + (cashReimbursed ?? reimbursed) - expense;
+  int get cashFlow => income + (cashReimbursed ?? 0) - expense;
 }
 
 class CategoryAnalytics {
@@ -433,7 +426,7 @@ class AnalyticsSnapshot {
 
   List<CashFlowEventMarker> get cashFlowEvents {
     if (series.isEmpty) return const <CashFlowEventMarker>[];
-    final ranked = series
+    final events = series
         .where((point) => point.cashFlow != 0)
         .map(
           (point) => CashFlowEventMarker(
@@ -441,13 +434,13 @@ class AnalyticsSnapshot {
             label: point.label,
             amount: point.cashFlow,
           ),
-        )
-        .toList(growable: false)
-      ..sort(
-        (left, right) => right.amount.abs().compareTo(left.amount.abs()),
-      );
-    return ranked.take(3).toList(growable: false);
+        );
+    return events.take(3).toList(growable: false);
   }
+
+  /// Compatibility view used by older tests and trend widgets.
+  /// The current period already contains the canonical bucketed trend series.
+  List<AnalyticsSeriesPoint> get rollingTrend => series;
 }
 
 class AnalyticsEngine {
@@ -853,7 +846,7 @@ class AnalyticsEngine {
     List<ReimbursementEvent> reimbursementEvents,
   ) {
     final buckets = <_Bucket>[];
-    if (period.customRange) {
+    if (period.customRange || period.useCustomAccountingCalendar) {
       switch (period.kind) {
         case AnalyticsPeriodKind.month:
           for (var offset = 0; offset < period.calendarDays; offset++) {
@@ -891,17 +884,24 @@ class AnalyticsEngine {
         case AnalyticsPeriodKind.year:
           var cursor = period.start;
           while (!cursor.isAfter(period.end)) {
-            final proposedEnd = DateTime(cursor.year, cursor.month + 1)
-                .subtract(const Duration(microseconds: 1));
+            final nextMonth = DateTime(
+              cursor.year,
+              cursor.month + 1,
+              period.useCustomAccountingCalendar
+                  ? period.accountingCycleStartDay
+                  : 1,
+            );
+            final proposedEnd =
+                nextMonth.subtract(const Duration(microseconds: 1));
             final end = proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
             buckets.add(
               _Bucket(
                 start: cursor,
                 end: end,
-                label: '${cursor.year % 100}/${cursor.month}',
+                label: '${cursor.month}/${cursor.day}',
               ),
             );
-            cursor = DateTime(cursor.year, cursor.month + 1);
+            cursor = nextMonth;
           }
           break;
       }

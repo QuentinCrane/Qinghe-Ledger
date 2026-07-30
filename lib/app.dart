@@ -53,6 +53,16 @@ class QingheApp extends StatelessWidget {
               subtle: subtle,
             ),
             themeMode: mode,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  disableAnimations:
+                      media.disableAnimations || store.reducedMotion,
+                ),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: const AppShell(),
           );
         },

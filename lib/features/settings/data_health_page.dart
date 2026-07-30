@@ -23,7 +23,7 @@ class DataHealthPage extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '数据健康与维护',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -84,12 +84,12 @@ class DataHealthPage extends StatelessWidget {
                   ),
                   title: Text(
                     check.title,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(check.detail),
                   trailing: Text(
                     '${check.count}',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 );
               }).toList(),
@@ -149,7 +149,7 @@ class DataHealthPage extends StatelessWidget {
                       Text(
                         '${_date(audit.firstEntryDate!)} 至 ${_date(audit.lastEntryDate!)}',
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                       ),
                       const SizedBox(height: 5),
@@ -501,7 +501,7 @@ class _HealthHero extends StatelessWidget {
                 Text(
                   healthy ? '数据结构健康' : '发现 ${audit.issueCount} 个检查项',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                 ),
                 const SizedBox(height: 4),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/qinghe_motion.dart';
+
 class AnalyticsSurfaceCard extends StatelessWidget {
   const AnalyticsSurfaceCard({
     super.key,
@@ -133,8 +135,8 @@ class AnalyticsSegmentedControl extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: reducedMotion
                         ? Duration.zero
-                        : const Duration(milliseconds: 190),
-                    curve: Curves.easeOutCubic,
+                        : QingheMotion.small,
+                    curve: QingheMotion.emphasized,
                     padding: EdgeInsets.symmetric(
                       vertical: compact ? 4.5 : 7.5,
                       horizontal: 4,
@@ -163,7 +165,7 @@ class AnalyticsSegmentedControl extends StatelessWidget {
                             ? scheme.primary
                             : scheme.onSurfaceVariant,
                         fontSize: compact ? 12.0 : 13.2,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -208,7 +210,7 @@ class AnalyticsLegendItem extends StatelessWidget {
           Text(
             value!,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
           ),
@@ -240,7 +242,7 @@ class AnalyticsStatusBadge extends StatelessWidget {
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: color,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
       ),
     );
@@ -276,7 +278,7 @@ class AnalyticsValueRow extends StatelessWidget {
           value,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: valueColor,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
         ),
@@ -323,7 +325,7 @@ class AnalyticsConclusionCard extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                 ),
                 const SizedBox(height: 3),

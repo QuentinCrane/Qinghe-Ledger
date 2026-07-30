@@ -7,6 +7,7 @@ import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import '../transactions/entry_editor.dart';
 
+import '../../core/qinghe_motion.dart';
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
 
@@ -217,7 +218,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             store.walletById(entry.walletId)?.name ?? '未知钱包',
                         onTap: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
+                          QinghePageRoute(
                             builder: (_) => EntryEditorPage(existing: entry),
                           ),
                         ),

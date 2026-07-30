@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
@@ -46,6 +47,7 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
   bool useNetExpense = true;
   bool preferencesApplied = false;
   late DeepDiveSection section;
+  bool filtersExpanded = false;
 
   @override
   void initState() {
@@ -113,7 +115,7 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '高级分析工作台',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
           IconButton(
@@ -127,6 +129,8 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
         padding: const EdgeInsets.fromLTRB(10, 1, 10, 96),
         children: [
           _FilterPanel(
+            expanded: filtersExpanded,
+            onToggle: () => setState(() => filtersExpanded = !filtersExpanded),
             start: start,
             end: end,
             walletIds: walletIds,
@@ -145,6 +149,10 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
             onTagChanged: (tag) => setState(() => _toggle(tags, tag)),
             onSourceChanged: (source) =>
                 setState(() => _toggle(sourceIds, source)),
+            onClearWallets: () => setState(walletIds.clear),
+            onClearCategories: () => setState(categoryIds.clear),
+            onClearTags: () => setState(tags.clear),
+            onClearSources: () => setState(sourceIds.clear),
             onNetChanged: (value) => setState(() => useNetExpense = value),
             onReset: () {
               final now = DateTime.now();
@@ -161,18 +169,17 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
               });
             },
           ),
-          const SizedBox(height: 7),
-          _DeepDiveHero(snapshot: snapshot),
           const SizedBox(height: 8),
-          _SectionSelector(
+          _DeepDiveHero(snapshot: snapshot),
+          const SizedBox(height: 12),
+          _AdvancedWorkbenchOverview(
+            snapshot: snapshot,
             value: section,
             onChanged: (value) => setState(() => section = value),
           ),
-          const SizedBox(height: 8),
-          AnimatedSwitcher(
-            duration: store.reducedMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 280),
+          const SizedBox(height: 10),
+          QingheSectionSwitcher(
+            appReducedMotion: store.reducedMotion,
             child: KeyedSubtree(
               key: ValueKey(section),
               child: switch (section) {

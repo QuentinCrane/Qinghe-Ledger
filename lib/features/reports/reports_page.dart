@@ -12,6 +12,7 @@ import 'report_composer_page.dart';
 import 'report_detail_page.dart';
 import 'report_reveal_page.dart';
 
+import '../../core/qinghe_motion.dart';
 enum _ReportFilter { all, month, quarter, year, custom }
 
 enum _ReportSort { newest, oldest, health, cashFlow }
@@ -59,7 +60,7 @@ class _ReportsPageState extends State<ReportsPage> {
             tooltip: '预算结算档案',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const BudgetSettlementsPage()),
+              QinghePageRoute(builder: (_) => const BudgetSettlementsPage()),
             ),
             icon: const Icon(QingheIcons.inventory_2_outlined),
           ),
@@ -166,12 +167,12 @@ class _ReportsPageState extends State<ReportsPage> {
   Future<void> _compose(BuildContext context) async {
     final report = await Navigator.push<ReportSnapshot>(
       context,
-      MaterialPageRoute(builder: (_) => const ReportComposerPage()),
+      QinghePageRoute(builder: (_) => const ReportComposerPage()),
     );
     if (report != null && context.mounted) {
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => ReportRevealPage(report: report)),
+        QinghePageRoute(builder: (_) => ReportRevealPage(report: report)),
       );
     }
   }
@@ -182,7 +183,7 @@ class _ReportsPageState extends State<ReportsPage> {
   ) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ReportDetailPage(report: report)),
+      QinghePageRoute(builder: (_) => ReportDetailPage(report: report)),
     );
   }
 
@@ -263,7 +264,7 @@ class _ReportsPageState extends State<ReportsPage> {
     if (confirmed == true && context.mounted) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
+        QinghePageRoute(
           builder: (_) => _ReportComparisonPage(left: left, right: right),
         ),
       );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../core/finance_calculations.dart';
 
 import '../../models/entities.dart';
@@ -38,9 +39,15 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month);
-    final end = DateTime(now.year, now.month + 1)
-        .subtract(const Duration(microseconds: 1));
+    final period = AnalyticsPeriod.fromAnchor(
+      AnalyticsPeriodKind.month,
+      now,
+      useCustomAccountingCalendar: store.useCustomAccountingCalendar,
+      accountingCycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
+    );
+    final start = period.start;
+    final end = period.end;
     final totals = FinancialCalculations.periodTotals(
       store.entries.where(
         (entry) => !entry.date.isBefore(start) && !entry.date.isAfter(end),
@@ -50,10 +57,6 @@ class _HomePageState extends State<HomePage> {
     final income = totals.ordinaryIncome;
     final cashFlow = totals.cashFlow;
     final recent = _latestEntries(store.entries, 5);
-    final period = AnalyticsPeriod.fromAnchor(
-      AnalyticsPeriodKind.month,
-      now,
-    );
     final activeBudgets = store.budgets
         .where((budget) => budget.status == BudgetStatus.active)
         .toList();
@@ -65,14 +68,14 @@ class _HomePageState extends State<HomePage> {
           pinned: true,
           title: const Text(
             '青荷记账',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
           actions: [
             IconButton(
               tooltip: '钱包',
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const WalletsPage()),
+                QinghePageRoute(builder: (_) => const WalletsPage()),
               ),
               icon: const Icon(QingheIcons.account_balance_wallet_outlined),
             ),
@@ -80,7 +83,7 @@ class _HomePageState extends State<HomePage> {
               tooltip: '报告',
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const ReportsPage()),
+                QinghePageRoute(builder: (_) => const ReportsPage()),
               ),
               icon: const Icon(QingheIcons.assessment_outlined),
             ),
@@ -96,24 +99,26 @@ class _HomePageState extends State<HomePage> {
                   expense: expense,
                   income: income,
                   cashFlow: cashFlow,
+                  periodName: store.useCustomAccountingCalendar ? '本期' : '本月',
                   onAdd: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    QinghePageRoute(
                       builder: (_) => const EntryEditorPage(),
                     ),
                   ),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const WalletsPage()),
+                    QinghePageRoute(builder: (_) => const WalletsPage()),
                   ),
                 ),
                 const SizedBox(height: 12),
                 _MonthlyFlowStrip(
                   expense: expense,
                   income: income,
+                  periodName: store.useCustomAccountingCalendar ? '本期' : '本月',
                   onExpenseTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    QinghePageRoute(
                       builder: (_) => AnalyticsDetailPage(
                         kind: AnalyticsDetailKind.expense,
                         period: period,
@@ -122,7 +127,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   onIncomeTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    QinghePageRoute(
                       builder: (_) => AnalyticsDetailPage(
                         kind: AnalyticsDetailKind.income,
                         period: period,
@@ -130,32 +135,64 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-                SectionHeader(
-                  '预算进度',
-                  action: activeBudgets.isEmpty ? null : '查看全部',
-                  onAction: () => store.setTab(2),
-                ),
-                if (activeBudgets.isEmpty)
-                  const GlassPanel(child: Text('暂时没有进行中的预算'))
-                else
-                  ...activeBudgets.take(2).map(
-                    (budget) => _BudgetOverview(
-                      budget: budget,
-                      spent: store.spentForBudget(budget.id),
-                      onTap: () => store.setTab(2),
-                    ),
+                QingheAnimatedPresence(
+                  visible: activeBudgets.isNotEmpty,
+                  appReducedMotion: store.reducedMotion,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionHeader(
+                        '预算进度',
+                        action: '查看全部',
+                        onAction: () => store.setTab(2),
+                      ),
+                      ...activeBudgets.take(2).map(
+                            (budget) => _BudgetOverview(
+                              budget: budget,
+                              spent: store.spentForBudget(budget.id),
+                              onTap: () => store.setTab(2),
+                            ),
+                          ),
+                    ],
                   ),
-                SectionHeader(
-                  '快捷入口',
-                  action: '管理',
-                  onAction: () => _manageShortcuts(context),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '快捷入口',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _manageShortcuts(context),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          child: Text(
+                            '管理',
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 GridView.builder(
+                  primary: false,
                   shrinkWrap: true,
+                  padding: EdgeInsets.zero,
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
-                    childAspectRatio: 1.08,
+                    childAspectRatio: 1.28,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                   ),
@@ -170,56 +207,79 @@ class _HomePageState extends State<HomePage> {
                     );
                   },
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => _openAllShortcuts(context),
-                    icon: const Icon(QingheIcons.chevron_right, size: 16),
-                    label: const Text('全部入口'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 5),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '最近流水',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      if (recent.isNotEmpty)
+                        InkWell(
+                          onTap: () => store.setTab(1),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Text(
+                              '查看全部',
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                SectionHeader(
-                  '最近流水',
-                  action: recent.isEmpty ? null : '查看全部',
-                  onAction: () => store.setTab(1),
-                ),
-                if (recent.isEmpty)
-                  const GlassPanel(
-                    child: EmptyState(
-                      icon: QingheIcons.receipt_long_outlined,
-                      title: '还没有流水',
-                      message: '点击下方加号，记录第一笔收支。',
+                QingheSectionSwitcher(
+                  appReducedMotion: store.reducedMotion,
+                  animateSize: true,
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      recent.isEmpty
+                          ? 'recentEmpty'
+                          : recent.map((entry) => entry.id).join('|'),
                     ),
-                  )
-                else
-                  GlassPanel(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    child: Column(
-                      children: recent
-                          .map(
-                            (entry) {
-                              final category =
-                                  store.categoryById(entry.categoryId);
-                              return _HomeEntryRow(
-                                entry: entry,
-                                categoryName: category?.name ?? '未分类',
-                                categoryIcon: category?.icon ?? 'category',
-                                onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      EntryEditorPage(existing: entry),
-                                ),
-                                ),
-                              );
-                            },
+                    child: recent.isEmpty
+                        ? const GlassPanel(
+                            child: EmptyState(
+                              icon: QingheIcons.receipt_long_outlined,
+                              title: '还没有流水',
+                              message: '点击下方加号，记录第一笔收支。',
+                            ),
                           )
-                          .toList(),
-                    ),
+                        : GlassPanel(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
+                            child: Column(
+                              children: recent.map((entry) {
+                                final category =
+                                    store.categoryById(entry.categoryId);
+                                return _HomeEntryRow(
+                                  entry: entry,
+                                  categoryName: category?.name ?? '未分类',
+                                  categoryIcon: category?.icon ?? 'category',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    QinghePageRoute(
+                                      builder: (_) =>
+                                          EntryEditorPage(existing: entry),
+                                    ),
+                                  ),
+                                );
+                              }).toList(growable: false),
+                            ),
+                          ),
                   ),
+                ),
                 if (store.pendingReimbursements.isNotEmpty) ...[
                   const SectionHeader('待报销'),
                   GlassPanel(
@@ -234,7 +294,7 @@ class _HomePageState extends State<HomePage> {
                               ),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                QinghePageRoute(
                                   builder: (_) => AnalyticsDetailPage(
                                     kind: AnalyticsDetailKind.reimbursements,
                                     period: period,
@@ -274,7 +334,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openAllShortcuts(BuildContext context) async {
     final id = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const HomeShortcutCatalogPage()),
+      QinghePageRoute(builder: (_) => const HomeShortcutCatalogPage()),
     );
     if (id != null && context.mounted) {
       _openShortcut(context, id);
@@ -284,7 +344,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _manageShortcuts(BuildContext context) async {
     final result = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => HomeShortcutManagerPage(initialIds: shortcutIds),
       ),
     );
@@ -297,18 +357,18 @@ class _HomePageState extends State<HomePage> {
     final store = LedgerScope.read(context);
     switch (id) {
       case 'goals':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const GoalsPage()));
+        Navigator.push(context, QinghePageRoute(builder: (_) => const GoalsPage()));
         break;
       case 'reports':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage()));
+        Navigator.push(context, QinghePageRoute(builder: (_) => const ReportsPage()));
         break;
       case 'wallets':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsPage()));
+        Navigator.push(context, QinghePageRoute(builder: (_) => const WalletsPage()));
         break;
       case 'import':
         Navigator.push(
           context,
-          MaterialPageRoute(
+          QinghePageRoute(
             builder: (_) => const StatementImportPage(
               initialSource: StatementSource.auto,
             ),
@@ -316,22 +376,29 @@ class _HomePageState extends State<HomePage> {
         );
         break;
       case 'calendar':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()));
+        Navigator.push(context, QinghePageRoute(builder: (_) => const CalendarPage()));
         break;
       case 'reimbursements':
         final now = DateTime.now();
         Navigator.push(
           context,
-          MaterialPageRoute(
+          QinghePageRoute(
             builder: (_) => AnalyticsDetailPage(
               kind: AnalyticsDetailKind.reimbursements,
-              period: AnalyticsPeriod.fromAnchor(AnalyticsPeriodKind.month, now),
+              period: AnalyticsPeriod.fromAnchor(
+                AnalyticsPeriodKind.month,
+                now,
+                useCustomAccountingCalendar:
+                    store.useCustomAccountingCalendar,
+                accountingCycleStartDay: store.accountingCycleStartDay,
+                fiscalYearStartMonth: store.fiscalYearStartMonth,
+              ),
             ),
           ),
         );
         break;
       case 'entry':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const EntryEditorPage()));
+        Navigator.push(context, QinghePageRoute(builder: (_) => const EntryEditorPage()));
         break;
       case 'budgets':
         store.setTab(2);
@@ -342,7 +409,7 @@ class _HomePageState extends State<HomePage> {
       case 'categories':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const CategoryManagerPage()),
+          QinghePageRoute(builder: (_) => const CategoryManagerPage()),
         );
         break;
       case 'settings':
@@ -382,7 +449,7 @@ class _HomePageState extends State<HomePage> {
                 style: Theme.of(sheetContext)
                     .textTheme
                     .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w900),
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -463,13 +530,13 @@ class _BudgetOverview extends StatelessWidget {
                 Expanded(
                   child: Text(
                     budget.name,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 Text('${(ratio * 100).clamp(0, 999).toStringAsFixed(0)}%'),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             ProgressBar(
               value: ratio,
               color: spent > budget.totalAmount
@@ -509,6 +576,7 @@ class _BalanceHero extends StatelessWidget {
     required this.expense,
     required this.income,
     required this.cashFlow,
+    required this.periodName,
     required this.onAdd,
     required this.onTap,
   });
@@ -517,6 +585,7 @@ class _BalanceHero extends StatelessWidget {
   final int expense;
   final int income;
   final int cashFlow;
+  final String periodName;
   final VoidCallback onAdd;
   final VoidCallback onTap;
 
@@ -564,7 +633,7 @@ class _BalanceHero extends StatelessWidget {
                           '净资产余额',
                           style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                 color: Colors.white.withValues(alpha: .90),
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                         ),
                         const SizedBox(width: 6),
@@ -586,13 +655,13 @@ class _BalanceHero extends StatelessWidget {
                       balance,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                             color: Colors.white,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -.8,
                           ),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '本月现金流  ${cashFlow >= 0 ? '+' : ''}${moneyText(cashFlow)}',
+                      '${periodName}现金流  ${cashFlow >= 0 ? '+' : ''}${moneyText(cashFlow)}',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .92),
                         fontWeight: FontWeight.w700,
@@ -627,12 +696,14 @@ class _MonthlyFlowStrip extends StatelessWidget {
   const _MonthlyFlowStrip({
     required this.expense,
     required this.income,
+    required this.periodName,
     required this.onExpenseTap,
     required this.onIncomeTap,
   });
 
   final int expense;
   final int income;
+  final String periodName;
   final VoidCallback onExpenseTap;
   final VoidCallback onIncomeTap;
 
@@ -645,7 +716,7 @@ class _MonthlyFlowStrip extends StatelessWidget {
           Expanded(
             child: _FlowInlineItem(
               icon: QingheIcons.expense,
-              label: '本月净支出',
+              label: '${periodName}净支出',
               value: expense,
               color: const Color(0xFFD95F59),
               onTap: onExpenseTap,
@@ -659,7 +730,7 @@ class _MonthlyFlowStrip extends StatelessWidget {
           Expanded(
             child: _FlowInlineItem(
               icon: QingheIcons.income,
-              label: '本月收入',
+              label: '${periodName}收入',
               value: income,
               color: const Color(0xFF287CC2),
               onTap: onIncomeTap,
@@ -705,10 +776,10 @@ class _FlowInlineItem extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     moneyText(value),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontSize: 14,
                       color: color,
                     ),
@@ -767,7 +838,7 @@ class _HomeEntryRow extends StatelessWidget {
                     entry.description.isEmpty ? categoryName : entry.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
                     '${entry.date.month}/${entry.date.day}'
@@ -782,7 +853,7 @@ class _HomeEntryRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '${income ? '+' : '-'}${moneyText(entry.amount)}',
-              style: TextStyle(fontWeight: FontWeight.w900, color: color),
+              style: TextStyle(fontWeight: FontWeight.w700, color: color),
             ),
           ],
         ),
@@ -814,7 +885,7 @@ class _Shortcut extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 13, 8, 11),
+          padding: const EdgeInsets.fromLTRB(8, 7, 8, 6),
           decoration: BoxDecoration(
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: .58),
@@ -825,30 +896,30 @@ class _Shortcut extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: scheme.primary.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, color: scheme.primary, size: 23),
+                child: Icon(icon, color: scheme.primary, size: 20),
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 6),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.0),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
-                      fontSize: 10,
+                      fontSize: 10.2,
                     ),
               ),
             ],

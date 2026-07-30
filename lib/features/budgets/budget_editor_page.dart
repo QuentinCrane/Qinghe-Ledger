@@ -10,6 +10,7 @@ import '../../widgets/qinghe_widgets.dart';
 import 'budget_calendar_sheet.dart';
 import 'budget_templates_page.dart';
 
+import '../../core/qinghe_motion.dart';
 class BudgetEditorPage extends StatefulWidget {
   const BudgetEditorPage({
     super.key,
@@ -39,9 +40,10 @@ class _BudgetEditorPageState extends State<BudgetEditorPage> {
     super.initState();
     final existing = widget.existingBudget;
     final anchor = existing?.start ?? widget.initialDate;
-    _start = DateTime(anchor.year, anchor.month);
+    _start = existing?.start ??
+        DateTime(anchor.year, anchor.month, anchor.day);
     _end = existing?.end ??
-        DateTime(anchor.year, anchor.month + 1)
+        DateTime(_start.year, _start.month + 1, _start.day)
             .subtract(const Duration(microseconds: 1));
     _nameController = TextEditingController(text: existing?.name ?? '');
     _totalController = TextEditingController(
@@ -121,7 +123,7 @@ class _BudgetEditorPageState extends State<BudgetEditorPage> {
             TextButton.icon(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const BudgetTemplatesPage()),
+                QinghePageRoute(builder: (_) => const BudgetTemplatesPage()),
               ),
               icon: const Icon(QingheIcons.info, size: 17),
               label: const Text('模板'),
@@ -295,7 +297,7 @@ class _BudgetEditorPageState extends State<BudgetEditorPage> {
                   label: '更多模板',
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    QinghePageRoute(
                       builder: (_) => const BudgetTemplatesPage(),
                     ),
                   ),

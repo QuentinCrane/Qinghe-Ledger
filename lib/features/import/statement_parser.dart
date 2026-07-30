@@ -213,12 +213,14 @@ abstract final class StatementParser {
       merchantOrderId: _value(row, index, '商家订单号'),
       note: _value(row, index, '备注'),
       originalCategory: originalCategory,
-      suggestedCategoryId: _suggestCategory(
-        sourceCategory: originalCategory,
-        text: '$counterparty|$description|$originalCategory',
-        direction: direction,
-        isRefund: isRefund,
-      ),
+      suggestedCategoryId: normalizedDirection == '收入' && !isRefund
+          ? _suggestExplicitAlipayIncomeCategory(originalCategory)
+          : _suggestCategory(
+              sourceCategory: originalCategory,
+              text: '$counterparty|$description|$originalCategory',
+              direction: direction,
+              isRefund: isRefund,
+            ),
       isRefund: isRefund,
       excludeFromAnalytics: excluded,
       validationMessage: validation,
@@ -352,6 +354,19 @@ abstract final class StatementParser {
       '分红发放',
       '分红到账',
     ]);
+  }
+
+  static String _suggestExplicitAlipayIncomeCategory(
+    String sourceCategory,
+  ) {
+    final category = _clean(sourceCategory).toLowerCase();
+    if (_containsAny(category, ['工资', '薪资', '薪酬'])) return 'salary';
+    if (_containsAny(category, ['奖金', '奖励'])) return 'bonus';
+    if (_containsAny(category, ['理财', '收益', '余额宝', '基金', '利息'])) {
+      return 'investment';
+    }
+    if (_containsAny(category, ['兼职', '劳务', '稿费'])) return 'part_time';
+    return 'other_income';
   }
 
   static String _suggestCategory({

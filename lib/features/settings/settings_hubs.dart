@@ -5,6 +5,7 @@ import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
+import '../analytics/deep_dive_page.dart';
 import '../budgets/budget_settlement_page.dart';
 import '../budgets/budget_templates_page.dart';
 import '../goals/goals_page.dart';
@@ -18,6 +19,7 @@ import 'category_manager_page.dart';
 import 'data_health_page.dart';
 import 'preferences_page.dart';
 
+import '../../core/qinghe_motion.dart';
 class FinanceDataSettingsPage extends StatelessWidget {
   const FinanceDataSettingsPage({super.key});
 
@@ -316,6 +318,12 @@ class AnalysisReportSettingsPage extends StatelessWidget {
               page: PreferencesPage(),
             ),
             _HubTile(
+              icon: QingheIcons.data_exploration_rounded,
+              title: '高级分析工作台',
+              subtitle: '钱包、分类、预算、风险与数据质量',
+              page: DeepDiveAnalyticsPage(),
+            ),
+            _HubTile(
               icon: QingheIcons.report,
               title: '报告中心',
               subtitle: '创建、对比和导出报告',
@@ -418,6 +426,185 @@ class AboutSettingsHubPage extends StatelessWidget {
   }
 }
 
+
+class AccountSecuritySettingsPage extends StatelessWidget {
+  const AccountSecuritySettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
+    return _SettingsScaffold(
+      title: '账户与安全',
+      children: [
+        _SettingsGroup(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(QingheIcons.privacy),
+              title: const Text('隐私金额模式'),
+              subtitle: const Text('在首页、流水和分析中隐藏金额'),
+              value: store.privacyMode,
+              onChanged: (value) => store.updatePreferences(privacyMode: value),
+            ),
+            const ListTile(
+              leading: Icon(QingheIcons.lock),
+              title: Text('本地数据保护'),
+              subtitle: Text('账本数据保存在当前设备的应用目录中'),
+              trailing: InfoIconButton(
+                title: '本地数据说明',
+                message: '当前版本不上传账本到第三方账户。更换设备前请通过完整备份迁移数据。',
+              ),
+            ),
+            const _HubTile(
+              icon: QingheIcons.health,
+              title: '数据健康检查',
+              subtitle: '检查引用、重复流水与统计一致性',
+              page: DataHealthPage(),
+            ),
+            const _HubTile(
+              icon: QingheIcons.database,
+              title: '备份与恢复',
+              subtitle: '导出或恢复完整账本',
+              page: BackupMaintenanceSettingsPage(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class ImportExportSettingsPage extends StatelessWidget {
+  const ImportExportSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const _SettingsScaffold(
+      title: '导入与导出',
+      children: [
+        _SettingsGroup(
+          children: [
+            _HubTile(
+              icon: QingheIcons.transactions,
+              title: '导入微信 / 支付宝流水',
+              subtitle: '选择账单、时间范围和导入规则',
+              page: StatementImportPage(),
+            ),
+            _HubTile(
+              icon: QingheIcons.database,
+              title: '完整账本备份',
+              subtitle: '导出或恢复 .qinghe / JSON 文件',
+              page: BackupMaintenanceSettingsPage(),
+            ),
+            _HubTile(
+              icon: QingheIcons.health,
+              title: '导入后数据检查',
+              subtitle: '修复引用并检查重复流水',
+              page: DataHealthPage(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class DeviceSyncSettingsPage extends StatelessWidget {
+  const DeviceSyncSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
+    return _SettingsScaffold(
+      title: '多设备迁移',
+      children: [
+        const GlassPanel(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(QingheIcons.pickerDevices),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '当前版本采用完整备份进行设备间迁移，不会伪装成实时云同步。先在旧设备导出，再在新设备恢复即可。',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _SettingsGroup(
+          children: [
+            ListTile(
+              leading: const Icon(QingheIcons.download),
+              title: const Text('导出迁移备份'),
+              subtitle: const Text('生成包含流水、钱包、预算和设置的完整文件'),
+              trailing: const Icon(QingheIcons.next),
+              onTap: store.exportToFile,
+            ),
+            ListTile(
+              leading: const Icon(QingheIcons.upload),
+              title: const Text('在本机恢复备份'),
+              subtitle: const Text('从另一台设备导出的文件恢复'),
+              trailing: const Icon(QingheIcons.next),
+              onTap: () async {
+                final ok = await store.importFromFile();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(ok ? '迁移数据已恢复' : '未选择备份文件')),
+                );
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class GeneralSettingsPage extends StatelessWidget {
+  const GeneralSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = LedgerScope.of(context);
+    return _SettingsScaffold(
+      title: '通用设置',
+      children: [
+        _SettingsGroup(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(QingheIcons.animation),
+              title: const Text('减少动态效果'),
+              subtitle: const Text('降低图表和页面切换动画强度'),
+              value: store.reducedMotion,
+              onChanged: store.setReducedMotion,
+            ),
+            SwitchListTile(
+              secondary: const Icon(QingheIcons.sound),
+              title: const Text('声音反馈'),
+              value: store.soundEnabled,
+              onChanged: (value) => store.updatePreferences(soundEnabled: value),
+            ),
+            SwitchListTile(
+              secondary: const Icon(QingheIcons.privacy),
+              title: const Text('隐私金额模式'),
+              subtitle: const Text('隐藏页面中的金额内容'),
+              value: store.privacyMode,
+              onChanged: (value) => store.updatePreferences(privacyMode: value),
+            ),
+            _HubTile(
+              icon: QingheIcons.preferences,
+              title: '记账偏好',
+              subtitle: '默认钱包、分类和识别规则',
+              page: PreferencesPage(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _SettingsScaffold extends StatelessWidget {
   const _SettingsScaffold({required this.title, required this.children});
 
@@ -430,10 +617,13 @@ class _SettingsScaffold extends StatelessWidget {
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: Text(title),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
         children: children,
       ),
     );
@@ -447,9 +637,39 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      padding: EdgeInsets.zero,
-      child: Column(children: children),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: .52),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          listTileTheme: const ListTileThemeData(
+            dense: true,
+            minVerticalPadding: 8,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12),
+          ),
+        ),
+        child: Column(
+          children: [
+            for (var index = 0; index < children.length; index++) ...[
+              children[index],
+              if (index < children.length - 1)
+                Divider(
+                  height: 1,
+                  indent: 56,
+                  color: scheme.outlineVariant.withValues(alpha: .42),
+                ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -469,14 +689,41 @@ class _HubTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: const Icon(QingheIcons.next),
+      minTileHeight: subtitle == null ? 54 : 62,
+      leading: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: scheme.primary.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, size: 17, color: scheme.primary),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14.2,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 11.4,
+              ),
+            ),
+      trailing: const Icon(QingheIcons.next, size: 17),
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => page),
+        QinghePageRoute(builder: (_) => page),
       ),
     );
   }

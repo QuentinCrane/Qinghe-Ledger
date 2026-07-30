@@ -66,10 +66,8 @@ class _DonutBreakdownChartState extends State<DonutBreakdownChart> {
                   },
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: 1),
-                    duration: disabled
-                        ? Duration.zero
-                        : const Duration(milliseconds: 520),
-                    curve: Curves.easeOutCubic,
+                    duration: disabled ? Duration.zero : QingheMotion.data,
+                    curve: QingheMotion.enter,
                     builder: (context, progress, _) => CustomPaint(
                       painter: _CompactDonutPainter(
                         items: widget.items,
@@ -169,9 +167,7 @@ class _CompactDonutLegendRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AnimatedOpacity(
       opacity: selected ? 1 : .35,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
+      duration: QingheMotion.resolve(context, QingheMotion.small),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(9),
@@ -202,7 +198,7 @@ class _CompactDonutLegendRow extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 11.8,
                               height: 1,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -211,7 +207,7 @@ class _CompactDonutLegendRow extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11.8,
                             height: 1,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -329,7 +325,7 @@ class _CompactDonutPainter extends CustomPainter {
             color: textColor,
             fontSize: amountFontSize,
             height: 1,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -433,9 +429,7 @@ class _SpendingCalendarHeatmapState extends State<SpendingCalendarHeatmap> {
               scheme.primary;
       final foreground = ratio > .48 ? scheme.onPrimary : scheme.onSurface;
       return AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
+        duration: QingheMotion.resolve(context, QingheMotion.small),
         margin: const EdgeInsets.all(3.5),
         decoration: BoxDecoration(
           color: baseColor,
@@ -464,7 +458,7 @@ class _SpendingCalendarHeatmapState extends State<SpendingCalendarHeatmap> {
                 style: textTheme.bodyMedium?.copyWith(
                   color: foreground,
                   fontWeight: item != null && item.expense > 0
-                      ? FontWeight.w900
+                      ? FontWeight.w700
                       : FontWeight.w700,
                 ),
               ),
@@ -551,7 +545,7 @@ class _SpendingCalendarHeatmapState extends State<SpendingCalendarHeatmap> {
               color: scheme.onSurface,
             ),
             titleTextStyle: textTheme.titleMedium!.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           daysOfWeekStyle: DaysOfWeekStyle(
@@ -624,7 +618,7 @@ class _SpendingCalendarHeatmapState extends State<SpendingCalendarHeatmap> {
                           ? '选择日期查看明细'
                           : '${selectedDay!.month}月${selectedDay!.day}日',
                       style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -643,7 +637,7 @@ class _SpendingCalendarHeatmapState extends State<SpendingCalendarHeatmap> {
                 moneyText(selected?.expense ?? 0),
                 style: textTheme.titleLarge?.copyWith(
                   color: AnalyticsPalette.expense,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -743,7 +737,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
       return const SizedBox(height: 90, child: Center(child: Text('暂无日历数据')));
     }
     final months = _months;
-    final month = months[_monthIndex.clamp(0, months.length - 1)];
+    final month = months[_monthIndex.clamp(0, months.length - 1).toInt()];
     final days = widget.days
         .where((day) =>
             day.date.year == month.year && day.date.month == month.month)
@@ -791,7 +785,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                 style: Theme.of(context)
                     .textTheme
                     .labelSmall
-                    ?.copyWith(fontWeight: FontWeight.w800)),
+                    ?.copyWith(fontWeight: FontWeight.w700)),
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: '上个月',
@@ -907,18 +901,18 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                             ?.copyWith(color: scheme.onSurfaceVariant)),
                     const SizedBox(height: 6),
                     Text('${peak.date.month}月${peak.date.day}日',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(
                       moneyText(peak.expense),
                       style: const TextStyle(
                         color: AnalyticsPalette.expense,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 10),
                     Text('$noSpendDays个',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('无支出日', style: Theme.of(context).textTheme.labelSmall),
                   ],
                 ),

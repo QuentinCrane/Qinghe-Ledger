@@ -45,7 +45,7 @@ class _TrendDetailHero extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontSize: 12.4,
                             height: 1,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ],
@@ -85,7 +85,7 @@ class _TrendDetailHero extends StatelessWidget {
               color: cashFlowColor,
               fontSize: 24.5,
               height: 1,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: -.8,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -164,7 +164,7 @@ class _TrendHeroMetric extends StatelessWidget {
                 color: color,
                 fontSize: 12,
                 height: 1,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -272,7 +272,7 @@ class _TrendComparisonPanel extends StatelessWidget {
                       : AnalyticsPalette.expense,
                   fontSize: 14,
                   height: 1,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -319,7 +319,7 @@ class _TrendAmountBar extends StatelessWidget {
                 color: color,
                 fontSize: 13,
                 height: 1,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -468,7 +468,7 @@ class _TrendNodeTile extends StatelessWidget {
                       color: color,
                       fontSize: 13,
                       height: 1,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -562,7 +562,7 @@ class _DetailHero extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontSize: 23,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -.7,
                         color: data.$3,
                       ),
@@ -651,7 +651,7 @@ class _PaceSummaryCard extends StatelessWidget {
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w900),
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(width: 3),
                             Icon(
@@ -676,7 +676,7 @@ class _PaceSummaryCard extends StatelessWidget {
                     style: const TextStyle(
                       color: AnalyticsPalette.positive,
                       fontSize: 23,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -760,7 +760,7 @@ class _PaceMetricCell extends StatelessWidget {
               value,
               style: const TextStyle(
                 fontSize: 14.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -780,7 +780,7 @@ class _DetailSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 9, 2, 5),
+      padding: const EdgeInsets.fromLTRB(2, 7, 2, 4),
       child: Row(
         children: [
           Expanded(
@@ -789,7 +789,7 @@ class _DetailSectionHeader extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontSize: 17.0,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
             ),
           ),
@@ -896,7 +896,7 @@ class _PaceMetricTile extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 14.2,
                     height: 1,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -939,10 +939,10 @@ class _SavingsPanel extends StatelessWidget {
                       style: Theme.of(context)
                           .textTheme
                           .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w900))),
+                          ?.copyWith(fontWeight: FontWeight.w700))),
               Text(snapshot.savingsRateDisplay,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 22)),
+                      fontWeight: FontWeight.w700, fontSize: 22)),
             ],
           ),
           const SizedBox(height: 8),
@@ -972,7 +972,7 @@ class _MiniValue extends StatelessWidget {
         children: [
           Text(label, style: Theme.of(context).textTheme.labelSmall),
           Text(moneyText(value),
-              style: const TextStyle(fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       );
 }
@@ -1073,7 +1073,7 @@ class _CategoryListState extends State<_CategoryList> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -1092,7 +1092,7 @@ class _CategoryListState extends State<_CategoryList> {
                               moneyText(item.amount),
                               style: const TextStyle(
                                 fontSize: 10.4,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -1128,7 +1128,7 @@ class _CategoryListState extends State<_CategoryList> {
                         style: TextStyle(
                           color: _changeColor(item),
                           fontSize: 10.6,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -1136,10 +1136,11 @@ class _CategoryListState extends State<_CategoryList> {
                   ],
                 ),
                 AnimatedSize(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
+                  duration: QingheMotion.resolve(
+                    context,
+                    QingheMotion.small,
+                  ),
+                  curve: QingheMotion.enter,
                   child: !expanded
                       ? const SizedBox.shrink()
                       : Padding(
@@ -1215,7 +1216,7 @@ class _CategoryListState extends State<_CategoryList> {
                   style: Theme.of(sheetContext)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Expanded(
@@ -1251,7 +1252,7 @@ class _EntryList extends StatelessWidget {
                   walletName: store.walletById(entry.walletId)?.name ?? '未知钱包',
                   onTap: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      QinghePageRoute(
                           builder: (_) => EntryEditorPage(existing: entry))),
                 ))
             .toList(),
@@ -1279,9 +1280,9 @@ class _BudgetDetailCard extends StatelessWidget {
             Row(children: [
               Expanded(
                   child: Text(row.budget.name,
-                      style: const TextStyle(fontWeight: FontWeight.w900))),
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
               Text('${(row.spentRatio * 100).toStringAsFixed(0)}%',
-                  style: TextStyle(color: color, fontWeight: FontWeight.w900)),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 10),
             ProgressBar(value: row.spentRatio, color: color),
@@ -1342,7 +1343,7 @@ class _GoalCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                   child: Text(goal.name,
-                      style: const TextStyle(fontWeight: FontWeight.w900))),
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
               Text('${(ratio * 100).clamp(0, 999).toStringAsFixed(0)}%'),
             ]),
             const SizedBox(height: 10),
@@ -1385,7 +1386,7 @@ class _InsightCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   Text(insight.title,
-                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
                   Text(insight.detail),
                 ])),

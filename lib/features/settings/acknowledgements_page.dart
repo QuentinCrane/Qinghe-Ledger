@@ -38,7 +38,7 @@ SOFTWARE.''';
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '鸣谢与开源许可',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -67,7 +67,7 @@ SOFTWARE.''';
                             'Phosphor Icons',
                             style: TextStyle(
                               fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           SizedBox(height: 3),
@@ -85,7 +85,7 @@ SOFTWARE.''';
                 SelectableText(
                   'https://phosphoricons.com',
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
@@ -169,7 +169,7 @@ class _LicensePanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,

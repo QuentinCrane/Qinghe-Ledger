@@ -22,6 +22,11 @@ class _OverviewSection extends StatelessWidget {
         GlassPanel(
           radius: 17,
           padding: const EdgeInsets.fromLTRB(8, 7, 8, 4),
+          onTap: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.trend,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -82,7 +87,7 @@ class _OverviewSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 6, 2, 5),
+      padding: const EdgeInsets.fromLTRB(2, 5, 2, 4),
       child: Row(
         children: [
           Expanded(
@@ -91,7 +96,7 @@ class _OverviewSectionHeader extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontSize: 17.2,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -.18,
                   ),
             ),
@@ -107,7 +112,7 @@ class _OverviewSectionHeader extends StatelessWidget {
                       color: scheme.primary,
                       fontSize: 11.3,
                       height: 1,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ),
@@ -212,18 +217,13 @@ class _MoneyFlowCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AnalyticsChartCard(
       label: '本期流入分配至必要支出、弹性消费与储蓄沉淀或资金缺口',
-      onTap: () => _openAnalyticsDetail(
-        context,
-        snapshot.period,
-        AnalyticsDetailKind.cashFlow,
-      ),
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       radius: 18,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AnimatedMoneyFlowChart(
-            height: 228,
+            height: 206,
             inflow: flow.inflow,
             destinations: [
               MoneyFlowDestination(
@@ -328,7 +328,7 @@ class _CategoryPreviewRow extends StatelessWidget {
               item.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
           Text(
@@ -339,7 +339,7 @@ class _CategoryPreviewRow extends StatelessWidget {
           Text(
             moneyText(item.amount),
             style: const TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -458,7 +458,7 @@ class _BehaviorTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -514,7 +514,7 @@ class _InsightCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),

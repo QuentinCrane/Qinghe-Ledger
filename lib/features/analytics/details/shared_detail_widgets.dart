@@ -4,7 +4,7 @@ class _PremiumSectionTitle extends StatelessWidget {
   const _PremiumSectionTitle({
     required this.title,
     this.trailing,
-    this.top = 12,
+    this.top = 9,
   });
 
   final String title;
@@ -14,16 +14,16 @@ class _PremiumSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(2, top, 2, 6),
+      padding: EdgeInsets.fromLTRB(2, top, 2, 4),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 15.8,
+                    fontSize: 16.6,
                     height: 1,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -.2,
                   ),
             ),
@@ -74,7 +74,7 @@ class _PremiumHero extends StatelessWidget {
                     color: color,
                     fontSize: 10.6,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -86,7 +86,7 @@ class _PremiumHero extends StatelessWidget {
                     color: color,
                     fontSize: 28.0,
                     height: .98,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -.75,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -152,9 +152,9 @@ class _PremiumMetricGrid extends StatelessWidget {
       itemCount: items.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 1.48,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 1.58,
       ),
       itemBuilder: (context, index) => _PremiumMetricTile(data: items[index]),
     );
@@ -187,7 +187,7 @@ class _PremiumMetricTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AnalyticsSurfaceCard(
       radius: 18,
-      padding: const EdgeInsets.fromLTRB(12, 11, 11, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 11, 10),
       showShadow: false,
       backgroundColor: Color.alphaBlend(
         data.color.withValues(alpha: .03),
@@ -206,16 +206,16 @@ class _PremiumMetricTile extends StatelessWidget {
             ),
             child: Icon(data.icon, size: 18, color: data.color),
           ),
-          const Spacer(),
+          const SizedBox(height: 16),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               data.value,
               style: const TextStyle(
-                fontSize: 20.0,
+                fontSize: 21.0,
                 height: 1,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 letterSpacing: -.25,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
@@ -231,7 +231,7 @@ class _PremiumMetricTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: scheme.onSurfaceVariant,
-                    fontSize: 12.2,
+                    fontSize: 12.8,
                     height: 1,
                     fontWeight: FontWeight.w600,
                   ),
@@ -242,7 +242,7 @@ class _PremiumMetricTile extends StatelessWidget {
                   data.note!,
                   style: TextStyle(
                     color: data.color,
-                    fontSize: 10.8,
+                    fontSize: 11.5,
                     height: 1,
                     fontWeight: FontWeight.w700,
                   ),
@@ -296,7 +296,7 @@ class _PremiumNotice extends StatelessWidget {
                     color: color,
                     fontSize: 11.2,
                     height: 1,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -403,13 +403,20 @@ class _PremiumEntryRow extends StatelessWidget {
         : entry.description.trim().isNotEmpty
             ? entry.description.trim()
             : category;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
-      child: Row(
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        QinghePageRoute(
+          builder: (_) => EntryEditorPage(existing: entry),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
         children: [
           Container(
-            width: 29,
-            height: 29,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: .10),
@@ -417,7 +424,7 @@ class _PremiumEntryRow extends StatelessWidget {
             ),
             child: Icon(
               income ? QingheIcons.income : QingheIcons.expense,
-              size: 15,
+              size: 16,
               color: color,
             ),
           ),
@@ -431,9 +438,9 @@ class _PremiumEntryRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.8,
+                    fontSize: 14.4,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -443,7 +450,7 @@ class _PremiumEntryRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 10.5,
+                    fontSize: 12.0,
                     height: 1,
                   ),
                 ),
@@ -455,13 +462,14 @@ class _PremiumEntryRow extends StatelessWidget {
             '${income ? '+' : '-'}${moneyText(entry.amount)}',
             style: TextStyle(
               color: color,
-              fontSize: 11.3,
+              fontSize: 15.2,
               height: 1,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 
 import '../../models/entities.dart';
 import 'domain/analytics_engine.dart';

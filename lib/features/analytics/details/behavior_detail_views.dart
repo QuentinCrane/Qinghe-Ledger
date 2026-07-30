@@ -12,43 +12,7 @@ class _PremiumPaceView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _PremiumHero(
-          eyebrow: '统计周期',
-          amount: moneyText(snapshot.netExpense),
-          period: snapshot.period.label,
-          color: AnalyticsPalette.positive,
-          icon: QingheIcons.gauge,
-          subtitle: '净支出',
-        ),
-        const _PremiumSectionTitle(title: '消费节奏'),
-        _PremiumMetricGrid(
-          items: [
-            _PremiumMetricData(
-              label: '日均支出',
-              value: moneyText(snapshot.averageDailyExpense),
-              icon: QingheIcons.calendar,
-              color: AnalyticsPalette.positive,
-            ),
-            _PremiumMetricData(
-              label: '单笔中位数',
-              value: moneyText(snapshot.medianExpense),
-              icon: QingheIcons.scales,
-              color: AnalyticsPalette.positive,
-            ),
-            _PremiumMetricData(
-              label: '无支出日',
-              value: '${snapshot.noSpendDays} 天',
-              icon: QingheIcons.calendarCheck,
-              color: AnalyticsPalette.positive,
-            ),
-            _PremiumMetricData(
-              label: '波动系数',
-              value: snapshot.expenseVolatility.toStringAsFixed(2),
-              icon: QingheIcons.wave,
-              color: AnalyticsPalette.positive,
-            ),
-          ],
-        ),
+        _PremiumPaceSummaryCard(snapshot: snapshot),
         const _PremiumSectionTitle(title: '每日收支分布'),
         AnalyticsSurfaceCard(
           radius: 17,
@@ -168,6 +132,8 @@ class _PremiumCalendarView extends StatelessWidget {
                 snapshot.highestSpendDay?.date ?? snapshot.period.start,
           ),
         ),
+        const SizedBox(height: 9),
+        _PremiumCalendarSummary(snapshot: snapshot),
         const _PremiumSectionTitle(title: '支出 Top3 日期'),
         if (active.isEmpty)
           const EmptyState(
@@ -227,7 +193,7 @@ class _PremiumCategoryView extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontSize: 15.5,
                       height: 1,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
               const SizedBox(height: 3),
@@ -239,7 +205,7 @@ class _PremiumCategoryView extends StatelessWidget {
                   height: 1,
                 ),
               ),
-              DonutBreakdownChart(items: categories, height: 168),
+              DonutBreakdownChart(items: categories, height: 220),
             ],
           ),
         ),
@@ -304,7 +270,7 @@ class _PremiumCategoryRankRow extends StatelessWidget {
               style: TextStyle(
                 color: color,
                 fontSize: 11,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -321,9 +287,9 @@ class _PremiumCategoryRankRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.6,
+                          fontSize: 13.8,
                           height: 1,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -332,7 +298,7 @@ class _PremiumCategoryRankRow extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11.3,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -359,7 +325,7 @@ class _PremiumCategoryRankRow extends StatelessWidget {
                         color: rateColor,
                         fontSize: 10.5,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -408,7 +374,7 @@ class _PremiumRankLine extends StatelessWidget {
             width: 20,
             child: Text(
               '$rank',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
           SizedBox(
@@ -438,7 +404,7 @@ class _PremiumRankLine extends StatelessWidget {
               textAlign: TextAlign.right,
               style: const TextStyle(
                 fontSize: 10.8,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -460,16 +426,7 @@ class _PremiumWalletView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _PremiumHero(
-          eyebrow: '本期净流量',
-          amount:
-              '${positive ? '+' : '-'}${moneyText(snapshot.cashFlow.abs())}',
-          period: snapshot.period.label,
-          color:
-              positive ? AnalyticsPalette.positive : AnalyticsPalette.expense,
-          icon: QingheIcons.wallet,
-          subtitle: '${snapshot.wallets.length} 个钱包参与统计',
-        ),
+        _PremiumWalletSummaryCard(snapshot: snapshot),
         const _PremiumSectionTitle(title: '钱包流向'),
         AnalyticsSurfaceCard(
           radius: 17,
@@ -532,9 +489,9 @@ class _PremiumWalletRow extends StatelessWidget {
                 Text(
                   wallet.name,
                   style: const TextStyle(
-                    fontSize: 11.6,
+                    fontSize: 13.8,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -542,7 +499,7 @@ class _PremiumWalletRow extends StatelessWidget {
                   '本期净流量 ${wallet.netFlow >= 0 ? '+' : '-'}${moneyText(wallet.netFlow.abs())}',
                   style: TextStyle(
                     color: netColor,
-                    fontSize: 10.0,
+                    fontSize: 13.2,
                     height: 1,
                     fontWeight: FontWeight.w600,
                   ),
@@ -565,13 +522,358 @@ class _PremiumWalletRow extends StatelessWidget {
               Text(
                 moneyText(wallet.balance),
                 style: const TextStyle(
-                  fontSize: 11.8,
+                  fontSize: 13.2,
                   height: 1,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PremiumPaceSummaryCard extends StatelessWidget {
+  const _PremiumPaceSummaryCard({required this.snapshot});
+
+  final AnalyticsSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = <_PremiumPaceSummaryData>[
+      _PremiumPaceSummaryData(
+        label: '日均支出',
+        value: moneyText(snapshot.averageDailyExpense),
+        icon: QingheIcons.calendar,
+      ),
+      _PremiumPaceSummaryData(
+        label: '单笔中位数',
+        value: moneyText(snapshot.medianExpense),
+        icon: QingheIcons.scales,
+      ),
+      _PremiumPaceSummaryData(
+        label: '无支出日',
+        value: '${snapshot.noSpendDays} 天',
+        icon: QingheIcons.calendarCheck,
+      ),
+      _PremiumPaceSummaryData(
+        label: '波动系数',
+        value: snapshot.expenseVolatility.toStringAsFixed(2),
+        icon: QingheIcons.wave,
+      ),
+    ];
+    return AnalyticsSurfaceCard(
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      backgroundColor: Color.alphaBlend(
+        AnalyticsPalette.positive.withValues(alpha: .035),
+        scheme.surfaceContainerLowest,
+      ),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '统计周期',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      snapshot.period.label,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '净支出',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    moneyText(snapshot.netExpense),
+                    style: const TextStyle(
+                      color: AnalyticsPalette.positive,
+                      fontSize: 23,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: items.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 2.2,
+            ),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: .5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AnalyticsPalette.positive.withValues(alpha: .11),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        item.icon,
+                        color: AnalyticsPalette.positive,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              item.value,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 11.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PremiumPaceSummaryData {
+  const _PremiumPaceSummaryData({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+}
+
+class _PremiumCalendarSummary extends StatelessWidget {
+  const _PremiumCalendarSummary({required this.snapshot});
+
+  final AnalyticsSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final peak = snapshot.highestSpendDay;
+    return AnalyticsSurfaceCard(
+      radius: 17,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AnalyticsPalette.positive.withValues(alpha: .10),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              QingheIcons.trend,
+              color: AnalyticsPalette.positive,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '峰值日期',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  peak == null
+                      ? '暂无支出数据'
+                      : '${peak.date.month}月${peak.date.day}日 · ${peak.count}笔流水',
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 42,
+            color: scheme.outlineVariant.withValues(alpha: .55),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            children: [
+              Text(
+                '${snapshot.noSpendDays}个',
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '无支出日',
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11.2,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PremiumWalletSummaryCard extends StatelessWidget {
+  const _PremiumWalletSummaryCard({required this.snapshot});
+
+  final AnalyticsSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final positive = snapshot.cashFlow >= 0;
+    final color =
+        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    return AnalyticsSurfaceCard(
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+      backgroundColor: Color.alphaBlend(
+        AnalyticsPalette.positive.withValues(alpha: .045),
+        scheme.surfaceContainerLowest,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '统计周期',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  snapshot.period.label,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '本期净流量',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${positive ? '+' : '-'}${moneyText(snapshot.cashFlow.abs())}',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 25,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 66,
+            height: 66,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .10),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(QingheIcons.wallet, color: color, size: 30),
           ),
         ],
       ),

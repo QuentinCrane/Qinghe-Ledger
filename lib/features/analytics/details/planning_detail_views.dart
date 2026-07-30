@@ -18,15 +18,11 @@ class _PremiumBudgetView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _PremiumHero(
-          eyebrow: '预算进度与预测',
-          amount: moneyText(max(0, allocated - spent)),
+        _PremiumBudgetSummaryCard(
           period: snapshot.period.label,
-          color: riskCount == 0
-              ? AnalyticsPalette.positive
-              : AnalyticsPalette.warning,
-          icon: QingheIcons.calculator,
-          subtitle: riskCount == 0 ? '剩余预算' : '$riskCount 个预算需要关注',
+          allocated: allocated,
+          spent: spent,
+          riskCount: riskCount,
         ),
         const _PremiumSectionTitle(title: '预算进度与预测'),
         if (snapshot.budgets.isEmpty)
@@ -46,6 +42,177 @@ class _PremiumBudgetView extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+
+class _PremiumBudgetSummaryCard extends StatelessWidget {
+  const _PremiumBudgetSummaryCard({
+    required this.period,
+    required this.allocated,
+    required this.spent,
+    required this.riskCount,
+  });
+
+  final String period;
+  final int allocated;
+  final int spent;
+  final int riskCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final remaining = max(0, allocated - spent);
+    final ratio = allocated <= 0 ? 0.0 : spent / allocated;
+    final color = riskCount == 0
+        ? AnalyticsPalette.positive
+        : AnalyticsPalette.warning;
+    return AnalyticsSurfaceCard(
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+      backgroundColor: Color.alphaBlend(
+        color.withValues(alpha: .04),
+        scheme.surfaceContainerLowest,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(QingheIcons.calculator, color: color, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '预算进度与预测',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      period,
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  riskCount == 0 ? '整体可控' : '$riskCount 项需关注',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _PremiumBudgetSummaryMetric(
+                  label: '预算总额',
+                  value: moneyText(allocated),
+                  color: scheme.onSurface,
+                ),
+              ),
+              Expanded(
+                child: _PremiumBudgetSummaryMetric(
+                  label: '已使用',
+                  value: moneyText(spent),
+                  color: AnalyticsPalette.expense,
+                ),
+              ),
+              Expanded(
+                child: _PremiumBudgetSummaryMetric(
+                  label: '剩余可用',
+                  value: moneyText(remaining),
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0.0, 1.0).toDouble(),
+              minHeight: 8,
+              color: color,
+              backgroundColor: color.withValues(alpha: .11),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PremiumBudgetSummaryMetric extends StatelessWidget {
+  const _PremiumBudgetSummaryMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -78,14 +245,14 @@ class _PremiumBudgetCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 31,
-                height: 31,
+                width: 38,
+                height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: .12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(QingheIcons.calculator, size: 16, color: color),
+                child: Icon(QingheIcons.calculator, size: 19, color: color),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -95,9 +262,9 @@ class _PremiumBudgetCard extends StatelessWidget {
                     Text(
                       row.budget.name,
                       style: const TextStyle(
-                        fontSize: 12.2,
+                        fontSize: 14.5,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -105,7 +272,7 @@ class _PremiumBudgetCard extends StatelessWidget {
                       '预算 ${moneyText(row.budget.totalAmount)}',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 10.1,
+                        fontSize: 11.5,
                         height: 1,
                       ),
                     ),
@@ -123,15 +290,15 @@ class _PremiumBudgetCard extends StatelessWidget {
                   status,
                   style: TextStyle(
                     color: color,
-                    fontSize: 10.1,
+                    fontSize: 11.5,
                     height: 1,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 13),
           Row(
             children: [
               Expanded(
@@ -230,7 +397,7 @@ class _PremiumBudgetNumber extends StatelessWidget {
           label,
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 10.5,
+            fontSize: 11.5,
             height: 1,
           ),
         ),
@@ -242,9 +409,9 @@ class _PremiumBudgetNumber extends StatelessWidget {
             value,
             style: TextStyle(
               color: color,
-              fontSize: 13,
+              fontSize: 15.5,
               height: 1,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -282,7 +449,7 @@ class _PremiumReimbursementView extends StatelessWidget {
       children: [
         AnalyticsSurfaceCard(
           radius: 17,
-          padding: const EdgeInsets.fromLTRB(9, 10, 9, 9),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 11),
           child: Row(
             children: [
               Expanded(
@@ -398,7 +565,7 @@ class _PremiumSummaryColumn extends StatelessWidget {
               color: color,
               fontSize: 15,
               height: 1,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -472,7 +639,7 @@ class _PremiumReimbursementRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11.5,
                     height: 1,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -492,7 +659,7 @@ class _PremiumReimbursementRow extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 11,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(width: 10),
@@ -500,7 +667,7 @@ class _PremiumReimbursementRow extends StatelessWidget {
             moneyText(expected),
             style: const TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -595,7 +762,7 @@ class _PremiumAgingCell extends StatelessWidget {
               color: color,
               fontSize: 10.5,
               height: 1,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
@@ -607,7 +774,7 @@ class _PremiumAgingCell extends StatelessWidget {
                 color: color,
                 fontSize: 11.4,
                 height: 1,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -680,7 +847,7 @@ class _PremiumGoalsView extends StatelessWidget {
                             : AnalyticsPalette.expense,
                         fontSize: 25,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -.7,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -777,9 +944,9 @@ class _PremiumGoalCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12.1,
+                          fontSize: 14.2,
                           height: 1,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -787,9 +954,9 @@ class _PremiumGoalCard extends StatelessWidget {
                       '${(ratio * 100).toStringAsFixed(0)}%',
                       style: TextStyle(
                         color: color,
-                        fontSize: 14,
+                        fontSize: 16,
                         height: 1,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -802,7 +969,7 @@ class _PremiumGoalCard extends StatelessWidget {
                         '目标 ${moneyText(goal.targetAmount)}',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 10.0,
+                          fontSize: 11.5,
                           height: 1,
                         ),
                       ),
@@ -810,7 +977,7 @@ class _PremiumGoalCard extends StatelessWidget {
                     Text(
                       '已存 ${moneyText(goal.currentAmount)}',
                       style: const TextStyle(
-                        fontSize: 10.0,
+                        fontSize: 11.5,
                         height: 1,
                         fontWeight: FontWeight.w700,
                       ),
@@ -822,7 +989,7 @@ class _PremiumGoalCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                   child: LinearProgressIndicator(
                     value: ratio,
-                    minHeight: 5,
+                    minHeight: 7,
                     color: color,
                     backgroundColor: color.withValues(alpha: .10),
                   ),
@@ -859,7 +1026,7 @@ class _PremiumGoalCard extends StatelessWidget {
                           color: color,
                           fontSize: 10.5,
                           height: 1,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -957,14 +1124,14 @@ class _PremiumInsightCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 31,
-            height: 31,
+            width: 36,
+            height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: .11),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 16, color: color),
+            child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -974,9 +1141,9 @@ class _PremiumInsightCard extends StatelessWidget {
                 Text(
                   insight.title,
                   style: const TextStyle(
-                    fontSize: 12.1,
+                    fontSize: 14.0,
                     height: 1.05,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),

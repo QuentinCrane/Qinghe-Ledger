@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import 'domain/analytics_engine.dart';
 
 Future<DateTime?> showQingheAnalyticsPeriodPicker({
   required BuildContext context,
   required DateTime initialAnchor,
   required AnalyticsPeriodKind kind,
+  bool useCustomAccountingCalendar = false,
+  int accountingCycleStartDay = 1,
+  int fiscalYearStartMonth = 1,
 }) {
   return showModalBottomSheet<DateTime>(
     context: context,
@@ -18,6 +22,9 @@ Future<DateTime?> showQingheAnalyticsPeriodPicker({
     builder: (context) => _AnalyticsPeriodPickerSheet(
       initialAnchor: initialAnchor,
       kind: kind,
+      useCustomAccountingCalendar: useCustomAccountingCalendar,
+      accountingCycleStartDay: accountingCycleStartDay,
+      fiscalYearStartMonth: fiscalYearStartMonth,
     ),
   );
 }
@@ -140,7 +147,7 @@ class _QingheDateRangePickerSheetState
                 color: scheme.onSurface,
               ),
               titleTextStyle: textTheme.titleMedium!.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             daysOfWeekStyle: DaysOfWeekStyle(
@@ -175,7 +182,7 @@ class _QingheDateRangePickerSheetState
               ),
               todayTextStyle: TextStyle(
                 color: scheme.primary,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
               defaultTextStyle: textTheme.bodyMedium!.copyWith(
                 fontWeight: FontWeight.w700,
@@ -215,7 +222,7 @@ class _QingheDateRangePickerSheetState
                         : '请选择结束日期',
                     style: const TextStyle(
                       fontSize: 13.2,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -243,7 +250,7 @@ class _QingheDateRangePickerSheetState
                       : null,
                   child: const Text(
                     '应用该时间段',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -259,10 +266,16 @@ class _AnalyticsPeriodPickerSheet extends StatefulWidget {
   const _AnalyticsPeriodPickerSheet({
     required this.initialAnchor,
     required this.kind,
+    required this.useCustomAccountingCalendar,
+    required this.accountingCycleStartDay,
+    required this.fiscalYearStartMonth,
   });
 
   final DateTime initialAnchor;
   final AnalyticsPeriodKind kind;
+  final bool useCustomAccountingCalendar;
+  final int accountingCycleStartDay;
+  final int fiscalYearStartMonth;
 
   @override
   State<_AnalyticsPeriodPickerSheet> createState() =>
@@ -278,18 +291,18 @@ class _AnalyticsPeriodPickerSheetState
   @override
   void initState() {
     super.initState();
-    selected = AnalyticsPeriod.fromAnchor(
-      widget.kind,
-      widget.initialAnchor,
-    ).anchor;
-    pageYear = selected.year;
+    selected = _resolve(widget.initialAnchor).anchor;
+    pageYear = widget.useCustomAccountingCalendar &&
+            widget.kind == AnalyticsPeriodKind.quarter
+        ? _fiscalYearFor(widget.initialAnchor)
+        : selected.year;
     yearPageStart = _yearPageFor(selected.year);
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final period = AnalyticsPeriod.fromAnchor(widget.kind, selected);
+    final period = _resolve(selected);
     return _PickerShell(
       title: '选择统计周期',
       subtitle: _kindHint(widget.kind),
@@ -305,7 +318,7 @@ class _AnalyticsPeriodPickerSheetState
           ),
           const SizedBox(height: 12),
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
+            duration: QingheMotion.resolve(context, QingheMotion.small),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             child: KeyedSubtree(
@@ -341,7 +354,7 @@ class _AnalyticsPeriodPickerSheetState
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -382,7 +395,7 @@ class _AnalyticsPeriodPickerSheetState
                   ),
                   child: const Text(
                     '查看该周期',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -411,11 +424,33 @@ class _AnalyticsPeriodPickerSheetState
             final month = index + 1;
             return _PeriodChoiceCell(
               title: '$month月',
-              subtitle: _monthSeason(month),
-              selected: selected.year == pageYear && selected.month == month,
-              current: now.year == pageYear && now.month == month,
+              subtitle: widget.useCustomAccountingCalendar
+                  ? '${widget.accountingCycleStartDay}日开始'
+                  : _monthSeason(month),
+              selected: _resolve(selected).start ==
+                  _resolve(DateTime(
+                    pageYear,
+                    month,
+                    widget.useCustomAccountingCalendar
+                        ? widget.accountingCycleStartDay
+                        : 1,
+                  )).start,
+              current: _resolve(now).start ==
+                  _resolve(DateTime(
+                    pageYear,
+                    month,
+                    widget.useCustomAccountingCalendar
+                        ? widget.accountingCycleStartDay
+                        : 1,
+                  )).start,
               onTap: () => setState(() {
-                selected = DateTime(pageYear, month);
+                selected = DateTime(
+                  pageYear,
+                  month,
+                  widget.useCustomAccountingCalendar
+                      ? widget.accountingCycleStartDay
+                      : 1,
+                );
               }),
             );
           },
@@ -433,17 +468,27 @@ class _AnalyticsPeriodPickerSheetState
           ),
           itemBuilder: (context, index) {
             final quarter = index + 1;
-            final month = index * 3 + 1;
-            final selectedQuarter = ((selected.month - 1) ~/ 3) + 1;
-            final currentQuarter = ((now.month - 1) ~/ 3) + 1;
+            final startMonth = widget.useCustomAccountingCalendar
+                ? widget.fiscalYearStartMonth + index * 3
+                : index * 3 + 1;
+            final candidate = _resolve(
+              DateTime(
+                pageYear,
+                startMonth,
+                widget.useCustomAccountingCalendar
+                    ? widget.accountingCycleStartDay
+                    : 1,
+              ),
+            );
+            final selectedPeriod = _resolve(selected);
+            final currentPeriod = _resolve(now);
             return _PeriodChoiceCell(
               title: '第$quarter季度',
-              subtitle: '${month}月—${month + 2}月',
-              selected:
-                  selected.year == pageYear && selectedQuarter == quarter,
-              current: now.year == pageYear && currentQuarter == quarter,
+              subtitle: '${_compactDate(candidate.start)}—${_compactDate(candidate.end)}',
+              selected: selectedPeriod.start == candidate.start,
+              current: currentPeriod.start == candidate.start,
               onTap: () => setState(() {
-                selected = DateTime(pageYear, month);
+                selected = candidate.anchor;
               }),
             );
           },
@@ -462,17 +507,53 @@ class _AnalyticsPeriodPickerSheetState
           itemBuilder: (context, index) {
             final year = yearPageStart + index;
             return _PeriodChoiceCell(
-              title: '$year年',
-              subtitle: year == now.year ? '今年' : '全年',
-              selected: selected.year == year,
-              current: now.year == year,
+              title: widget.useCustomAccountingCalendar
+                  ? '$year财年'
+                  : '$year年',
+              subtitle: widget.useCustomAccountingCalendar
+                  ? '${widget.fiscalYearStartMonth}月${widget.accountingCycleStartDay}日起'
+                  : (year == now.year ? '今年' : '全年'),
+              selected: _resolve(selected).start.year == year,
+              current: _resolve(now).start.year == year,
               onTap: () => setState(() {
-                selected = DateTime(year);
+                selected = DateTime(
+                  year,
+                  widget.useCustomAccountingCalendar
+                      ? widget.fiscalYearStartMonth
+                      : 1,
+                  widget.useCustomAccountingCalendar
+                      ? widget.accountingCycleStartDay
+                      : 1,
+                );
               }),
             );
           },
         );
     }
+  }
+
+  AnalyticsPeriod _resolve(DateTime date) => AnalyticsPeriod.fromAnchor(
+        widget.kind,
+        date,
+        useCustomAccountingCalendar: widget.useCustomAccountingCalendar,
+        accountingCycleStartDay: widget.accountingCycleStartDay,
+        fiscalYearStartMonth: widget.fiscalYearStartMonth,
+      );
+
+  int _fiscalYearFor(DateTime date) {
+    final startDay = widget.accountingCycleStartDay.clamp(1, 28).toInt();
+    final monthCandidate = DateTime(date.year, date.month, startDay);
+    final cycleStart = date.isBefore(monthCandidate)
+        ? DateTime(date.year, date.month - 1, startDay)
+        : monthCandidate;
+    final fiscalCandidate = DateTime(
+      cycleStart.year,
+      widget.fiscalYearStartMonth,
+      startDay,
+    );
+    return cycleStart.isBefore(fiscalCandidate)
+        ? cycleStart.year - 1
+        : cycleStart.year;
   }
 
   void _previousPage() {
@@ -498,8 +579,11 @@ class _AnalyticsPeriodPickerSheetState
   void _selectCurrent() {
     final now = DateTime.now();
     setState(() {
-      selected = AnalyticsPeriod.fromAnchor(widget.kind, now).anchor;
-      pageYear = selected.year;
+      selected = _resolve(now).anchor;
+      pageYear = widget.useCustomAccountingCalendar &&
+              widget.kind == AnalyticsPeriodKind.quarter
+          ? _fiscalYearFor(now)
+          : selected.year;
       yearPageStart = _yearPageFor(selected.year);
     });
   }
@@ -539,7 +623,7 @@ class _QingheDatePickerSheetState extends State<_QingheDatePickerSheet> {
     final scheme = Theme.of(context).colorScheme;
     return _PickerShell(
       title: widget.title,
-      subtitle: '使用青禾日历选择具体日期',
+      subtitle: '使用青荷日历选择具体日期',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -588,7 +672,7 @@ class _QingheDatePickerSheetState extends State<_QingheDatePickerSheet> {
                   _fullDate(selected),
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -616,7 +700,7 @@ class _QingheDatePickerSheetState extends State<_QingheDatePickerSheet> {
                   ),
                   child: const Text(
                     '确定日期',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -744,7 +828,7 @@ class _PickerShell extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 18,
                             height: 1.1,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -.2,
                           ),
                         ),
@@ -813,7 +897,7 @@ class _PickerNavigator extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -879,7 +963,7 @@ class _PeriodChoiceCell extends StatelessWidget {
                   color: foreground,
                   fontSize: 12.5,
                   height: 1,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
@@ -948,7 +1032,7 @@ class _CalendarDayCell extends StatelessWidget {
                       ? scheme.onSurface.withValues(alpha: .28)
                       : scheme.onSurface,
               fontSize: 11.5,
-              fontWeight: selected || today ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: selected || today ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
@@ -962,6 +1046,8 @@ String _kindHint(AnalyticsPeriodKind kind) => switch (kind) {
       AnalyticsPeriodKind.quarter => '按季度统一更新全部分析数据',
       AnalyticsPeriodKind.year => '按年度统一更新全部分析数据',
     };
+
+String _compactDate(DateTime date) => '${date.month}/${date.day}';
 
 String _monthSeason(int month) {
   if (month <= 3) return '第一季度';

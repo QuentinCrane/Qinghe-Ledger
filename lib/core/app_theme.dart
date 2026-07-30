@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'qinghe_motion.dart';
+
 abstract final class QingheColors {
   static const seed = Color(0xFF2E8B70);
   static const mint = Color(0xFF78C9AA);
@@ -95,7 +97,12 @@ ThemeData qingheTheme(
     ],
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.android: QinghePageTransitionsBuilder(),
+        TargetPlatform.iOS: QinghePageTransitionsBuilder(),
+        TargetPlatform.macOS: QinghePageTransitionsBuilder(),
+        TargetPlatform.windows: QinghePageTransitionsBuilder(),
+        TargetPlatform.linux: QinghePageTransitionsBuilder(),
+        TargetPlatform.fuchsia: QinghePageTransitionsBuilder(),
       },
     ),
     cardTheme: CardThemeData(

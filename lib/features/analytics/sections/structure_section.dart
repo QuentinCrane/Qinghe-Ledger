@@ -28,7 +28,7 @@ class _StructureSection extends StatelessWidget {
                 '消费结构',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
               const SizedBox(height: 2),
@@ -45,9 +45,15 @@ class _StructureSection extends StatelessWidget {
             ],
           ),
         ),
-        const _AnalysisSectionHeader(
+        _AnalysisSectionHeader(
           title: '资金去向',
           note: '单位：元',
+          action: '详情',
+          onAction: () => _openAnalyticsDetail(
+            context,
+            snapshot.period,
+            AnalyticsDetailKind.cashFlow,
+          ),
         ),
         _MoneyFlowCard(snapshot: snapshot),
         const _AnalysisSectionHeader(title: '值得关注'),
@@ -105,7 +111,7 @@ class _CategoryRankRow extends StatelessWidget {
                   ),
                   child: Text(
                     '$rank',
-                    style: TextStyle(color: color, fontWeight: FontWeight.w900),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -119,13 +125,13 @@ class _CategoryRankRow extends StatelessWidget {
                             child: Text(
                               item.name,
                               style:
-                                  const TextStyle(fontWeight: FontWeight.w800),
+                                  const TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                           Text(
                             moneyText(item.amount),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -149,7 +155,7 @@ class _CategoryRankRow extends StatelessWidget {
                                   ? AnalyticsPalette.expense
                                   : AnalyticsPalette.positive,
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -209,13 +215,13 @@ class _WalletBalanceList extends StatelessWidget {
                   Expanded(
                     child: Text(
                       wallet.name,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                   Text(
                     moneyText(wallet.balance),
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -322,7 +328,7 @@ class _BudgetPaceCard extends StatelessWidget {
                     Text(
                       row.budget.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
                     ),
@@ -347,7 +353,7 @@ class _BudgetPaceCard extends StatelessWidget {
                           ? '预测超支'
                           : '节奏正常',
                   style: TextStyle(
-                      color: color, fontWeight: FontWeight.w900, fontSize: 11),
+                      color: color, fontWeight: FontWeight.w700, fontSize: 11),
                 ),
               ),
             ],
@@ -430,7 +436,7 @@ class _BudgetNumber extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: color,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -462,7 +468,7 @@ class _LabeledProgress extends StatelessWidget {
             Expanded(
                 child: Text(label,
                     style: Theme.of(context).textTheme.labelMedium)),
-            Text(trailing, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(trailing, style: const TextStyle(fontWeight: FontWeight.w700)),
           ],
         ),
         const SizedBox(height: 6),
@@ -510,7 +516,7 @@ class _ReimbursementPanel extends StatelessWidget {
                   children: [
                     const Text(
                       '本期报销 / 退款扣回进度',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -525,7 +531,7 @@ class _ReimbursementPanel extends StatelessWidget {
               Text(
                 declared <= 0 ? '—' : '${(ratio * 100).toStringAsFixed(0)}%',
                 style:
-                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
               ),
             ],
           ),
@@ -583,7 +589,7 @@ class _GoalAnalysisRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(goal.name,
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(
                       '还差 ${moneyText(remaining)}${goal.deadline == null ? '' : ' · 截止 ${_shortDate(goal.deadline!)}'}',
@@ -624,7 +630,7 @@ class _DetailLine extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       ),
     );

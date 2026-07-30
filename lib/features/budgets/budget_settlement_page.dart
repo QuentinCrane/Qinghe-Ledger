@@ -7,6 +7,7 @@ import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 
+import '../../core/qinghe_motion.dart';
 class BudgetSettlementsPage extends StatelessWidget {
   const BudgetSettlementsPage({super.key});
 
@@ -41,7 +42,7 @@ class BudgetSettlementsPage extends StatelessWidget {
                   child: GlassPanel(
                     onTap: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      QinghePageRoute(
                         builder: (_) => BudgetSettlementDetailPage(
                           settlement: settlement,
                         ),

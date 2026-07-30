@@ -34,7 +34,7 @@ class WalletFlowBars extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(wallet.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                   Text(
                     '净流量 ${moneyText(wallet.netFlow)}',
@@ -186,7 +186,7 @@ class RankedAmountBarChart extends StatelessWidget {
                     child: Text(
                       '${index + 1}',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -197,7 +197,7 @@ class RankedAmountBarChart extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                 ),
@@ -230,7 +230,7 @@ class RankedAmountBarChart extends StatelessWidget {
                     child: Text(
                       moneyText(item.amount),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -258,13 +258,13 @@ class RankedAmountBarChart extends StatelessWidget {
                       item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     moneyText(item.amount),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -341,8 +341,8 @@ class DailySpendingBarChart extends StatelessWidget {
       height: height,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: disabled ? Duration.zero : const Duration(milliseconds: 620),
-        curve: Curves.easeOutCubic,
+        duration: disabled ? Duration.zero : QingheMotion.data,
+        curve: QingheMotion.enter,
         builder: (context, progress, _) => RepaintBoundary(
           child: CustomPaint(
             painter: _DailySpendingBarPainter(
@@ -633,7 +633,7 @@ class _ChartTooltip extends StatelessWidget {
           children: [
             Text(title,
                 style:
-                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
             const SizedBox(height: 5),
             for (final line in lines)
               Padding(

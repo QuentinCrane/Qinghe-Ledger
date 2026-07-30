@@ -82,7 +82,7 @@ class _RiskSection extends StatelessWidget {
                   subtitle: Text('$age 天 · ${_date(entry.date)}'),
                   trailing: Text(
                     moneyText(entry.reimbursementRemaining),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 );
               }).toList(),
@@ -133,7 +133,7 @@ class _QualitySection extends StatelessWidget {
                   children: [
                     Text(
                       issueCount == 0 ? '数据记录完整' : '发现 $issueCount 个可改进点',
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const Text('这里不自动修改流水，只提示可能影响统计可信度的记录。'),
                   ],
@@ -154,7 +154,7 @@ class _QualitySection extends StatelessWidget {
                 ),
                 title: Text(
                   item.label,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(item.detail),
                 trailing: Icon(
@@ -274,7 +274,7 @@ class _CompositionStrip extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     moneyText(item.amount),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -376,7 +376,7 @@ class _NamedAmountList extends StatelessWidget {
                     Expanded(
                       child: Text(
                         item.label,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                     Text('${item.count}笔 · ${moneyText(item.amount)}'),
@@ -459,7 +459,7 @@ class _RecurringList extends StatelessWidget {
                 '$interval · ${item.count} 次 · 均值 ${moneyText(item.average)}'),
             trailing: Text(
               moneyText(item.total),
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           );
         }).toList(),
@@ -499,7 +499,7 @@ class _OutlierList extends StatelessWidget {
               moneyText(entry.amount),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           );
@@ -573,7 +573,7 @@ class _BudgetRiskList extends StatelessWidget {
                     Expanded(
                       child: Text(
                         item.budget.name,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                     Container(
@@ -586,7 +586,7 @@ class _BudgetRiskList extends StatelessWidget {
                       child: Text(
                         item.riskLabel,
                         style: TextStyle(
-                            color: color, fontWeight: FontWeight.w800),
+                            color: color, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -645,7 +645,7 @@ class _TopTransactions extends StatelessWidget {
                 '${categoryName(entry.categoryId)} · ${_date(entry.date)}'),
             trailing: Text(
               moneyText(entry.amount),
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           );
         }).toList(),
@@ -667,7 +667,7 @@ class _Definition extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 3),
           Text(detail),
         ],

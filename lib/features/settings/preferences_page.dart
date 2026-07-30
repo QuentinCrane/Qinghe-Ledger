@@ -4,7 +4,9 @@ import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
+import 'accounting_period_settings_page.dart';
 
+import '../../core/qinghe_motion.dart';
 class PreferencesPage extends StatelessWidget {
   const PreferencesPage({super.key});
 
@@ -24,7 +26,7 @@ class PreferencesPage extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '记账与分析偏好',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -134,6 +136,23 @@ class PreferencesPage extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
+                  leading: const Icon(QingheIcons.calendar_month_outlined),
+                  title: const Text('账期与季度'),
+                  subtitle: Text(
+                    store.useCustomAccountingCalendar
+                        ? '每月${store.accountingCycleStartDay}日开始 · ${store.fiscalYearStartMonth}月为第一季度起始月'
+                        : '使用自然月、自然季度与自然年',
+                  ),
+                  trailing: const Icon(QingheIcons.chevron_right, size: 18),
+                  onTap: () => Navigator.push(
+                    context,
+                    QinghePageRoute(
+                      builder: (_) => const AccountingPeriodSettingsPage(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(QingheIcons.date_range_outlined),
                   title: const Text('高级分析默认范围'),
                   subtitle: Text('${store.analyticsRangeDays} 天'),
@@ -240,7 +259,7 @@ class _Explanation extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 3),
           Text(detail),
         ],

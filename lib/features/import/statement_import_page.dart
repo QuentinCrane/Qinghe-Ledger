@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../services/platform_storage.dart';
 import '../../state/ledger_scope.dart';
@@ -104,15 +105,39 @@ class _StatementImportPageState extends State<StatementImportPage> {
           _StepHeader(current: _step),
           if (_loading) const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: PageView(
+            child: PageView.builder(
               controller: _wizardController,
               physics: const NeverScrollableScrollPhysics(),
-              children: [
-                _sourceStep(),
-                _rangeStep(),
-                _optionsStep(store),
-                _recordsStep(store),
-              ],
+              itemCount: 4,
+              itemBuilder: (context, index) {
+                final child = switch (index) {
+                  0 => _sourceStep(),
+                  1 => _rangeStep(),
+                  2 => _optionsStep(store),
+                  _ => _recordsStep(store),
+                };
+                return AnimatedBuilder(
+                  animation: _wizardController,
+                  child: child,
+                  builder: (context, transitionChild) {
+                    final currentPage = _wizardController.hasClients
+                        ? (_wizardController.page ?? _step.toDouble())
+                        : _step.toDouble();
+                    final distance = (currentPage - index)
+                        .abs()
+                        .clamp(0.0, 1.0)
+                        .toDouble();
+                    return Opacity(
+                      opacity: 1 - .22 * distance,
+                      child: Transform.scale(
+                        scale: 1 - .012 * distance,
+                        alignment: Alignment.center,
+                        child: transitionChild,
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
           _bottomActions(store),
@@ -647,7 +672,16 @@ class _StatementImportPageState extends State<StatementImportPage> {
                     : _step == 3
                         ? () => _confirmImport(store)
                         : () => _goTo(_step + 1),
-                child: Text(_step == 3 ? '确认导入' : '下一步'),
+                child: AnimatedSwitcher(
+                  duration: QingheMotion.resolve(
+                    context,
+                    QingheMotion.small,
+                  ),
+                  child: Text(
+                    _step == 3 ? '确认导入' : '下一步',
+                    key: ValueKey(_step == 3),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1082,11 +1116,17 @@ class _StatementImportPageState extends State<StatementImportPage> {
   }
 
   void _goTo(int step) {
-    setState(() => _step = step.clamp(0, 3).toInt());
+    final store = LedgerScope.read(context);
+    final next = step.clamp(0, 3).toInt();
+    setState(() => _step = next);
     _wizardController.animateToPage(
-      _step,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
+      next,
+      duration: QingheMotion.resolve(
+        context,
+        QingheMotion.page,
+        appReducedMotion: store.reducedMotion,
+      ),
+      curve: QingheMotion.emphasized,
     );
   }
 
@@ -1142,7 +1182,12 @@ class _StepHeader extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      Container(
+                      AnimatedContainer(
+                        duration: QingheMotion.resolve(
+                          context,
+                          QingheMotion.small,
+                        ),
+                        curve: QingheMotion.emphasized,
                         width: 28,
                         height: 28,
                         decoration: BoxDecoration(
@@ -1155,22 +1200,30 @@ class _StepHeader extends StatelessWidget {
                           border: Border.all(color: color),
                         ),
                         alignment: Alignment.center,
-                        child: completed
-                            ? Icon(
-                                QingheIcons.check,
-                                size: 16,
-                                color: scheme.primary,
-                              )
-                            : Text(
-                                '${index + 1}',
-                                style: TextStyle(
-                                  color: active
-                                      ? scheme.onPrimary
-                                      : scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 12,
+                        child: AnimatedSwitcher(
+                          duration: QingheMotion.resolve(
+                            context,
+                            QingheMotion.small,
+                          ),
+                          child: completed
+                              ? Icon(
+                                  QingheIcons.check,
+                                  key: ValueKey('done-$index'),
+                                  size: 16,
+                                  color: scheme.primary,
+                                )
+                              : Text(
+                                  '${index + 1}',
+                                  key: ValueKey('number-$index-$active'),
+                                  style: TextStyle(
+                                    color: active
+                                        ? scheme.onPrimary
+                                        : scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                       const SizedBox(height: 5),
                       Text(
@@ -1193,7 +1246,12 @@ class _StepHeader extends StatelessWidget {
                 ),
                 if (index != labels.length - 1)
                   Expanded(
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: QingheMotion.resolve(
+                        context,
+                        QingheMotion.small,
+                      ),
+                      curve: QingheMotion.emphasized,
                       height: 1.5,
                       margin: const EdgeInsets.only(top: 13),
                       color: index < current

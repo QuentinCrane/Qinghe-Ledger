@@ -60,6 +60,9 @@ class LedgerStore extends ChangeNotifier {
   String defaultEntryType = 'expense';
   int analyticsRangeDays = 90;
   bool analyticsUseNetExpense = true;
+  bool useCustomAccountingCalendar = false;
+  int accountingCycleStartDay = 1;
+  int fiscalYearStartMonth = 1;
   bool showCents = true;
   bool confirmBeforeDelete = true;
   bool showHealthScore = true;
@@ -194,6 +197,9 @@ class LedgerStore extends ChangeNotifier {
     defaultEntryType = 'expense';
     analyticsRangeDays = 90;
     analyticsUseNetExpense = true;
+    useCustomAccountingCalendar = false;
+    accountingCycleStartDay = 1;
+    fiscalYearStartMonth = 1;
     showCents = true;
     setMoneyShowCents(true);
     confirmBeforeDelete = true;
@@ -555,10 +561,20 @@ class LedgerStore extends ChangeNotifier {
       );
     }
 
-    final alreadyReimbursed = reimbursementEvents
+    final priorEvents = reimbursementEvents
         .where((event) => event.expenseEntryId == id)
-        .fold<int>(0, (sum, event) => sum + event.amount);
-    final walletId = requestedWalletId;
+        .toList(growable: false)
+      ..sort((left, right) => left.createdAt.compareTo(right.createdAt));
+    final alreadyReimbursed = priorEvents.fold<int>(
+      0,
+      (sum, event) => sum + event.amount,
+    );
+    // One reimbursement claim must keep one destination wallet. Changing the
+    // selector during a later partial repayment must not split the same claim
+    // across wallets or make the entry-level destination disagree with events.
+    final walletId = priorEvents.isNotEmpty
+        ? priorEvents.first.walletId
+        : (old.reimburseWalletId ?? requestedWalletId);
     if (walletById(walletId) == null) {
       throw StateError('Wallet $walletId does not exist.');
     }
@@ -1458,7 +1474,7 @@ class LedgerStore extends ChangeNotifier {
       'sourceData': sourceData,
       'note': note.trim(),
       'includedSections': includedSections.toSet().toList(growable: false),
-      'reportSchemaVersion': 4,
+      'reportSchemaVersion': 3,
     };
     final endDate = DateTime(end.year, end.month, end.day);
     final lastDayOfEndMonth =
@@ -1707,6 +1723,9 @@ class LedgerStore extends ChangeNotifier {
     String? defaultEntryType,
     int? analyticsRangeDays,
     bool? analyticsUseNetExpense,
+    bool? useCustomAccountingCalendar,
+    int? accountingCycleStartDay,
+    int? fiscalYearStartMonth,
     bool? showCents,
     bool? confirmBeforeDelete,
     bool? showHealthScore,
@@ -1767,6 +1786,17 @@ class LedgerStore extends ChangeNotifier {
     }
     if (analyticsUseNetExpense != null) {
       this.analyticsUseNetExpense = analyticsUseNetExpense;
+    }
+    if (useCustomAccountingCalendar != null) {
+      this.useCustomAccountingCalendar = useCustomAccountingCalendar;
+    }
+    if (accountingCycleStartDay != null) {
+      this.accountingCycleStartDay =
+          accountingCycleStartDay.clamp(1, 28).toInt();
+    }
+    if (fiscalYearStartMonth != null) {
+      this.fiscalYearStartMonth =
+          fiscalYearStartMonth.clamp(1, 12).toInt();
     }
     if (showCents != null) {
       this.showCents = showCents;
@@ -1832,7 +1862,7 @@ class LedgerStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJsonMap() => {
-        'schemaVersion': 7,
+        'schemaVersion': 6,
         'dataRevision': dataRevision,
         'meta': {
           'version': '1.9.1',
@@ -1874,6 +1904,9 @@ class LedgerStore extends ChangeNotifier {
           'defaultEntryType': defaultEntryType,
           'analyticsRangeDays': analyticsRangeDays,
           'analyticsUseNetExpense': analyticsUseNetExpense,
+          'useCustomAccountingCalendar': useCustomAccountingCalendar,
+          'accountingCycleStartDay': accountingCycleStartDay,
+          'fiscalYearStartMonth': fiscalYearStartMonth,
           'showCents': showCents,
           'confirmBeforeDelete': confirmBeforeDelete,
           'showHealthScore': showHealthScore,
@@ -2221,6 +2254,16 @@ class LedgerStore extends ChangeNotifier {
         .clamp(7, 1095)
         .toInt();
     analyticsUseNetExpense = theme['analyticsUseNetExpense'] != false;
+    useCustomAccountingCalendar =
+        theme['useCustomAccountingCalendar'] == true;
+    accountingCycleStartDay =
+        ((theme['accountingCycleStartDay'] as num?)?.toInt() ?? 1)
+            .clamp(1, 28)
+            .toInt();
+    fiscalYearStartMonth =
+        ((theme['fiscalYearStartMonth'] as num?)?.toInt() ?? 1)
+            .clamp(1, 12)
+            .toInt();
     showCents = theme['showCents'] != false;
     setMoneyShowCents(showCents);
     confirmBeforeDelete = theme['confirmBeforeDelete'] != false;
@@ -2555,7 +2598,8 @@ class LedgerStore extends ChangeNotifier {
               ? entry.walletId
               : defaultWallet,
           categoryId: _canonicalCategoryId(entry.categoryId, entry.type),
-          clearBudgetId: !hasValidBudget || !associationMatches,
+          clearBudgetId:
+              !hasValidBudget || !hasValidItem || !associationMatches,
           clearBudgetItemId: !hasValidItem || !associationMatches,
           clearReimburseWallet: !validRefundWallet,
         ),

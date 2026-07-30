@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 
@@ -25,7 +26,7 @@ class AppIconPage extends StatelessWidget {
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text('更换应用图标', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('更换应用图标', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
@@ -79,7 +80,7 @@ class AppIconPage extends StatelessWidget {
                         }
                       },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                  duration: QingheMotion.resolve(context, QingheMotion.section),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: selected
@@ -108,7 +109,7 @@ class AppIconPage extends StatelessWidget {
                           Icon(choice.previewIcon, size: 18),
                           const SizedBox(width: 7),
                           Expanded(
-                            child: Text(choice.title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                            child: Text(choice.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           if (selected) const Icon(QingheIcons.check, size: 19),
                         ],

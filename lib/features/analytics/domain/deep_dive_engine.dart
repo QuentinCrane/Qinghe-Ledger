@@ -382,7 +382,7 @@ abstract final class DeepDiveEngine {
         _seriesPoint(
           monthStart,
           monthEnd,
-          '${cursor.year.toString().substring(2)}/${cursor.month}',
+          '${cursor.month}月',
           entries,
           reimbursementEvents,
         ),

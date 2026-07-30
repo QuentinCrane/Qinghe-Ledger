@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../core/accounting_period.dart';
 import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
@@ -8,6 +9,7 @@ import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'budget_calendar_sheet.dart';
 
+import '../../core/qinghe_motion.dart';
 class BudgetTemplatesPage extends StatelessWidget {
   const BudgetTemplatesPage({super.key});
 
@@ -29,7 +31,7 @@ class BudgetTemplatesPage extends StatelessWidget {
             tooltip: '新建模板',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
+              QinghePageRoute(
                 builder: (_) => const BudgetTemplateEditorPage(),
               ),
             ),
@@ -45,7 +47,7 @@ class BudgetTemplatesPage extends StatelessWidget {
               action: '新建模板',
               onAction: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                QinghePageRoute(
                   builder: (_) => const BudgetTemplateEditorPage(),
                 ),
               ),
@@ -114,7 +116,7 @@ class _TemplateCard extends StatelessWidget {
                     case 'edit':
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        QinghePageRoute(
                           builder: (_) => BudgetTemplateEditorPage(
                             existing: template,
                           ),
@@ -188,12 +190,18 @@ class _TemplateCard extends StatelessWidget {
   ) async {
     final store = LedgerScope.read(context);
     final now = DateTime.now();
-    final nameController = TextEditingController(
-      text: '${now.year}年${now.month}月${template.name}',
+    final period = AccountingPeriodBounds.resolve(
+      date: now,
+      unit: AccountingPeriodUnit.month,
+      useCustomCalendar: store.useCustomAccountingCalendar,
+      cycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
     );
-    var start = DateTime(now.year, now.month);
-    var end = DateTime(now.year, now.month + 1)
-        .subtract(const Duration(microseconds: 1));
+    final nameController = TextEditingController(
+      text: '${period.label}${template.name}',
+    );
+    var start = period.start;
+    var end = period.end;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(

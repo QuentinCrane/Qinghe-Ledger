@@ -1,6 +1,8 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
@@ -16,8 +18,13 @@ class TransactionsPage extends StatefulWidget {
   State<TransactionsPage> createState() => _TransactionsPageState();
 }
 
-class _TransactionsPageState extends State<TransactionsPage> {
+class _TransactionsPageState extends State<TransactionsPage>
+    with SingleTickerProviderStateMixin {
   final searchController = TextEditingController();
+  final searchFocusNode = FocusNode();
+  final ScrollController listScrollController = ScrollController();
+  late final AnimationController searchAnimationController;
+  late final Animation<double> searchAnimation;
   String typeFilter = 'all';
   String sourceFilter = 'all';
   int? minimumAmount;
@@ -25,9 +32,34 @@ class _TransactionsPageState extends State<TransactionsPage> {
   final Set<String> categoryFilters = <String>{};
   final Set<String> tagFilters = <String>{};
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  bool searchExpanded = false;
+  bool headerCollapsed = false;
+  final ValueNotifier<double> headerCollapseProgress = ValueNotifier<double>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    searchAnimationController = AnimationController(
+      vsync: this,
+      duration: QingheMotion.page,
+      reverseDuration: QingheMotion.section,
+    );
+    searchAnimation = CurvedAnimation(
+      parent: searchAnimationController,
+      curve: QingheMotion.enter,
+      reverseCurve: QingheMotion.exit,
+    );
+    listScrollController.addListener(_handleListScroll);
+  }
 
   @override
   void dispose() {
+    listScrollController
+      ..removeListener(_handleListScroll)
+      ..dispose();
+    searchAnimationController.dispose();
+    headerCollapseProgress.dispose();
+    searchFocusNode.dispose();
     searchController.dispose();
     super.dispose();
   }
@@ -116,159 +148,368 @@ class _TransactionsPageState extends State<TransactionsPage> {
       floatingActionButton: FloatingActionButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const EntryEditorPage()),
+          QinghePageRoute(builder: (_) => const EntryEditorPage()),
         ),
         child: const Icon(QingheIcons.add_rounded),
       ),
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text(
-          '流水',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
-        actions: [
-          IconButton(
-            tooltip: '导入微信或支付宝流水',
-            onPressed: () => _openImport(context, StatementSource.auto),
-            icon: const Icon(QingheIcons.upload),
-          ),
-          IconButton(
-            tooltip: '日历',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CalendarPage()),
-            ),
-            icon: const Icon(QingheIcons.calendar_month_outlined),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-            child: Column(
+        titleSpacing: 16,
+        title: AnimatedBuilder(
+          animation: searchAnimation,
+          builder: (context, _) {
+            final progress = searchAnimation.value;
+            return ValueListenableBuilder<double>(
+              valueListenable: headerCollapseProgress,
+              builder: (context, collapseProgress, _) => Stack(
+              alignment: Alignment.centerLeft,
               children: [
-                _MonthSelector(
-                  month: month,
-                  onPrevious: () => setState(() {
-                    month = DateTime(month.year, month.month - 1);
-                  }),
-                  onNext: () => setState(() {
-                    month = DateTime(month.year, month.month + 1);
-                  }),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: '搜索交易对方、分类、标签或来源',
-                    prefixIcon: const Icon(QingheIcons.search),
-                    suffixIcon: searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              searchController.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(QingheIcons.close),
+                IgnorePointer(
+                  ignoring: progress > .01,
+                  child: Opacity(
+                    opacity: 1 - progress,
+                    child: Transform.translate(
+                      offset: Offset(-10 * progress, 0),
+                      child: Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          Opacity(
+                            opacity: 1 - collapseProgress,
+                            child: Transform.translate(
+                              offset: Offset(0, -3 * collapseProgress),
+                              child: const Text(
+                                '流水',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
                           ),
+                          Opacity(
+                            opacity: collapseProgress,
+                            child: Transform.translate(
+                              offset: Offset(
+                                0,
+                                4 * (1 - collapseProgress),
+                              ),
+                              child: Text(
+                                '流水 · ${month.year}年${month.month}月',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _FilterLauncher(
-                        icon: QingheIcons.transfer,
-                        label: '类型',
-                        value: switch (typeFilter) {
-                          'expense' => '支出',
-                          'income' => '收入',
-                          'refund' => '退款',
-                          'neutral' => '不计收支',
-                          _ => '全部',
-                        },
-                        active: typeFilter != 'all',
-                        onTap: () => _showTypeFilter(context),
-                      ),
-                      _FilterLauncher(
-                        icon: QingheIcons.layers,
-                        label: '来源',
-                        value: _sourceLabel(sourceFilter),
-                        active: sourceFilter != 'all',
-                        onTap: () => _showSourceFilter(context),
-                      ),
-                      _FilterLauncher(
-                        icon: QingheIcons.payment,
-                        label: '金额',
-                        value: _amountFilterLabel(),
-                        active: minimumAmount != null || maximumAmount != null,
-                        onTap: () => _showAmountFilter(context),
-                      ),
-                      _FilterLauncher(
-                        icon: QingheIcons.category,
-                        label: '分类',
-                        value: categoryFilters.isEmpty
-                            ? '全部'
-                            : '${categoryFilters.length}项',
-                        active: categoryFilters.isNotEmpty,
-                        onTap: () => _showCategoryFilter(context),
-                      ),
-                      _FilterLauncher(
-                        icon: QingheIcons.tag,
-                        label: '标签',
-                        value:
-                            tagFilters.isEmpty ? '全部' : '${tagFilters.length}项',
-                        active: tagFilters.isNotEmpty,
-                        onTap: () => _showTagFilter(context),
-                      ),
-                      if (_hasFilters) ...[
-                        const SizedBox(width: 4),
-                        TextButton.icon(
-                          onPressed: _clearFilters,
-                          icon: const Icon(QingheIcons.close, size: 16),
-                          label: const Text('清除'),
+                ClipRect(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: progress,
+                    child: Opacity(
+                      opacity: progress,
+                      child: Transform.translate(
+                        offset: Offset(18 * (1 - progress), 0),
+                        child: SizedBox(
+                          width: MediaQuery.sizeOf(context).width - 92,
+                          child: TextField(
+                            focusNode: searchFocusNode,
+                            controller: searchController,
+                            onChanged: (_) => setState(() {}),
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: '搜索交易对方、分类、标签或来源',
+                              isDense: true,
+                              filled: true,
+                              prefixIcon:
+                                  const Icon(QingheIcons.search, size: 19),
+                              suffixIcon: searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: '清空',
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setState(() {});
+                                      },
+                                      icon: const Icon(
+                                        QingheIcons.close,
+                                        size: 18,
+                                      ),
+                                    ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
-                    ],
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                _TransactionSummary(
-                  count: entries.length,
-                  expense: expense,
-                  income: income,
-                  refunds: refunds,
                 ),
               ],
             ),
-          ),
-          Expanded(
-            child: entries.isEmpty
-                ? EmptyState(
-                    icon: QingheIcons.receipt_long_outlined,
-                    title: '没有符合条件的流水',
-                    message: '调整月份、搜索词或筛选条件。',
-                    action: _hasFilters ? '清除筛选' : null,
-                    onAction: _hasFilters ? _clearFilters : null,
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 132),
-                    itemCount: groups.length,
-                    itemBuilder: (context, index) {
-                      final group = groups[index];
-                      return _TransactionDaySection(
-                        group: group,
-                        store: store,
-                      );
-                    },
+            );
+          },
+        ),
+        actions: searchExpanded
+            ? [
+                IconButton(
+                  tooltip: '收起搜索',
+                  onPressed: () => _closeSearch(context),
+                  icon: const Icon(QingheIcons.close),
+                ),
+              ]
+            : [
+                if (headerCollapsed)
+                  IconButton(
+                    tooltip: '展开月份、汇总与筛选',
+                    onPressed: _expandHeader,
+                    icon: Badge(
+                      isLabelVisible: _activeFilterCount > 0,
+                      label: Text('$_activeFilterCount'),
+                      child: const Icon(QingheIcons.tune_rounded),
+                    ),
                   ),
+                IconButton(
+                  tooltip: '搜索流水',
+                  onPressed: () => _openSearch(context),
+                  icon: const Icon(QingheIcons.search),
+                ),
+                IconButton(
+                  tooltip: '导入微信或支付宝流水',
+                  onPressed: () => _openImport(context, StatementSource.auto),
+                  icon: const Icon(QingheIcons.upload),
+                ),
+                IconButton(
+                  tooltip: '日历',
+                  onPressed: () => Navigator.push(
+                    context,
+                    QinghePageRoute(builder: (_) => const CalendarPage()),
+                  ),
+                  icon: const Icon(QingheIcons.calendar_month_outlined),
+                ),
+              ],
+      ),
+      body: CustomScrollView(
+        controller: listScrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _TransactionHeaderDelegate(
+              reducedMotion: QingheMotion.disabled(
+                context,
+                appReducedMotion: store.reducedMotion,
+              ),
+              expandedHeader: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Column(
+                  children: [
+                    _MonthSelector(
+                      month: month,
+                      onPrevious: () => setState(() {
+                        month = DateTime(month.year, month.month - 1);
+                      }),
+                      onNext: () => setState(() {
+                        month = DateTime(month.year, month.month + 1);
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    _TransactionSummary(
+                      count: entries.length,
+                      expense: expense,
+                      income: income,
+                      refunds: refunds,
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _FilterLauncher(
+                            icon: QingheIcons.transfer,
+                            label: '类型',
+                            value: switch (typeFilter) {
+                              'expense' => '支出',
+                              'income' => '收入',
+                              'refund' => '退款',
+                              'neutral' => '不计收支',
+                              _ => '全部',
+                            },
+                            active: typeFilter != 'all',
+                            onTap: () => _showTypeFilter(context),
+                          ),
+                          _FilterLauncher(
+                            icon: QingheIcons.layers,
+                            label: '来源',
+                            value: _sourceLabel(sourceFilter),
+                            active: sourceFilter != 'all',
+                            onTap: () => _showSourceFilter(context),
+                          ),
+                          _FilterLauncher(
+                            icon: QingheIcons.payment,
+                            label: '金额',
+                            value: _amountFilterLabel(),
+                            active:
+                                minimumAmount != null || maximumAmount != null,
+                            onTap: () => _showAmountFilter(context),
+                          ),
+                          _FilterLauncher(
+                            icon: QingheIcons.category,
+                            label: '分类',
+                            value: categoryFilters.isEmpty
+                                ? '全部'
+                                : '${categoryFilters.length}项',
+                            active: categoryFilters.isNotEmpty,
+                            onTap: () => _showCategoryFilter(context),
+                          ),
+                          _FilterLauncher(
+                            icon: QingheIcons.tag,
+                            label: '标签',
+                            value: tagFilters.isEmpty
+                                ? '全部'
+                                : '${tagFilters.length}项',
+                            active: tagFilters.isNotEmpty,
+                            onTap: () => _showTagFilter(context),
+                          ),
+                          if (_hasFilters) ...[
+                            const SizedBox(width: 4),
+                            TextButton.icon(
+                              onPressed: _clearFilters,
+                              icon: const Icon(QingheIcons.close, size: 16),
+                              label: const Text('清除'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              collapsedHeader: _CollapsedTransactionHeader(
+                expense: expense,
+                income: income,
+                refunds: refunds,
+                activeFilterCount: _activeFilterCount,
+                onExpand: _expandHeader,
+              ),
+            ),
           ),
+          if (entries.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: QingheIcons.receipt_long_outlined,
+                title: '没有符合条件的流水',
+                message: '调整月份、搜索词或筛选条件。',
+                action: _hasFilters ? '清除筛选' : null,
+                onAction: _hasFilters ? _clearFilters : null,
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 132),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final group = groups[index];
+                    return _TransactionDaySection(
+                      group: group,
+                      store: store,
+                    );
+                  },
+                  childCount: groups.length,
+                ),
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  int get _activeFilterCount {
+    var count = 0;
+    if (typeFilter != 'all') count++;
+    if (sourceFilter != 'all') count++;
+    if (minimumAmount != null || maximumAmount != null) count++;
+    if (categoryFilters.isNotEmpty) count++;
+    if (tagFilters.isNotEmpty) count++;
+    return count;
+  }
+
+  void _handleListScroll() {
+    if (!listScrollController.hasClients || searchExpanded) return;
+    final progress =
+        (listScrollController.offset / 140).clamp(0.0, 1.0).toDouble();
+    if ((progress - headerCollapseProgress.value).abs() > .004) {
+      headerCollapseProgress.value = progress;
+    }
+    final collapsed = progress > .72;
+    if (collapsed != headerCollapsed && mounted) {
+      setState(() => headerCollapsed = collapsed);
+    }
+  }
+
+  Future<void> _expandHeader() async {
+    if (headerCollapsed) {
+      setState(() => headerCollapsed = false);
+    }
+    if (listScrollController.hasClients && listScrollController.offset > 0) {
+      final store = LedgerScope.read(context);
+      await listScrollController.animateTo(
+        0,
+        duration: QingheMotion.resolve(
+          context,
+          QingheMotion.section,
+          appReducedMotion: store.reducedMotion,
+        ),
+        curve: QingheMotion.enter,
+      );
+    }
+  }
+
+  Future<void> _openSearch(BuildContext context) async {
+    await _expandHeader();
+    if (!mounted) return;
+    final store = LedgerScope.read(context);
+    final disableAnimations = QingheMotion.disabled(
+      context,
+      appReducedMotion: store.reducedMotion,
+    );
+    searchAnimationController.duration =
+        disableAnimations ? Duration.zero : QingheMotion.page;
+    setState(() => searchExpanded = true);
+    searchAnimationController.forward(from: 0);
+    final focusDelay = disableAnimations
+        ? Duration.zero
+        : QingheMotion.small;
+    Future<void>.delayed(focusDelay, () {
+      if (mounted && searchExpanded) searchFocusNode.requestFocus();
+    });
+  }
+
+  Future<void> _closeSearch(BuildContext context) async {
+    final store = LedgerScope.read(context);
+    final disableAnimations = QingheMotion.disabled(
+      context,
+      appReducedMotion: store.reducedMotion,
+    );
+    searchFocusNode.unfocus();
+    if (!disableAnimations) {
+      await Future<void>.delayed(const Duration(milliseconds: 55));
+    }
+    searchAnimationController.reverseDuration =
+        disableAnimations ? Duration.zero : QingheMotion.section;
+    await searchAnimationController.reverse();
+    if (!mounted) return;
+    searchController.clear();
+    setState(() => searchExpanded = false);
   }
 
   bool get _hasFilters =>
@@ -310,7 +551,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   ) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      QinghePageRoute(
         builder: (_) => StatementImportPage(initialSource: source),
       ),
     );
@@ -397,7 +638,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const CompactSectionTitle(
               title: '筛选金额区间',
@@ -727,6 +968,7 @@ class _MonthSelector extends StatelessWidget {
     return Row(
       children: [
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: '上个月',
           onPressed: onPrevious,
           icon: const Icon(QingheIcons.chevron_left),
@@ -743,6 +985,7 @@ class _MonthSelector extends StatelessWidget {
           ),
         ),
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: '下个月',
           onPressed: onNext,
           icon: const Icon(QingheIcons.chevron_right),
@@ -774,19 +1017,19 @@ class _FilterLauncher extends StatelessWidget {
       padding: const EdgeInsets.only(right: 8),
       child: Material(
         color: active ? scheme.primaryContainer : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 16, color: active ? scheme.primary : null),
                 const SizedBox(width: 6),
                 Text(
-                  '$label · $value',
+                  value == '全部' ? label : '$label · $value',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: active ? FontWeight.w900 : FontWeight.w700,
@@ -799,6 +1042,228 @@ class _FilterLauncher extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class _TransactionHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _TransactionHeaderDelegate({
+    required this.expandedHeader,
+    required this.collapsedHeader,
+    required this.reducedMotion,
+  });
+
+  final Widget expandedHeader;
+  final Widget collapsedHeader;
+  final bool reducedMotion;
+
+  @override
+  double get minExtent => 48;
+
+  @override
+  double get maxExtent => 188;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final range = maxExtent - minExtent;
+    final progress = range <= 0
+        ? 1.0
+        : (shrinkOffset / range).clamp(0.0, 1.0).toDouble();
+    final expandedOpacity = reducedMotion
+        ? (progress < .5 ? 1.0 : 0.0)
+        : (1 - Curves.easeInCubic.transform(
+            (progress / .82).clamp(0.0, 1.0).toDouble(),
+          ));
+    final collapsedOpacity = reducedMotion
+        ? (progress >= .5 ? 1.0 : 0.0)
+        : Curves.easeOutCubic.transform(
+            ((progress - .45) / .55).clamp(0.0, 1.0).toDouble(),
+          );
+
+    return Material(
+      color: scheme.surface,
+      elevation: overlapsContent ? 1 : 0,
+      shadowColor: Colors.black.withValues(alpha: .08),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            ignoring: progress > .72,
+            child: Opacity(
+              opacity: expandedOpacity,
+              child: Transform.translate(
+                offset: Offset(0, reducedMotion ? 0 : -18 * progress),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    height: maxExtent,
+                    child: expandedHeader,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IgnorePointer(
+            ignoring: progress < .58,
+            child: Opacity(
+              opacity: collapsedOpacity,
+              child: Transform.translate(
+                offset: Offset(0, reducedMotion ? 0 : 9 * (1 - progress)),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: minExtent,
+                    child: collapsedHeader,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _TransactionHeaderDelegate oldDelegate) =>
+      oldDelegate.expandedHeader != expandedHeader ||
+      oldDelegate.collapsedHeader != collapsedHeader ||
+      oldDelegate.reducedMotion != reducedMotion;
+}
+
+class _CollapsedTransactionHeader extends StatelessWidget {
+  const _CollapsedTransactionHeader({
+    super.key,
+    required this.expense,
+    required this.income,
+    required this.refunds,
+    required this.activeFilterCount,
+    required this.onExpand,
+  });
+
+  final int expense;
+  final int income;
+  final int refunds;
+  final int activeFilterCount;
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: InkWell(
+        onTap: onExpand,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 7, 12, 7),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: .55),
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _CollapsedHeaderMetric(
+                  label: '支出',
+                  value: moneyText(expense),
+                  color: const Color(0xFFF2643B),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 26,
+                color: scheme.outlineVariant.withValues(alpha: .6),
+              ),
+              Expanded(
+                child: _CollapsedHeaderMetric(
+                  label: '收入',
+                  value: moneyText(income),
+                  color: const Color(0xFF3B82C4),
+                ),
+              ),
+              if (refunds > 0) ...[
+                Container(
+                  width: 1,
+                  height: 26,
+                  color: scheme.outlineVariant.withValues(alpha: .6),
+                ),
+                Expanded(
+                  child: _CollapsedHeaderMetric(
+                    label: '退款',
+                    value: moneyText(refunds),
+                    color: const Color(0xFF2F9A78),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Badge(
+                isLabelVisible: activeFilterCount > 0,
+                label: Text('$activeFilterCount'),
+                child: Icon(
+                  QingheIcons.chevron_down,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CollapsedHeaderMetric extends StatelessWidget {
+  const _CollapsedHeaderMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -819,23 +1284,110 @@ class _TransactionSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelMedium;
-    return Row(
-      children: [
-        Expanded(child: Text('$count 笔', style: style)),
-        Text('支 ${moneyText(expense)}', style: style),
-        const SizedBox(width: 10),
-        Text('收 ${moneyText(income)}', style: style),
-        if (refunds > 0) ...[
-          const SizedBox(width: 10),
-          Text('退款 ${moneyText(refunds)}', style: style),
-          const SizedBox(width: 4),
-          const InfoIconButton(
-            title: '退款统计口径',
-            message: '平台退款不会计入普通收入，而是从对应来源的支出中扣回。',
-            iconSize: 13,
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: .55),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SummaryMetric(
+              label: '总笔数',
+              value: '$count笔',
+              valueColor: scheme.onSurface,
+            ),
           ),
+          _SummaryDivider(color: scheme.outlineVariant),
+          Expanded(
+            child: _SummaryMetric(
+              label: '支出',
+              value: moneyText(expense),
+              valueColor: const Color(0xFFF2643B),
+            ),
+          ),
+          _SummaryDivider(color: scheme.outlineVariant),
+          Expanded(
+            child: _SummaryMetric(
+              label: '收入',
+              value: moneyText(income),
+              valueColor: const Color(0xFF3B82C4),
+            ),
+          ),
+          if (refunds > 0) ...[
+            _SummaryDivider(color: scheme.outlineVariant),
+            Expanded(
+              child: _SummaryMetric(
+                label: '退款',
+                value: moneyText(refunds),
+                valueColor: const Color(0xFF2F9A78),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _SummaryDivider extends StatelessWidget {
+  const _SummaryDivider({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 1,
+        height: 34,
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        color: color.withValues(alpha: .55),
+      );
+}
+
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w900,
+              color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1047,12 +1599,12 @@ class _TransactionDaySection extends StatelessWidget {
     final week = const ['一', '二', '三', '四', '五', '六', '日'][group.date.weekday - 1];
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(2, 0, 2, 7),
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
             child: Row(
               children: [
                 Expanded(
@@ -1105,7 +1657,7 @@ class _TransactionDaySection extends StatelessWidget {
                           store.walletById(entry.walletId)?.name ?? '未知钱包',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        QinghePageRoute(
                           builder: (_) => EntryEditorPage(existing: entry),
                         ),
                       ),

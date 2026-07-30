@@ -22,16 +22,20 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
     with SingleTickerProviderStateMixin {
   int? selectedIndex;
   late final AnimationController _revealController;
+  late List<AnalyticsSeriesPoint> _fromSeries;
+  late List<AnalyticsSeriesPoint> _toSeries;
   bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
+    _fromSeries = widget.series;
+    _toSeries = widget.series;
     _revealController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 560),
-      value: 0,
-    )..forward();
+      duration: QingheMotion.data,
+      value: 1,
+    );
   }
 
   @override
@@ -54,7 +58,15 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
     }
     if (seriesChanged || visibilityChanged) {
       selectedIndex = null;
+      final current = _interpolateSeries(
+        _fromSeries,
+        _toSeries,
+        _revealController.value,
+      );
+      _fromSeries = current;
+      _toSeries = widget.series;
       if (_reduceMotion) {
+        _fromSeries = widget.series;
         _revealController.value = 1;
       } else {
         _revealController
@@ -72,9 +84,6 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
 
   @override
   Widget build(BuildContext context) {
-    final selected = selectedIndex == null || widget.series.isEmpty
-        ? null
-        : widget.series[selectedIndex!];
     final textColor = Theme.of(context).colorScheme.onSurface;
     final gridColor = Theme.of(context).colorScheme.outlineVariant;
 
@@ -94,9 +103,19 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
             child: AnimatedBuilder(
               animation: _revealController,
               builder: (context, _) {
-                final progress = Curves.easeOutCubic.transform(
+                final progress = QingheMotion.enter.transform(
                   _revealController.value,
                 );
+                final animatedSeries = _interpolateSeries(
+                  _fromSeries,
+                  _toSeries,
+                  progress,
+                );
+                final animatedSelected = selectedIndex == null ||
+                        animatedSeries.isEmpty ||
+                        selectedIndex! >= animatedSeries.length
+                    ? null
+                    : animatedSeries[selectedIndex!];
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -104,7 +123,7 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
                       child: RepaintBoundary(
                         child: CustomPaint(
                           painter: _TrendChartPainter(
-                            series: widget.series,
+                            series: animatedSeries,
                             selectedIndex:
                                 progress >= .999 ? selectedIndex : null,
                             showExpense: widget.showExpense,
@@ -113,34 +132,34 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
                             incomeColor: AnalyticsPalette.income,
                             textColor: textColor,
                             gridColor: gridColor,
-                            revealProgress: progress,
+                            revealProgress: 1,
                           ),
                         ),
                       ),
                     ),
-                    if (selected != null && progress >= .999)
+                    if (animatedSelected != null && progress >= .999)
                       Positioned(
                         top: 2,
                         right: 6,
                         child: _ChartTooltip(
-                          title: selected.label,
+                          title: animatedSelected.label,
                           lines: [
                             if (widget.showExpense)
                               _TooltipLine(
                                 label: '支出',
-                                value: moneyText(selected.expense),
+                                value: moneyText(animatedSelected.expense),
                                 color: AnalyticsPalette.expense,
                               ),
                             if (widget.showIncome)
                               _TooltipLine(
                                 label: '收入',
-                                value: moneyText(selected.income),
+                                value: moneyText(animatedSelected.income),
                                 color: AnalyticsPalette.income,
                               ),
                             _TooltipLine(
                               label: '净流量',
-                              value: moneyText(selected.cashFlow),
-                              color: selected.cashFlow >= 0
+                              value: moneyText(animatedSelected.cashFlow),
+                              color: animatedSelected.cashFlow >= 0
                                   ? AnalyticsPalette.positive
                                   : AnalyticsPalette.warning,
                             ),
@@ -169,6 +188,43 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart>
     final normalized = ((localX - left) / drawable).clamp(0.0, 1.0);
     final index = (normalized * (widget.series.length - 1)).round();
     if (index != selectedIndex) setState(() => selectedIndex = index);
+  }
+
+  static List<AnalyticsSeriesPoint> _interpolateSeries(
+    List<AnalyticsSeriesPoint> from,
+    List<AnalyticsSeriesPoint> to,
+    double progress,
+  ) {
+    if (to.isEmpty) return const <AnalyticsSeriesPoint>[];
+    if (from.isEmpty || progress >= .999) return to;
+    final t = progress.clamp(0.0, 1.0).toDouble();
+    final result = <AnalyticsSeriesPoint>[];
+    for (var index = 0; index < to.length; index++) {
+      final sourceIndex = to.length == 1
+          ? 0
+          : ((index / (to.length - 1)) * (from.length - 1)).round();
+      final source = from[sourceIndex.clamp(0, from.length - 1).toInt()];
+      final target = to[index];
+      int mix(int a, int b) => (a + (b - a) * t).round();
+      result.add(
+        AnalyticsSeriesPoint(
+          start: target.start,
+          end: target.end,
+          label: target.label,
+          expense: mix(source.expense, target.expense),
+          income: mix(source.income, target.income),
+          reimbursed: mix(source.reimbursed, target.reimbursed),
+          cashReimbursed: source.cashReimbursed == null &&
+                  target.cashReimbursed == null
+              ? null
+              : mix(
+                  source.cashReimbursed ?? 0,
+                  target.cashReimbursed ?? 0,
+                ),
+        ),
+      );
+    }
+    return result;
   }
 
   static bool _sameSeries(
@@ -241,9 +297,8 @@ class _TrendChartPainter extends CustomPainter {
 
     _drawXAxis(canvas, chart);
 
-    // Period changes now reveal the new data from left to right. The old
-    // implementation multiplied every Y value by the animation progress,
-    // which made the chart look like an incorrect loading/scale animation.
+    // The state interpolates old and new data before painting, so the axes
+    // and paths update continuously instead of replaying a loading reveal.
     if (revealProgress > 0) {
       final revealRight = chart.left + chart.width * revealProgress;
       canvas.save();
@@ -359,15 +414,6 @@ class _TrendChartPainter extends CustomPainter {
     canvas.drawPath(fillPath, fillPaint);
     canvas.drawPath(linePath, linePaint);
 
-    final dotFill = Paint()..color = Colors.white;
-    final dotStroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    for (final point in points) {
-      canvas.drawCircle(point, 3.0, dotFill);
-      canvas.drawCircle(point, 3.0, dotStroke);
-    }
   }
 
   void _drawXAxis(Canvas canvas, Rect chart) {
@@ -474,8 +520,8 @@ class CumulativeCashFlowChart extends StatelessWidget {
       height: height,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: disabled ? Duration.zero : const Duration(milliseconds: 720),
-        curve: Curves.easeOutCubic,
+        duration: disabled ? Duration.zero : QingheMotion.data,
+        curve: QingheMotion.enter,
         builder: (context, progress, _) => RepaintBoundary(
           child: CustomPaint(
             painter: _CumulativePainter(

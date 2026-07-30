@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../core/qinghe_icons.dart';
+import '../../core/qinghe_motion.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_icon_picker.dart';
 import '../../widgets/qinghe_widgets.dart';
 
 class CategoryManagerPage extends StatefulWidget {
-  const CategoryManagerPage({super.key});
+  const CategoryManagerPage({super.key, this.focusTags = false});
+
+  final bool focusTags;
 
   @override
   State<CategoryManagerPage> createState() => _CategoryManagerPageState();
@@ -18,6 +21,25 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
 
   EntryType type = EntryType.expense;
   int tagPage = 0;
+  final GlobalKey tagsSectionKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusTags) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = tagsSectionKey.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(
+            target,
+            duration: QingheMotion.page,
+            curve: QingheMotion.enter,
+            alignment: .08,
+          );
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,9 +72,9 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text(
-          '分类与标签',
-          style: TextStyle(fontWeight: FontWeight.w900),
+        title: Text(
+          widget.focusTags ? '标签管理' : '分类与标签',
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -103,7 +125,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
                   ),
                   title: Text(
                     category.name,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     '${category.isCustom ? '自定义' : '内置'} · '
@@ -139,7 +161,8 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
             label: Text('新增${type == EntryType.expense ? '支出' : '收入'}分类'),
           ),
           const SizedBox(height: 18),
-          const CompactSectionTitle(
+          CompactSectionTitle(
+            key: tagsSectionKey,
             title: '标签使用情况',
             infoTitle: '标签如何管理？',
             infoMessage: '标签直接保存在流水中，不维护独立主表。这里按使用次数分页展示；如需删除某个标签，请编辑使用该标签的流水。',

@@ -344,7 +344,7 @@ class _PremiumSavingsView extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 24,
                             height: 1,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -451,7 +451,7 @@ class _PremiumAmountLine extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 12.2,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

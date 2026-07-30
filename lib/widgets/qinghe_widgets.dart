@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 import '../core/qinghe_icons.dart';
+import '../core/qinghe_motion.dart';
 import '../models/entities.dart';
 
 class AmbientBackground extends StatelessWidget {
@@ -94,9 +95,9 @@ class AnimatedMetricIcon extends StatelessWidget {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) return Icon(icon, color: color, size: size);
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: .78, end: 1),
-      duration: const Duration(milliseconds: 360),
-      curve: Curves.easeOutBack,
+      tween: Tween<double>(begin: .78, end: 1),
+      duration: QingheMotion.small,
+      curve: QingheMotion.enter,
       builder: (context, value, child) => Transform.scale(
         scale: value,
         child: Opacity(opacity: value.clamp(0, 1).toDouble(), child: child),
@@ -162,7 +163,7 @@ class InfoIconButton extends StatelessWidget {
                           style: Theme.of(sheetContext)
                               .textTheme
                               .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w900),
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -247,7 +248,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 5),
       child: Row(
         children: [
           Expanded(
@@ -256,11 +257,20 @@ class SectionHeader extends StatelessWidget {
               style: Theme.of(context)
                   .textTheme
                   .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           if (action != null)
-            TextButton(onPressed: onAction, child: Text(action!)),
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(action!),
+            ),
         ],
       ),
     );
@@ -283,30 +293,18 @@ class MoneyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prefix = signed && cents > 0 ? '+' : '';
     final resolvedStyle = style ??
         Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
               fontFeatures: const [FontFeature.tabularFigures()],
               fontSize: size,
             );
-    return AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, .18), end: Offset.zero)
-              .animate(animation),
-          child: child,
-        ),
-      ),
-      child: Text(
-        '$prefix${moneyText(cents)}',
-        key: ValueKey(cents),
-        style: resolvedStyle,
-      ),
+    return QingheAnimatedMoney(
+      cents: cents,
+      signed: signed,
+      formatter: (value, useSigned) =>
+          '${useSigned && value > 0 ? '+' : ''}${moneyText(value)}',
+      style: resolvedStyle,
     );
   }
 }
@@ -349,9 +347,7 @@ class StatCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 240),
+            duration: QingheMotion.resolve(context, QingheMotion.section),
             child: Text(
               value,
               key: ValueKey(value),
@@ -546,13 +542,22 @@ class ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: LinearProgressIndicator(
-        value: value.clamp(0, 1).toDouble(),
-        minHeight: 9,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        color: color ?? Theme.of(context).colorScheme.primary,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(
+        begin: 0,
+        end: value.clamp(0, 1).toDouble(),
+      ),
+      duration: QingheMotion.resolve(context, QingheMotion.data),
+      curve: QingheMotion.enter,
+      builder: (context, animatedValue, _) => ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: LinearProgressIndicator(
+          value: animatedValue,
+          minHeight: 9,
+          backgroundColor:
+              Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: color ?? Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }

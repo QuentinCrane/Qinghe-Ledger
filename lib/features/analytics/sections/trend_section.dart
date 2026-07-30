@@ -46,7 +46,7 @@ class _TrendSection extends StatelessWidget {
                     Text(
                       snapshot.period.label,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                     const SizedBox(height: 2),
@@ -81,7 +81,7 @@ class _TrendSection extends StatelessWidget {
           onTap: () => _openAnalyticsDetail(
             context,
             snapshot.period,
-            AnalyticsDetailKind.expense,
+            AnalyticsDetailKind.trend,
           ),
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
           radius: 18,
@@ -118,7 +118,7 @@ class _TrendSection extends StatelessWidget {
                   color: snapshot.cashFlow >= 0
                       ? AnalyticsPalette.positive
                       : AnalyticsPalette.expense,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontSize: 24,
                   height: 1.05,
                 ),
@@ -207,9 +207,7 @@ class _CompactTrendToggle extends StatelessWidget {
             Text(label, style: Theme.of(context).textTheme.labelSmall),
             const SizedBox(width: 4),
             AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 160),
+              duration: QingheMotion.resolve(context, QingheMotion.small),
               width: 28,
               height: 16,
               padding: const EdgeInsets.all(2),
@@ -235,15 +233,23 @@ class _CompactTrendToggle extends StatelessWidget {
 }
 
 class _AnalysisSectionHeader extends StatelessWidget {
-  const _AnalysisSectionHeader({required this.title, this.note});
+  const _AnalysisSectionHeader({
+    required this.title,
+    this.note,
+    this.action,
+    this.onAction,
+  });
 
   final String title;
   final String? note;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 12, 2, 7),
+      padding: const EdgeInsets.fromLTRB(2, 8, 2, 5),
       child: Row(
         children: [
           Expanded(
@@ -251,17 +257,34 @@ class _AnalysisSectionHeader extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -.2,
                   ),
             ),
           ),
-          if (note != null)
+          if (note != null) ...[
             Text(
               note!,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: scheme.onSurfaceVariant,
                   ),
+            ),
+            if (action != null) const SizedBox(width: 10),
+          ],
+          if (action != null)
+            InkWell(
+              onTap: onAction,
+              borderRadius: BorderRadius.circular(999),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  action!,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
             ),
         ],
       ),
@@ -329,7 +352,7 @@ class _WeekdayBars extends StatelessWidget {
                       Text(
                         item.label,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 10.5,
                             ),
                       ),
@@ -455,7 +478,7 @@ class _WeeklyPaceInsight extends StatelessWidget {
           Text(
             '${peak.label}支出最高',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   height: 1.25,
                   fontSize: 11.8,
                 ),
@@ -503,7 +526,7 @@ class _DiagnosticRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(description, style: Theme.of(context).textTheme.bodySmall),
             ],
@@ -512,7 +535,7 @@ class _DiagnosticRow extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),

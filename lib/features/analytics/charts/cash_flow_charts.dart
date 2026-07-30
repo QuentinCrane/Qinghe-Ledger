@@ -23,8 +23,8 @@ class CashFlowBridgeChart extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration:
-            reduceMotion ? Duration.zero : const Duration(milliseconds: 620),
-        curve: Curves.easeOutCubic,
+            reduceMotion ? Duration.zero : QingheMotion.data,
+        curve: QingheMotion.enter,
         builder: (context, progress, _) => CustomPaint(
           painter: _CashFlowWaterfallPainter(
             income: income,
@@ -159,7 +159,7 @@ class _CashFlowWaterfallPainter extends CustomPainter {
             fontSize: 10.5,
             height: 1,
             color: colors[index],
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -343,16 +343,16 @@ class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final sourceWidth = (width * .30).clamp(102.0, 116.0).toDouble();
-          final targetWidth = (width * .45).clamp(150.0, 170.0).toDouble();
-          const nodeHeight = 62.0;
+          final sourceWidth = (width * .26).clamp(88.0, 100.0).toDouble();
+          final targetWidth = (width * .39).clamp(124.0, 142.0).toDouble();
+          const nodeHeight = 52.0;
           final targetGap = max(7.0, (widget.height - nodeHeight * 3) / 2);
           final targetTops = <double>[
             0,
             nodeHeight + targetGap,
             (nodeHeight + targetGap) * 2,
           ];
-          final sourceTop = (widget.height - 70) / 2;
+          final sourceTop = (widget.height - 56) / 2;
           final sourceAnchor = Offset(sourceWidth - 1, widget.height / 2);
           final targetLeft = width - targetWidth;
           final targets = <Offset>[
@@ -381,7 +381,7 @@ class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
                 left: 0,
                 top: sourceTop,
                 width: sourceWidth,
-                height: 70,
+                height: 56,
                 child: _ChargingFlowNode(
                   label: '本期流入',
                   value: moneyText(widget.inflow),
@@ -447,9 +447,7 @@ class _ChargingFlowNode extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AnimatedOpacity(
       opacity: selected ? 1 : .3,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
+      duration: QingheMotion.resolve(context, QingheMotion.small),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -457,8 +455,8 @@ class _ChargingFlowNode extends StatelessWidget {
           borderRadius: BorderRadius.circular(13),
           child: Ink(
             padding: EdgeInsets.symmetric(
-              horizontal: source ? 10 : 9,
-              vertical: source ? 8 : 7,
+              horizontal: 7,
+              vertical: source ? 6 : 5,
             ),
             decoration: BoxDecoration(
               color: Color.alphaBlend(
@@ -478,14 +476,14 @@ class _ChargingFlowNode extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: source ? 40 : 38,
-                  height: source ? 40 : 38,
+                  width: source ? 31 : 30,
+                  height: source ? 31 : 30,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: .11),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: source ? 22 : 21, color: color),
+                  child: Icon(icon, size: source ? 17 : 16, color: color),
                 ),
                 const SizedBox(width: 7),
                 Expanded(
@@ -499,9 +497,9 @@ class _ChargingFlowNode extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: scheme.onSurface,
-                          fontSize: source ? 12.4 : 12.8,
+                          fontSize: source ? 10.4 : 10.6,
                           height: 1,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -513,9 +511,9 @@ class _ChargingFlowNode extends StatelessWidget {
                           maxLines: 1,
                           style: TextStyle(
                             color: color,
-                            fontSize: source ? 17.0 : 17.8,
+                            fontSize: source ? 12.8 : 13.0,
                             height: 1,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -526,7 +524,7 @@ class _ChargingFlowNode extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: scheme.onSurfaceVariant,
-                          fontSize: 11.0,
+                          fontSize: 9.3,
                           height: 1,
                         ),
                       ),

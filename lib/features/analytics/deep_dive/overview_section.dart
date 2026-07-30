@@ -55,10 +55,10 @@ class _OverviewSection extends StatelessWidget {
                     const Text(
                       '净支出趋势',
                       style: TextStyle(
-                          fontSize: 10.8, fontWeight: FontWeight.w900),
+                          fontSize: 12.8, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
-                    InteractiveTrendChart(series: snapshot.series, height: 145),
+                    InteractiveTrendChart(series: snapshot.series, height: 162),
                   ],
                 ),
               ),
@@ -74,7 +74,7 @@ class _OverviewSection extends StatelessWidget {
                     const Text(
                       '支出 Top5',
                       style: TextStyle(
-                          fontSize: 10.8, fontWeight: FontWeight.w900),
+                          fontSize: 12.8, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
                     for (var index = 0;
@@ -106,7 +106,7 @@ class _OverviewSection extends StatelessWidget {
             children: [
               const Text(
                 '数据质量',
-                style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 13.0, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 7),
               Row(
@@ -187,9 +187,9 @@ class _DeepDiveMiniStat extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 14.2,
                 height: 1,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -198,7 +198,7 @@ class _DeepDiveMiniStat extends StatelessWidget {
           Text(
             label,
             style:
-                Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 8),
+                Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10.2),
           ),
         ],
       ),
@@ -226,7 +226,7 @@ class _DeepDiveTopRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style:
-                  const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 5),
@@ -249,7 +249,7 @@ class _DeepDiveTopRow extends StatelessWidget {
               moneyText(item.amount),
               textAlign: TextAlign.right,
               style:
-                  const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -279,16 +279,16 @@ class _DeepDiveQualityScore extends StatelessWidget {
                   : '待优化',
           style: const TextStyle(
             color: AnalyticsPalette.positive,
-            fontSize: 11,
+            fontSize: 12.0,
             height: 1,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           '$score 分',
           style: const TextStyle(
-              fontSize: 15, height: 1, fontWeight: FontWeight.w900),
+              fontSize: 17, height: 1, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 7),
         SizedBox(
@@ -330,13 +330,13 @@ class _DeepDiveQualityLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style:
-                  const TextStyle(fontSize: 10.0, fontWeight: FontWeight.w700),
+                  const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700),
             ),
           ),
           Text(
             signal.count == 0 ? '正常' : '${signal.count}',
             style: TextStyle(
-                fontSize: 10.0, fontWeight: FontWeight.w900, color: color),
+                fontSize: 11.2, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),

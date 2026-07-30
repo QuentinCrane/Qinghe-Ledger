@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/accounting_period.dart';
 import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
@@ -31,12 +32,25 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
     'risk',
   };
   bool generating = false;
+  bool _periodSettingsApplied = false;
 
   @override
   void initState() {
     super.initState();
-    _applyPreset(ReportPreset.month, notify: false);
-    titleController = TextEditingController(text: _defaultTitle());
+    final now = DateTime.now();
+    start = DateTime(now.year, now.month);
+    end = DateTime(now.year, now.month + 1)
+        .subtract(const Duration(microseconds: 1));
+    titleController = TextEditingController(text: '财务报告');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_periodSettingsApplied) return;
+    _periodSettingsApplied = true;
+    _applyPreset(preset, notify: false);
+    titleController.text = _defaultTitle();
   }
 
   @override
@@ -204,29 +218,27 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
 
   void _applyPreset(ReportPreset value, {bool notify = true}) {
     final now = DateTime.now();
+    final store = LedgerScope.read(context);
     late DateTime nextStart;
     late DateTime nextEnd;
-    switch (value) {
-      case ReportPreset.month:
-        nextStart = DateTime(now.year, now.month);
-        nextEnd = DateTime(now.year, now.month + 1)
-            .subtract(const Duration(microseconds: 1));
-        break;
-      case ReportPreset.quarter:
-        final firstMonth = ((now.month - 1) ~/ 3) * 3 + 1;
-        nextStart = DateTime(now.year, firstMonth);
-        nextEnd = DateTime(now.year, firstMonth + 3)
-            .subtract(const Duration(microseconds: 1));
-        break;
-      case ReportPreset.year:
-        nextStart = DateTime(now.year);
-        nextEnd =
-            DateTime(now.year + 1).subtract(const Duration(microseconds: 1));
-        break;
-      case ReportPreset.custom:
-        nextStart = start;
-        nextEnd = end;
-        break;
+    if (value == ReportPreset.custom) {
+      nextStart = start;
+      nextEnd = end;
+    } else {
+      final bounds = AccountingPeriodBounds.resolve(
+        date: now,
+        unit: switch (value) {
+          ReportPreset.month => AccountingPeriodUnit.month,
+          ReportPreset.quarter => AccountingPeriodUnit.quarter,
+          ReportPreset.year => AccountingPeriodUnit.year,
+          ReportPreset.custom => AccountingPeriodUnit.month,
+        },
+        useCustomCalendar: store.useCustomAccountingCalendar,
+        cycleStartDay: store.accountingCycleStartDay,
+        fiscalYearStartMonth: store.fiscalYearStartMonth,
+      );
+      nextStart = bounds.start;
+      nextEnd = bounds.end;
     }
 
     void apply() {
@@ -246,13 +258,21 @@ class _ReportComposerPageState extends State<ReportComposerPage> {
   }
 
   String _defaultTitle() {
-    return switch (preset) {
-      ReportPreset.month => '${start.year}年${start.month}月财务报告',
-      ReportPreset.quarter =>
-        '${start.year}年第${((start.month - 1) ~/ 3) + 1}季度财务报告',
-      ReportPreset.year => '${start.year}年度财务报告',
-      ReportPreset.custom => '自定义财务报告',
-    };
+    if (preset == ReportPreset.custom) return '自定义财务报告';
+    final store = LedgerScope.read(context);
+    final bounds = AccountingPeriodBounds.resolve(
+      date: start,
+      unit: switch (preset) {
+        ReportPreset.month => AccountingPeriodUnit.month,
+        ReportPreset.quarter => AccountingPeriodUnit.quarter,
+        ReportPreset.year => AccountingPeriodUnit.year,
+        ReportPreset.custom => AccountingPeriodUnit.month,
+      },
+      useCustomCalendar: store.useCustomAccountingCalendar,
+      cycleStartDay: store.accountingCycleStartDay,
+      fiscalYearStartMonth: store.fiscalYearStartMonth,
+    );
+    return '${bounds.label}财务报告';
   }
 
   Future<void> _pickStart(BuildContext context) async {
