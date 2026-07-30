@@ -3,6 +3,7 @@
 .pub/
 build/
 coverage/
+dist/
 android/.gradle/
 android/local.properties
 android/key.properties

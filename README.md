@@ -138,6 +138,15 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
+需要生成可分享的源码归档时，先确保 Git 工作树干净，再执行：
+
+```bash
+python tool/packaging/create_release.py
+```
+
+归档、文件清单和 SHA-256 校验信息会写入 `dist/releases/`。脚本仅打包
+Git 已跟踪文件，并拒绝纳入签名文件、本机 SDK 配置和构建缓存。
+
 正式发布必须复制 `android/key.properties.example` 为 `android/key.properties`，填写自己的 keystore，且不要提交 keystore 或口令。
 
 ## 本地数据

@@ -8,3 +8,6 @@
 - `history/deliveries/`：不再代表当前工程状态的旧交付元数据。
 
 根目录只保留进入项目、构建和发布时需要优先看到的文件。
+
+新的源码发布包通过 `python tool/packaging/create_release.py` 生成到被 Git
+忽略的 `dist/releases/`，不再把 ZIP、文件清单和校验和写回仓库根目录。
