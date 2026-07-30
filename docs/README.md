@@ -11,3 +11,6 @@
 
 新的源码发布包通过 `python tool/packaging/create_release.py` 生成到被 Git
 忽略的 `dist/releases/`，不再把 ZIP、文件清单和校验和写回仓库根目录。
+
+维护工具按职责位于 `tool/fonts/`、`tool/validation/` 和
+`tool/packaging/`。

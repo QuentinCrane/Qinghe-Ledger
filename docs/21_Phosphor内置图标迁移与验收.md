@@ -82,7 +82,7 @@
 需要调整图标子集时，先修改 `lib/core/qinghe_icons.dart`，再执行：
 
 ```bash
-python tool/build_phosphor_subset.py /path/to/phosphor-icons.zip
+python tool/fonts/build_phosphor_subset.py /path/to/phosphor-icons.zip
 ```
 
 该工具只在维护阶段使用，不参与 Flutter/Gradle 构建，也不会增加用户环境依赖。

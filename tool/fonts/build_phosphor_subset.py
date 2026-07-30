@@ -2,7 +2,7 @@
 """Rebuild Qinghe's embedded Phosphor font subset from an upstream ZIP.
 
 Usage:
-    python tool/build_phosphor_subset.py /path/to/phosphor-icons.zip
+    python tool/fonts/build_phosphor_subset.py /path/to/phosphor-icons.zip
 
 The runtime Flutter build does not invoke this script. It is a maintainer tool
 for adding/removing QingheIcons glyphs without shipping the complete upstream
@@ -19,7 +19,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ICON_FILE = ROOT / 'lib/core/qinghe_icons.dart'
 OUT_DIR = ROOT / 'assets/fonts'
 LICENSE_DIR = ROOT / 'licenses'

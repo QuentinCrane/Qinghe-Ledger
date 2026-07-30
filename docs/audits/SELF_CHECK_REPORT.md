@@ -44,7 +44,7 @@
 运行命令：
 
 ```bash
-python3 tool/static_check.py
+python3 tool/validation/static_check.py
 ```
 
 检查覆盖：

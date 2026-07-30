@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ERRORS: list[str] = []
 WARNINGS: list[str] = []
 CHECKS: list[str] = []
@@ -29,6 +29,15 @@ def error(message: str) -> None:
 
 def warn(message: str) -> None:
     WARNINGS.append(message)
+
+
+def read_dart_tree(relative_path: str) -> str:
+    """Read a Dart entrypoint together with any files split beneath its tree."""
+    root = ROOT / relative_path
+    return '\n'.join(
+        path.read_text(encoding='utf-8')
+        for path in sorted(root.rglob('*.dart'))
+    )
 
 
 def check_required_files() -> None:
@@ -81,8 +90,8 @@ def check_required_files() -> None:
         'licenses/PHOSPHOR_ICONS_LICENSE.txt',
         'docs/validation/legacy/STATEMENT_SAMPLE_VALIDATION.txt',
         'docs/validation/legacy/JAVA_SYNTAX_CHECK.txt',
-        'tool/validate_statement_samples.py',
-        'tool/build_phosphor_subset.py',
+        'tool/validation/validate_statement_samples.py',
+        'tool/fonts/build_phosphor_subset.py',
         'docs/project/FEATURE_MATRIX.md',
         'docs/audits/SELF_CHECK_REPORT.md',
         'docs/audits/FINAL_VERIFICATION_REPORT.md',
@@ -279,7 +288,7 @@ def check_android_resources() -> None:
 
 def check_business_markers() -> None:
     store = (ROOT / 'lib/state/ledger_store.dart').read_text(encoding='utf-8')
-    entities = (ROOT / 'lib/models/entities.dart').read_text(encoding='utf-8')
+    entities = read_dart_tree('lib/models')
     main_activity = (ROOT / 'android/app/src/main/java/cn/quentincrane/qingheledger/MainActivity.java').read_text(encoding='utf-8')
     widget = (ROOT / 'android/app/src/main/java/cn/quentincrane/qingheledger/QingheSummaryWidget.java').read_text(encoding='utf-8')
     platform_storage = (ROOT / 'lib/services/platform_storage.dart').read_text(encoding='utf-8')
@@ -439,9 +448,9 @@ def check_embedded_icons() -> None:
 def check_v17_interaction_and_visuals() -> None:
     transactions = (ROOT / 'lib/features/transactions/transactions_page.dart').read_text(encoding='utf-8')
     import_page = (ROOT / 'lib/features/import/statement_import_page.dart').read_text(encoding='utf-8')
-    analytics = (ROOT / 'lib/features/analytics/analytics_page.dart').read_text(encoding='utf-8')
-    detail = (ROOT / 'lib/features/analytics/analytics_detail_page.dart').read_text(encoding='utf-8')
-    deep_dive = (ROOT / 'lib/features/analytics/deep_dive_page.dart').read_text(encoding='utf-8')
+    analytics = read_dart_tree('lib/features/analytics')
+    detail = analytics
+    deep_dive = analytics
     category = (ROOT / 'lib/features/settings/category_manager_page.dart').read_text(encoding='utf-8')
     runtime = '\n'.join(path.read_text(encoding='utf-8') for path in (ROOT / 'lib').rglob('*.dart'))
     required = {
