@@ -12,6 +12,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   liquid_glass_easy: 2.0.1
+  fl_chart: ^0.71.0
+  table_calendar: ^3.2.0
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:

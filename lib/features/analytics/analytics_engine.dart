@@ -7,8 +7,6 @@ enum AnalyticsPeriodKind { month, quarter, year }
 
 enum InsightTone { positive, neutral, warning, danger }
 
-enum CashFlowEventType { income, refund, reimbursement, expense }
-
 class AnalyticsPeriod {
   const AnalyticsPeriod({
     required this.kind,
@@ -16,6 +14,7 @@ class AnalyticsPeriod {
     required this.start,
     required this.end,
     required this.label,
+    this.customRange = false,
   });
 
   final AnalyticsPeriodKind kind;
@@ -23,6 +22,7 @@ class AnalyticsPeriod {
   final DateTime start;
   final DateTime end;
   final String label;
+  final bool customRange;
 
   factory AnalyticsPeriod.fromAnchor(
     AnalyticsPeriodKind kind,
@@ -38,6 +38,7 @@ class AnalyticsPeriod {
           end: DateTime(anchor.year, anchor.month + 1)
               .subtract(const Duration(microseconds: 1)),
           label: '${anchor.year}年${anchor.month}月',
+          customRange: false,
         );
       case AnalyticsPeriodKind.quarter:
         final quarter = ((rawAnchor.month - 1) ~/ 3) + 1;
@@ -50,6 +51,7 @@ class AnalyticsPeriod {
           end: DateTime(anchor.year, anchor.month + 3)
               .subtract(const Duration(microseconds: 1)),
           label: '${anchor.year}年第$quarter季度',
+          customRange: false,
         );
       case AnalyticsPeriodKind.year:
         final anchor = DateTime(rawAnchor.year);
@@ -60,11 +62,60 @@ class AnalyticsPeriod {
           end: DateTime(anchor.year + 1)
               .subtract(const Duration(microseconds: 1)),
           label: '${anchor.year}年',
+          customRange: false,
         );
     }
   }
 
+
+
+  factory AnalyticsPeriod.customRange(
+    DateTime rawStart,
+    DateTime rawEnd,
+  ) {
+    final start = DateTime(rawStart.year, rawStart.month, rawStart.day);
+    final end = DateTime(
+      rawEnd.year,
+      rawEnd.month,
+      rawEnd.day,
+      23,
+      59,
+      59,
+      999,
+      999,
+    );
+    final days = end
+            .difference(DateTime(start.year, start.month, start.day))
+            .inDays +
+        1;
+    final bucketKind = days <= 45
+        ? AnalyticsPeriodKind.month
+        : days <= 140
+            ? AnalyticsPeriodKind.quarter
+            : AnalyticsPeriodKind.year;
+    final label =
+        '${start.year.toString().padLeft(4, '0')}.${start.month.toString().padLeft(2, '0')}.${start.day.toString().padLeft(2, '0')} — '
+        '${rawEnd.year.toString().padLeft(4, '0')}.${rawEnd.month.toString().padLeft(2, '0')}.${rawEnd.day.toString().padLeft(2, '0')}';
+    return AnalyticsPeriod(
+      kind: bucketKind,
+      anchor: start,
+      start: start,
+      end: end,
+      label: label,
+      customRange: true,
+    );
+  }
+
   AnalyticsPeriod shift(int amount) {
+    if (customRange) {
+      final spanDays = calendarDays;
+      return AnalyticsPeriod.customRange(
+        start.add(Duration(days: spanDays * amount)),
+        DateTime(end.year, end.month, end.day).add(
+          Duration(days: spanDays * amount),
+        ),
+      );
+    }
     switch (kind) {
       case AnalyticsPeriodKind.month:
         return AnalyticsPeriod.fromAnchor(
@@ -238,18 +289,16 @@ class HeatmapDay {
   final int count;
 }
 
-class RollingTrendPoint {
-  const RollingTrendPoint({
-    required this.period,
+class WeekdayPace {
+  const WeekdayPace({
+    required this.label,
     required this.expense,
-    required this.income,
-    required this.cashFlow,
+    required this.count,
   });
 
-  final AnalyticsPeriod period;
+  final String label;
   final int expense;
-  final int income;
-  final int cashFlow;
+  final int count;
 }
 
 class CashFlowEventMarker {
@@ -257,27 +306,11 @@ class CashFlowEventMarker {
     required this.date,
     required this.label,
     required this.amount,
-    required this.type,
   });
 
   final DateTime date;
   final String label;
   final int amount;
-  final CashFlowEventType type;
-}
-
-class WeekdayPace {
-  const WeekdayPace({
-    required this.weekday,
-    required this.label,
-    required this.expense,
-    required this.count,
-  });
-
-  final int weekday;
-  final String label;
-  final int expense;
-  final int count;
 }
 
 class FinancialInsight {
@@ -326,9 +359,6 @@ class AnalyticsSnapshot {
     required this.wallets,
     required this.budgets,
     required this.heatmap,
-    required this.rollingTrend,
-    required this.cashFlowEvents,
-    required this.weekdayPace,
     required this.insights,
   });
 
@@ -365,9 +395,6 @@ class AnalyticsSnapshot {
   final List<WalletAnalytics> wallets;
   final List<BudgetAnalytics> budgets;
   final List<HeatmapDay> heatmap;
-  final List<RollingTrendPoint> rollingTrend;
-  final List<CashFlowEventMarker> cashFlowEvents;
-  final List<WeekdayPace> weekdayPace;
   final List<FinancialInsight> insights;
 
   int get balanceAfterPeriod => cashFlow;
@@ -381,6 +408,45 @@ class AnalyticsSnapshot {
       ...budgets
     ]..sort((left, right) => right.forecastRatio.compareTo(left.forecastRatio));
     return sorted.first;
+  }
+
+
+  List<WeekdayPace> get weekdayPace {
+    const labels = <String>['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final expenseByWeekday = List<int>.filled(7, 0);
+    final countByWeekday = List<int>.filled(7, 0);
+    for (final day in heatmap) {
+      final index = day.date.weekday - 1;
+      expenseByWeekday[index] += day.expense;
+      countByWeekday[index] += day.count;
+    }
+    return List<WeekdayPace>.generate(
+      7,
+      (index) => WeekdayPace(
+        label: labels[index],
+        expense: expenseByWeekday[index],
+        count: countByWeekday[index],
+      ),
+      growable: false,
+    );
+  }
+
+  List<CashFlowEventMarker> get cashFlowEvents {
+    if (series.isEmpty) return const <CashFlowEventMarker>[];
+    final ranked = series
+        .where((point) => point.cashFlow != 0)
+        .map(
+          (point) => CashFlowEventMarker(
+            date: point.start,
+            label: point.label,
+            amount: point.cashFlow,
+          ),
+        )
+        .toList(growable: false)
+      ..sort(
+        (left, right) => right.amount.abs().compareTo(left.amount.abs()),
+      );
+    return ranked.take(3).toList(growable: false);
   }
 }
 
@@ -402,15 +468,14 @@ class AnalyticsEngine {
     final previousEntries =
         _entriesIn(entries, previousPeriod.start, previousPeriod.end);
 
-    final cashEvents = _eventsIn(
-      reimbursementEvents,
-      period.start,
-      period.end,
-    );
     final currentTotals = _totals(
       currentEntries,
       allReimbursementEvents: reimbursementEvents,
-      cashReimbursementEvents: cashEvents,
+      cashReimbursementEvents: _eventsIn(
+        reimbursementEvents,
+        period.start,
+        period.end,
+      ),
     );
     final previousTotals = _totals(
       previousEntries,
@@ -453,9 +518,6 @@ class AnalyticsEngine {
 
     final series = _seriesFor(period, currentEntries, reimbursementEvents);
     final heatmap = _heatmapFor(period, currentEntries);
-    final rollingTrend = _rollingTrend(entries, reimbursementEvents, period);
-    final cashFlowEvents = _cashFlowEvents(currentEntries, cashEvents);
-    final weekdayPace = _weekdayPace(currentEntries);
     final expenseAmounts = currentEntries
         .where((entry) => entry.type == EntryType.expense)
         .map((entry) => entry.amount)
@@ -573,9 +635,6 @@ class AnalyticsEngine {
       wallets: walletRows,
       budgets: budgetRows,
       heatmap: heatmap,
-      rollingTrend: rollingTrend,
-      cashFlowEvents: cashFlowEvents,
-      weekdayPace: weekdayPace,
       insights: insights,
     );
   }
@@ -794,7 +853,60 @@ class AnalyticsEngine {
     List<ReimbursementEvent> reimbursementEvents,
   ) {
     final buckets = <_Bucket>[];
-    switch (period.kind) {
+    if (period.customRange) {
+      switch (period.kind) {
+        case AnalyticsPeriodKind.month:
+          for (var offset = 0; offset < period.calendarDays; offset++) {
+            final start = DateTime(period.start.year, period.start.month, period.start.day)
+                .add(Duration(days: offset));
+            buckets.add(
+              _Bucket(
+                start: start,
+                end: start
+                    .add(const Duration(days: 1))
+                    .subtract(const Duration(microseconds: 1)),
+                label: '${start.month}/${start.day}',
+              ),
+            );
+          }
+          break;
+        case AnalyticsPeriodKind.quarter:
+          var cursor = DateTime(period.start.year, period.start.month, period.start.day);
+          while (!cursor.isAfter(period.end)) {
+            final proposedEnd = cursor
+                .add(const Duration(days: 7))
+                .subtract(const Duration(microseconds: 1));
+            final end = proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
+            buckets.add(
+              _Bucket(
+                start: cursor,
+                end: end,
+                label: '${cursor.month}/${cursor.day}',
+              ),
+            );
+            cursor = DateTime(end.year, end.month, end.day)
+                .add(const Duration(days: 1));
+          }
+          break;
+        case AnalyticsPeriodKind.year:
+          var cursor = period.start;
+          while (!cursor.isAfter(period.end)) {
+            final proposedEnd = DateTime(cursor.year, cursor.month + 1)
+                .subtract(const Duration(microseconds: 1));
+            final end = proposedEnd.isAfter(period.end) ? period.end : proposedEnd;
+            buckets.add(
+              _Bucket(
+                start: cursor,
+                end: end,
+                label: '${cursor.year % 100}/${cursor.month}',
+              ),
+            );
+            cursor = DateTime(cursor.year, cursor.month + 1);
+          }
+          break;
+      }
+    } else {
+      switch (period.kind) {
       case AnalyticsPeriodKind.month:
         for (var day = 1; day <= period.calendarDays; day++) {
           final start = DateTime(period.start.year, period.start.month, day);
@@ -843,6 +955,7 @@ class AnalyticsEngine {
           );
         }
         break;
+      }
     }
 
     return buckets.map((bucket) {
@@ -918,90 +1031,6 @@ class AnalyticsEngine {
       cursor = cursor.add(const Duration(days: 1));
     }
     return result;
-  }
-
-  static List<RollingTrendPoint> _rollingTrend(
-    List<LedgerEntry> entries,
-    List<ReimbursementEvent> reimbursementEvents,
-    AnalyticsPeriod period,
-  ) {
-    final monthAnchor = DateTime(period.anchor.year, period.anchor.month);
-    return List.generate(6, (index) {
-      final bucket = AnalyticsPeriod.fromAnchor(
-        AnalyticsPeriodKind.month,
-        DateTime(monthAnchor.year, monthAnchor.month - 5 + index),
-      );
-      final totals = _totals(
-        _entriesIn(entries, bucket.start, bucket.end),
-        allReimbursementEvents: reimbursementEvents,
-        cashReimbursementEvents: _eventsIn(
-          reimbursementEvents,
-          bucket.start,
-          bucket.end,
-        ),
-      );
-      return RollingTrendPoint(
-        period: bucket,
-        expense: totals.expense,
-        income: totals.income,
-        cashFlow: totals.cashFlow,
-      );
-    }, growable: false);
-  }
-
-  static List<CashFlowEventMarker> _cashFlowEvents(
-    List<LedgerEntry> entries,
-    List<ReimbursementEvent> cashEvents,
-  ) {
-    final markers = <CashFlowEventMarker>[
-      for (final entry in entries)
-        if (entry.type == EntryType.income)
-          CashFlowEventMarker(
-            date: entry.date,
-            label: entry.description.isEmpty ? '收入' : entry.description,
-            amount: entry.amount,
-            type: entry.isRefund
-                ? CashFlowEventType.refund
-                : CashFlowEventType.income,
-          )
-        else if (entry.type == EntryType.expense)
-          CashFlowEventMarker(
-            date: entry.date,
-            label: entry.description.isEmpty ? '支出' : entry.description,
-            amount: -entry.amount,
-            type: CashFlowEventType.expense,
-          ),
-      for (final event in cashEvents)
-        CashFlowEventMarker(
-          date: event.occurredAt,
-          label: '报销到账',
-          amount: event.amount,
-          type: CashFlowEventType.reimbursement,
-        ),
-    ]..sort((left, right) => left.date.compareTo(right.date));
-    return markers.take(24).toList(growable: false);
-  }
-
-  static List<WeekdayPace> _weekdayPace(List<LedgerEntry> entries) {
-    const labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    final amounts = List<int>.filled(7, 0);
-    final counts = List<int>.filled(7, 0);
-    for (final entry in entries) {
-      if (entry.type != EntryType.expense) continue;
-      final index = entry.date.weekday - 1;
-      amounts[index] += entry.budgetImpact;
-      counts[index]++;
-    }
-    return List.generate(
-      7,
-      (index) => WeekdayPace(
-        weekday: index + 1,
-        label: labels[index],
-        expense: amounts[index],
-        count: counts[index],
-      ),
-      growable: false,
-    );
   }
 
   static int _median(List<int> sortedValues) =>

@@ -1,12 +1,13 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:table_calendar/table_calendar.dart';
 import '../../core/qinghe_icons.dart';
 
 import '../../models/entities.dart';
 import 'analytics_engine.dart';
 
 abstract final class AnalyticsPalette {
-  static const expense = Color(0xFFE2645A);
+  static const expense = Color(0xFFF2643B);
   static const income = Color(0xFF3B82C4);
   static const reimbursement = Color(0xFF8C6DD7);
   static const positive = Color(0xFF2F9A78);
@@ -24,11 +25,27 @@ abstract final class AnalyticsPalette {
   ];
 }
 
+Color analyticsCategoryColor(CategoryAnalytics item, int index) {
+  return switch (item.categoryId) {
+    'food' => const Color(0xFFF26A3D),
+    'housing' => const Color(0xFF2F9A78),
+    'transport' => const Color(0xFF62AAA3),
+    'shopping' => const Color(0xFF4F8FD8),
+    'entertainment' => const Color(0xFF8B74D6),
+    'education' => const Color(0xFFE06F82),
+    'medical' => const Color(0xFFD95F59),
+    'clothing' => const Color(0xFFD3A53F),
+    'fund_transfer' => const Color(0xFF708096),
+    'other' => const Color(0xFFB49C70),
+    _ => AnalyticsPalette.categories[index % AnalyticsPalette.categories.length],
+  };
+}
+
 class InteractiveTrendChart extends StatefulWidget {
   const InteractiveTrendChart({
     super.key,
     required this.series,
-    this.height = 250,
+    this.height = 228,
     this.showExpense = true,
     this.showIncome = true,
   });
@@ -42,15 +59,56 @@ class InteractiveTrendChart extends StatefulWidget {
   State<InteractiveTrendChart> createState() => _InteractiveTrendChartState();
 }
 
-class _InteractiveTrendChartState extends State<InteractiveTrendChart> {
+class _InteractiveTrendChartState extends State<InteractiveTrendChart>
+    with SingleTickerProviderStateMixin {
   int? selectedIndex;
+  late final AnimationController _revealController;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _revealController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 560),
+      value: 0,
+    )..forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _revealController.value = 1;
+    }
+  }
 
   @override
   void didUpdateWidget(covariant InteractiveTrendChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final seriesChanged = !_sameSeries(oldWidget.series, widget.series);
+    final visibilityChanged = oldWidget.showExpense != widget.showExpense ||
+        oldWidget.showIncome != widget.showIncome;
     if (selectedIndex != null && selectedIndex! >= widget.series.length) {
       selectedIndex = null;
     }
+    if (seriesChanged || visibilityChanged) {
+      selectedIndex = null;
+      if (_reduceMotion) {
+        _revealController.value = 1;
+      } else {
+        _revealController
+          ..stop()
+          ..forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _revealController.dispose();
+    super.dispose();
   }
 
   @override
@@ -74,53 +132,65 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart> {
             onHorizontalDragUpdate: (details) =>
                 _select(details.localPosition.dx, constraints.maxWidth),
             onHorizontalDragEnd: (_) => setState(() => selectedIndex = null),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _TrendChartPainter(
-                      series: widget.series,
-                      selectedIndex: selectedIndex,
-                      showExpense: widget.showExpense,
-                      showIncome: widget.showIncome,
-                      expenseColor: AnalyticsPalette.expense,
-                      incomeColor: AnalyticsPalette.income,
-                      textColor: textColor,
-                      gridColor: gridColor,
-                    ),
-                  ),
-                ),
-                if (selected != null)
-                  Positioned(
-                    top: 2,
-                    right: 6,
-                    child: _ChartTooltip(
-                      title: selected.label,
-                      lines: [
-                        if (widget.showExpense)
-                          _TooltipLine(
-                            label: '支出',
-                            value: moneyText(selected.expense),
-                            color: AnalyticsPalette.expense,
+            child: AnimatedBuilder(
+              animation: _revealController,
+              builder: (context, _) {
+                final progress = Curves.easeOutCubic.transform(
+                  _revealController.value,
+                );
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _TrendChartPainter(
+                            series: widget.series,
+                            selectedIndex:
+                                progress >= .999 ? selectedIndex : null,
+                            showExpense: widget.showExpense,
+                            showIncome: widget.showIncome,
+                            expenseColor: AnalyticsPalette.expense,
+                            incomeColor: AnalyticsPalette.income,
+                            textColor: textColor,
+                            gridColor: gridColor,
+                            revealProgress: progress,
                           ),
-                        if (widget.showIncome)
-                          _TooltipLine(
-                            label: '收入',
-                            value: moneyText(selected.income),
-                            color: AnalyticsPalette.income,
-                          ),
-                        _TooltipLine(
-                          label: '净流量',
-                          value: moneyText(selected.cashFlow),
-                          color: selected.cashFlow >= 0
-                              ? AnalyticsPalette.positive
-                              : AnalyticsPalette.warning,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-              ],
+                    if (selected != null && progress >= .999)
+                      Positioned(
+                        top: 2,
+                        right: 6,
+                        child: _ChartTooltip(
+                          title: selected.label,
+                          lines: [
+                            if (widget.showExpense)
+                              _TooltipLine(
+                                label: '支出',
+                                value: moneyText(selected.expense),
+                                color: AnalyticsPalette.expense,
+                              ),
+                            if (widget.showIncome)
+                              _TooltipLine(
+                                label: '收入',
+                                value: moneyText(selected.income),
+                                color: AnalyticsPalette.income,
+                              ),
+                            _TooltipLine(
+                              label: '净流量',
+                              value: moneyText(selected.cashFlow),
+                              color: selected.cashFlow >= 0
+                                  ? AnalyticsPalette.positive
+                                  : AnalyticsPalette.warning,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           );
         },
@@ -129,13 +199,39 @@ class _InteractiveTrendChartState extends State<InteractiveTrendChart> {
   }
 
   void _select(double localX, double width) {
-    if (widget.series.isEmpty || width <= 72) return;
+    if (_revealController.value < .999 ||
+        widget.series.isEmpty ||
+        width <= 72) {
+      return;
+    }
     const left = 44.0;
     const right = 12.0;
     final drawable = max(1.0, width - left - right);
     final normalized = ((localX - left) / drawable).clamp(0.0, 1.0);
     final index = (normalized * (widget.series.length - 1)).round();
     if (index != selectedIndex) setState(() => selectedIndex = index);
+  }
+
+  static bool _sameSeries(
+    List<AnalyticsSeriesPoint> left,
+    List<AnalyticsSeriesPoint> right,
+  ) {
+    if (identical(left, right)) return true;
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      final a = left[index];
+      final b = right[index];
+      if (a.start != b.start ||
+          a.end != b.end ||
+          a.label != b.label ||
+          a.expense != b.expense ||
+          a.income != b.income ||
+          a.reimbursed != b.reimbursed ||
+          a.cashReimbursed != b.cashReimbursed) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 
@@ -149,6 +245,7 @@ class _TrendChartPainter extends CustomPainter {
     required this.incomeColor,
     required this.textColor,
     required this.gridColor,
+    required this.revealProgress,
   });
 
   final List<AnalyticsSeriesPoint> series;
@@ -159,6 +256,7 @@ class _TrendChartPainter extends CustomPainter {
   final Color incomeColor;
   final Color textColor;
   final Color gridColor;
+  final double revealProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -182,27 +280,45 @@ class _TrendChartPainter extends CustomPainter {
       return;
     }
 
-    if (showExpense) {
-      _drawSeries(
-        canvas,
-        chart,
-        roundedMaximum,
-        series.map((item) => item.expense).toList(growable: false),
-        expenseColor,
+    _drawXAxis(canvas, chart);
+
+    // Period changes now reveal the new data from left to right. The old
+    // implementation multiplied every Y value by the animation progress,
+    // which made the chart look like an incorrect loading/scale animation.
+    if (revealProgress > 0) {
+      final revealRight = chart.left + chart.width * revealProgress;
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(
+          chart.left - 4,
+          chart.top - 6,
+          revealRight + 4,
+          chart.bottom + 6,
+        ),
       );
-    }
-    if (showIncome) {
-      _drawSeries(
-        canvas,
-        chart,
-        roundedMaximum,
-        series.map((item) => item.income).toList(growable: false),
-        incomeColor,
-      );
+      if (showExpense) {
+        _drawSeries(
+          canvas,
+          chart,
+          roundedMaximum,
+          series.map((item) => item.expense).toList(growable: false),
+          expenseColor,
+        );
+      }
+      if (showIncome) {
+        _drawSeries(
+          canvas,
+          chart,
+          roundedMaximum,
+          series.map((item) => item.income).toList(growable: false),
+          incomeColor,
+        );
+      }
+      canvas.restore();
     }
 
-    _drawXAxis(canvas, chart);
-    if (selectedIndex != null &&
+    if (revealProgress >= .999 &&
+        selectedIndex != null &&
         selectedIndex! >= 0 &&
         selectedIndex! < series.length) {
       _drawSelection(canvas, chart, roundedMaximum, selectedIndex!);
@@ -264,7 +380,8 @@ class _TrendChartPainter extends CustomPainter {
       final x = values.length == 1
           ? chart.center.dx
           : chart.left + chart.width * index / (values.length - 1);
-      final y = chart.bottom - chart.height * values[index] / maximum;
+      final ratio = (values[index] / maximum).clamp(0.0, 1.0).toDouble();
+      final y = chart.bottom - chart.height * ratio;
       points.add(Offset(x, y));
     }
 
@@ -273,16 +390,25 @@ class _TrendChartPainter extends CustomPainter {
       ..lineTo(points.last.dx, chart.bottom)
       ..lineTo(points.first.dx, chart.bottom)
       ..close();
-    final fillPaint = Paint()..color = color.withValues(alpha: .075);
+    final fillPaint = Paint()..color = color.withValues(alpha: .055);
     final linePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-
     canvas.drawPath(fillPath, fillPaint);
     canvas.drawPath(linePath, linePaint);
+
+    final dotFill = Paint()..color = Colors.white;
+    final dotStroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final point in points) {
+      canvas.drawCircle(point, 3.0, dotFill);
+      canvas.drawCircle(point, 3.0, dotStroke);
+    }
   }
 
   void _drawXAxis(Canvas canvas, Rect chart) {
@@ -307,8 +433,8 @@ class _TrendChartPainter extends CustomPainter {
         text: TextSpan(
           text: label,
           style: TextStyle(
-            fontSize: 10,
-            color: textColor.withValues(alpha: .55),
+            fontSize: 11,
+            color: textColor.withValues(alpha: .58),
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -352,7 +478,8 @@ class _TrendChartPainter extends CustomPainter {
         oldDelegate.showExpense != showExpense ||
         oldDelegate.showIncome != showIncome ||
         oldDelegate.textColor != textColor ||
-        oldDelegate.gridColor != gridColor;
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.revealProgress != revealProgress;
   }
 }
 
@@ -360,10 +487,12 @@ class CumulativeCashFlowChart extends StatelessWidget {
   const CumulativeCashFlowChart({
     super.key,
     required this.series,
-    this.height = 200,
+    this.events = const [],
+    this.height = 210,
   });
 
   final List<AnalyticsSeriesPoint> series;
+  final List<CashFlowEventMarker> events;
   final double height;
 
   @override
@@ -380,14 +509,22 @@ class CumulativeCashFlowChart extends StatelessWidget {
         ),
       );
     }
+    final disabled = MediaQuery.disableAnimationsOf(context);
     return SizedBox(
       width: double.infinity,
       height: height,
-      child: RepaintBoundary(
-        child: SizedBox.expand(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: disabled
+            ? Duration.zero
+            : const Duration(milliseconds: 720),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => RepaintBoundary(
           child: CustomPaint(
             painter: _CumulativePainter(
               series: series,
+              events: events,
+              progress: progress,
               positiveColor: AnalyticsPalette.positive,
               negativeColor: AnalyticsPalette.expense,
               gridColor: Theme.of(context).colorScheme.outlineVariant,
@@ -403,6 +540,8 @@ class CumulativeCashFlowChart extends StatelessWidget {
 class _CumulativePainter extends CustomPainter {
   const _CumulativePainter({
     required this.series,
+    required this.events,
+    required this.progress,
     required this.positiveColor,
     required this.negativeColor,
     required this.gridColor,
@@ -410,6 +549,8 @@ class _CumulativePainter extends CustomPainter {
   });
 
   final List<AnalyticsSeriesPoint> series;
+  final List<CashFlowEventMarker> events;
+  final double progress;
   final Color positiveColor;
   final Color negativeColor;
   final Color gridColor;
@@ -417,12 +558,11 @@ class _CumulativePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 44.0;
-    const right = 12.0;
-    const top = 16.0;
-    const bottom = 26.0;
-    final chart =
-        Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
+    const left = 42.0;
+    const right = 10.0;
+    const top = 28.0;
+    const bottom = 27.0;
+    final chart = Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
     if (chart.width <= 0 || chart.height <= 0) return;
 
     var running = 0;
@@ -434,22 +574,40 @@ class _CumulativePainter extends CustomPainter {
     if (values.isEmpty) values.add(0);
     final minimum = min(0, values.reduce(min));
     final maximum = max(0, values.reduce(max));
-    final span = max(1, maximum - minimum);
-    final zeroY = chart.bottom - chart.height * (0 - minimum) / span;
+    final paddedMinimum = minimum == maximum
+        ? minimum - 1
+        : (minimum - (maximum - minimum) * .08).floor();
+    final paddedMaximum = minimum == maximum
+        ? maximum + 1
+        : (maximum + (maximum - minimum) * .08).ceil();
+    final span = max(1, paddedMaximum - paddedMinimum);
+    final zeroY = chart.bottom - chart.height * (0 - paddedMinimum) / span;
 
     final gridPaint = Paint()
-      ..color = gridColor.withValues(alpha: .55)
+      ..color = gridColor.withValues(alpha: .58)
       ..strokeWidth = 1;
     for (var index = 0; index <= 4; index++) {
-      final y = chart.top + chart.height * index / 4;
+      final ratio = index / 4;
+      final y = chart.bottom - chart.height * ratio;
       canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
+      final amount = (paddedMinimum + span * ratio).round();
+      _paintText(
+        canvas,
+        amount == 0 ? '0.0' : _compactMoney(amount),
+        Offset(0, y - 7),
+        TextStyle(
+          fontSize: 10.5,
+          color: textColor.withValues(alpha: .50),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
     }
     canvas.drawLine(
       Offset(chart.left, zeroY),
       Offset(chart.right, zeroY),
       Paint()
-        ..color = textColor.withValues(alpha: .32)
-        ..strokeWidth = 1.2,
+        ..color = textColor.withValues(alpha: .34)
+        ..strokeWidth = 1.15,
     );
 
     final points = <Offset>[];
@@ -457,51 +615,162 @@ class _CumulativePainter extends CustomPainter {
       final x = values.length == 1
           ? chart.center.dx
           : chart.left + chart.width * index / (values.length - 1);
-      final y = chart.bottom - chart.height * (values[index] - minimum) / span;
+      final targetY = chart.bottom -
+          chart.height * (values[index] - paddedMinimum) / span;
+      final y = zeroY + (targetY - zeroY) * progress;
       points.add(Offset(x, y));
     }
 
     final path = _smoothPath(points);
-    final color = running >= 0 ? positiveColor : negativeColor;
     final area = Path.from(path)
       ..lineTo(points.last.dx, zeroY)
       ..lineTo(points.first.dx, zeroY)
       ..close();
-    canvas.drawPath(
-      area,
-      Paint()..color = color.withValues(alpha: .08),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.8
-        ..strokeCap = StrokeCap.round,
-    );
-    if (points.length == 1) {
+
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(chart.left, chart.top, chart.right, zeroY))
+      ..drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              positiveColor.withValues(alpha: .22),
+              positiveColor.withValues(alpha: .025),
+            ],
+          ).createShader(chart),
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..color = positiveColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore()
+      ..save()
+      ..clipRect(Rect.fromLTRB(chart.left, zeroY, chart.right, chart.bottom))
+      ..drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              negativeColor.withValues(alpha: .025),
+              negativeColor.withValues(alpha: .22),
+            ],
+          ).createShader(chart),
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..color = negativeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
+
+    if (points.isNotEmpty) {
+      final lastColor = values.last >= 0 ? positiveColor : negativeColor;
       canvas.drawCircle(
-          points.first, 5.5, Paint()..color = color.withValues(alpha: .2));
-      canvas.drawCircle(points.first, 3.0, Paint()..color = color);
+        points.last,
+        5.5,
+        Paint()..color = lastColor.withValues(alpha: .15),
+      );
+      canvas.drawCircle(points.last, 2.8, Paint()..color = lastColor);
     }
 
-    _paintText(
-      canvas,
-      _compactMoney(maximum),
-      const Offset(0, 8),
-      TextStyle(fontSize: 10, color: textColor.withValues(alpha: .55)),
-    );
-    _paintText(
-      canvas,
-      _compactMoney(minimum),
-      Offset(0, chart.bottom - 8),
-      TextStyle(fontSize: 10, color: textColor.withValues(alpha: .55)),
-    );
+    _drawEvents(canvas, chart);
+    _drawXAxis(canvas, chart);
+  }
+
+  void _drawEvents(Canvas canvas, Rect chart) {
+    if (events.isEmpty || series.isEmpty) return;
+    final start = series.first.start;
+    final end = series.last.end;
+    final totalMillis = max(1, end.difference(start).inMilliseconds);
+    final visible = events.take(3).toList(growable: false);
+    for (var index = 0; index < visible.length; index++) {
+      final event = visible[index];
+      final ratio = event.date.difference(start).inMilliseconds / totalMillis;
+      final x = chart.left + chart.width * ratio.clamp(0.0, 1.0).toDouble();
+      final color = event.amount >= 0 ? positiveColor : negativeColor;
+      final dashPaint = Paint()
+        ..color = color.withValues(alpha: .52)
+        ..strokeWidth = 1.1;
+      for (var y = chart.top + 8; y < chart.bottom; y += 6) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x, min(chart.bottom, y + 3)),
+          dashPaint,
+        );
+      }
+      final label = TextPainter(
+        text: TextSpan(
+          text: event.label,
+          style: TextStyle(
+            color: textColor.withValues(alpha: .66),
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: 54);
+      label.paint(
+        canvas,
+        Offset(
+          (x - label.width / 2)
+              .clamp(chart.left, chart.right - label.width),
+          4 + (index.isOdd ? 10 : 0),
+        ),
+      );
+    }
+  }
+
+  void _drawXAxis(Canvas canvas, Rect chart) {
+    final labelCount = min(6, series.length);
+    for (var labelIndex = 0; labelIndex < labelCount; labelIndex++) {
+      final index = labelCount == 1
+          ? 0
+          : (labelIndex * (series.length - 1) / (labelCount - 1)).round();
+      final x = series.length == 1
+          ? chart.center.dx
+          : chart.left + chart.width * index / (series.length - 1);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: series[index].label,
+          style: TextStyle(
+            fontSize: 10.5,
+            color: textColor.withValues(alpha: .52),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 46);
+      painter.paint(
+        canvas,
+        Offset(
+          (x - painter.width / 2)
+              .clamp(chart.left, chart.right - painter.width),
+          chart.bottom + 7,
+        ),
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _CumulativePainter oldDelegate) {
     return oldDelegate.series != series ||
+        oldDelegate.events != events ||
+        oldDelegate.progress != progress ||
         oldDelegate.gridColor != gridColor ||
         oldDelegate.textColor != textColor;
   }
@@ -511,7 +780,7 @@ class DonutBreakdownChart extends StatefulWidget {
   const DonutBreakdownChart({
     super.key,
     required this.items,
-    this.height = 220,
+    this.height = 236,
     this.onSelectionChanged,
   });
 
@@ -528,57 +797,124 @@ class _DonutBreakdownChartState extends State<DonutBreakdownChart> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final total = widget.items.fold<int>(0, (sum, item) => sum + item.amount);
-    final selected =
-        selectedIndex == null || selectedIndex! >= widget.items.length
-            ? null
-            : widget.items[selectedIndex!];
+    final visible = widget.items.take(5).toList(growable: false);
+    final selected = selectedIndex == null || selectedIndex! >= widget.items.length
+        ? null
+        : widget.items[selectedIndex!];
+    final disabled = MediaQuery.disableAnimationsOf(context);
+
+    if (widget.items.isEmpty || total <= 0) {
+      return SizedBox(
+        height: widget.height,
+        child: Center(
+          child: Text(
+            '当前周期暂无分类支出',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
       height: widget.height,
       child: LayoutBuilder(
-        builder: (context, constraints) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
-            final index = _hitTest(
-              details.localPosition,
-              Size(constraints.maxWidth, widget.height),
-            );
-            setState(() => selectedIndex = index);
-            widget.onSelectionChanged?.call(index);
-          },
-          child: CustomPaint(
-            painter: _DonutPainter(
-              items: widget.items,
-              selectedIndex: selectedIndex,
-              total: total,
-              centerTitle: selected?.name ?? '总支出',
-              centerValue: moneyText(selected?.amount ?? total),
-              textColor: Theme.of(context).colorScheme.onSurface,
-              trackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-            ),
-          ),
-        ),
+        builder: (context, constraints) {
+          final chartWidth = min(246.0, constraints.maxWidth * .64);
+          return Row(
+            children: [
+              SizedBox(
+                width: chartWidth,
+                height: widget.height,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) {
+                    final index = _hitTest(
+                      details.localPosition,
+                      Size(chartWidth, widget.height),
+                    );
+                    setState(() => selectedIndex = index);
+                    widget.onSelectionChanged?.call(index);
+                  },
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: disabled
+                        ? Duration.zero
+                        : const Duration(milliseconds: 520),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, progress, _) => CustomPaint(
+                      painter: _CompactDonutPainter(
+                        items: widget.items,
+                        total: total,
+                        selectedIndex: selectedIndex,
+                        progress: progress,
+                        centerTitle: selected?.name ?? '净支出',
+                        centerValue: moneyText(selected?.amount ?? total),
+                        textColor: scheme.onSurface,
+                        trackColor: scheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var index = 0; index < visible.length; index++)
+                      _CompactDonutLegendRow(
+                        item: visible[index],
+                        color: analyticsCategoryColor(visible[index], index),
+                        selected: selectedIndex == null || selectedIndex == index,
+                        onTap: () {
+                          final next = selectedIndex == index ? null : index;
+                          setState(() => selectedIndex = next);
+                          widget.onSelectionChanged?.call(next);
+                        },
+                      ),
+                    if (widget.items.length > visible.length)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '另有 ${widget.items.length - visible.length} 个分类',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 10.5,
+                                ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   int? _hitTest(Offset position, Size size) {
-    if (widget.items.isEmpty) return null;
     final center = Offset(size.width / 2, size.height / 2);
+    final radius = min(size.width, size.height) * .405;
+    final stroke = radius * .27;
     final delta = position - center;
-    final distance = delta.distance;
-    final outer = min(size.width, size.height) * .38;
-    final inner = outer * .58;
-    if (distance < inner || distance > outer + 12) return null;
-
+    if (delta.distance < radius - stroke / 2 - 7 ||
+        delta.distance > radius + stroke / 2 + 7) {
+      return null;
+    }
     var angle = atan2(delta.dy, delta.dx) + pi / 2;
     if (angle < 0) angle += pi * 2;
     final total = widget.items.fold<int>(0, (sum, item) => sum + item.amount);
-    if (total <= 0) return null;
     var cursor = 0.0;
     for (var index = 0; index < widget.items.length; index++) {
-      final sweep = widget.items[index].amount / total * pi * 2;
+      final sweep = widget.items[index].amount / max(1, total) * pi * 2;
       if (angle >= cursor && angle <= cursor + sweep) return index;
       cursor += sweep;
     }
@@ -586,11 +922,99 @@ class _DonutBreakdownChartState extends State<DonutBreakdownChart> {
   }
 }
 
-class _DonutPainter extends CustomPainter {
-  const _DonutPainter({
+class _CompactDonutLegendRow extends StatelessWidget {
+  const _CompactDonutLegendRow({
+    required this.item,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CategoryAnalytics item;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedOpacity(
+      opacity: selected ? 1 : .35,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 2),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 25,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.8,
+                              height: 1,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${(item.share * 100).toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            fontSize: 11.8,
+                            height: 1,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      moneyText(item.amount),
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11.2,
+                        height: 1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactDonutPainter extends CustomPainter {
+  const _CompactDonutPainter({
     required this.items,
-    required this.selectedIndex,
     required this.total,
+    required this.selectedIndex,
+    required this.progress,
     required this.centerTitle,
     required this.centerValue,
     required this.textColor,
@@ -598,8 +1022,9 @@ class _DonutPainter extends CustomPainter {
   });
 
   final List<CategoryAnalytics> items;
-  final int? selectedIndex;
   final int total;
+  final int? selectedIndex;
+  final double progress;
   final String centerTitle;
   final String centerValue;
   final Color textColor;
@@ -608,10 +1033,9 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = min(size.width, size.height) * .34;
+    final radius = min(size.width, size.height) * .37;
+    final stroke = radius * .30;
     final rect = Rect.fromCircle(center: center, radius: radius);
-    final baseWidth = radius * .33;
-
     canvas.drawArc(
       rect,
       0,
@@ -620,84 +1044,433 @@ class _DonutPainter extends CustomPainter {
       Paint()
         ..color = trackColor.withValues(alpha: .72)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = baseWidth
-        ..strokeCap = StrokeCap.round,
+        ..strokeWidth = stroke,
     );
 
-    if (total > 0) {
-      var start = -pi / 2;
-      for (var index = 0; index < items.length; index++) {
-        final item = items[index];
-        final rawSweep = item.amount / total * pi * 2;
-        final gap = min(.035, rawSweep * .12);
-        final selected = selectedIndex == index;
+    var start = -pi / 2;
+    for (var index = 0; index < items.length; index++) {
+      final sweep = items[index].amount / max(1, total) * pi * 2;
+      final animated = sweep * progress;
+      final selected = selectedIndex == null || selectedIndex == index;
+      if (animated > .015) {
         canvas.drawArc(
           rect,
-          start + gap / 2,
-          max(0, rawSweep - gap),
+          start + .012,
+          max(0.0, animated - .024),
           false,
           Paint()
-            ..color = AnalyticsPalette
-                .categories[index % AnalyticsPalette.categories.length]
-                .withValues(alpha: selectedIndex == null || selected ? 1 : .35)
+            ..color = analyticsCategoryColor(items[index], index)
+                .withValues(alpha: selected ? .98 : .24)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = selected ? baseWidth + 8 : baseWidth
-            ..strokeCap = StrokeCap.round,
+            ..strokeWidth = selectedIndex == index ? stroke + 3 : stroke
+            ..strokeCap = StrokeCap.butt,
         );
-        start += rawSweep;
       }
+      start += sweep;
     }
 
-    final titlePainter = TextPainter(
+    final title = TextPainter(
       text: TextSpan(
         text: centerTitle,
         style: TextStyle(
-          fontSize: 12,
-          color: textColor.withValues(alpha: .62),
+          color: textColor.withValues(alpha: .58),
+          fontSize: 10.2,
           fontWeight: FontWeight.w600,
         ),
       ),
-      textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: radius * 1.2);
-    final valuePainter = TextPainter(
-      text: TextSpan(
-        text: centerValue,
-        style: TextStyle(
-          fontSize: 18,
-          color: textColor,
-          fontWeight: FontWeight.w900,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    )..layout(maxWidth: radius * 1.34);
+    var amountFontSize = centerValue.length >= 12
+        ? 14.2
+        : centerValue.length >= 10
+            ? 16.0
+            : centerValue.length >= 8
+                ? 18.2
+                : 20.0;
+    late TextPainter amount;
+    final amountMaxWidth = radius * 1.72;
+    do {
+      amount = TextPainter(
+        text: TextSpan(
+          text: centerValue,
+          style: TextStyle(
+            color: textColor,
+            fontSize: amountFontSize,
+            height: 1,
+            fontWeight: FontWeight.w900,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: radius * 1.45);
-
-    titlePainter.paint(
-      canvas,
-      Offset(center.dx - titlePainter.width / 2, center.dy - 24),
-    );
-    valuePainter.paint(
-      canvas,
-      Offset(center.dx - valuePainter.width / 2, center.dy - 2),
-    );
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+      )..layout();
+      if (amount.width <= amountMaxWidth || amountFontSize <= 11.6) break;
+      amountFontSize -= .5;
+    } while (true);
+    title.paint(canvas, Offset(center.dx - title.width / 2, center.dy - 18));
+    amount.paint(canvas, Offset(center.dx - amount.width / 2, center.dy + 2));
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) {
+  bool shouldRepaint(covariant _CompactDonutPainter oldDelegate) {
     return oldDelegate.items != items ||
+        oldDelegate.total != total ||
         oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.progress != progress ||
         oldDelegate.textColor != textColor ||
         oldDelegate.trackColor != trackColor;
   }
 }
 
-class SpendingHeatmap extends StatelessWidget {
+class SpendingCalendarHeatmap extends StatefulWidget {
+  const SpendingCalendarHeatmap({
+    super.key,
+    required this.days,
+    required this.firstDay,
+    required this.lastDay,
+    required this.initialFocusedDay,
+  });
+
+  final List<HeatmapDay> days;
+  final DateTime firstDay;
+  final DateTime lastDay;
+  final DateTime initialFocusedDay;
+
+  @override
+  State<SpendingCalendarHeatmap> createState() =>
+      _SpendingCalendarHeatmapState();
+}
+
+class _SpendingCalendarHeatmapState
+    extends State<SpendingCalendarHeatmap> {
+  late DateTime focusedDay;
+  DateTime? selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    focusedDay = _clampDay(widget.initialFocusedDay);
+    selectedDay = focusedDay;
+  }
+
+  @override
+  void didUpdateWidget(covariant SpendingCalendarHeatmap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.firstDay != widget.firstDay ||
+        oldWidget.lastDay != widget.lastDay ||
+        oldWidget.initialFocusedDay != widget.initialFocusedDay) {
+      focusedDay = _clampDay(widget.initialFocusedDay);
+      selectedDay = focusedDay;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final normalized = <DateTime, HeatmapDay>{
+      for (final item in widget.days)
+        DateTime(item.date.year, item.date.month, item.date.day): item,
+    };
+    final maximum = max(
+      1,
+      widget.days.fold<int>(0, (value, day) => max(value, day.expense)),
+    );
+    final selected = selectedDay == null
+        ? null
+        : normalized[DateTime(
+            selectedDay!.year,
+            selectedDay!.month,
+            selectedDay!.day,
+          )];
+
+    Widget dayCell(DateTime day, {required bool selectedCell}) {
+      final normalizedDay = DateTime(day.year, day.month, day.day);
+      final inside = !normalizedDay.isBefore(_dateOnly(widget.firstDay)) &&
+          !normalizedDay.isAfter(_dateOnly(widget.lastDay));
+      if (!inside) return const SizedBox.shrink();
+      final item = normalized[normalizedDay];
+      final ratio = item == null ? 0.0 : item.expense / maximum;
+      final baseColor = ratio <= 0
+          ? scheme.surfaceContainerHigh
+          : Color.lerp(
+                scheme.primary.withValues(alpha: .16),
+                scheme.primary,
+                (.20 + sqrt(ratio.clamp(0.0, 1.0)) * .80)
+                    .clamp(0.0, 1.0),
+              ) ??
+              scheme.primary;
+      final foreground = ratio > .48 ? scheme.onPrimary : scheme.onSurface;
+      return AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        margin: const EdgeInsets.all(3.5),
+        decoration: BoxDecoration(
+          color: baseColor,
+          borderRadius: BorderRadius.circular(10),
+          border: selectedCell
+              ? Border.all(color: scheme.primary, width: 2)
+              : Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: .24),
+                  width: .7,
+                ),
+          boxShadow: selectedCell
+              ? [
+                  BoxShadow(
+                    color: scheme.primary.withValues(alpha: .12),
+                    blurRadius: 7,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Stack(
+          children: [
+            Center(
+              child: Text(
+                '${day.day}',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: foreground,
+                  fontWeight: item != null && item.expense > 0
+                      ? FontWeight.w900
+                      : FontWeight.w700,
+                ),
+              ),
+            ),
+            if (item != null && item.income > 0)
+              Positioned(
+                left: 5,
+                bottom: 4,
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: AnalyticsPalette.income,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            if (item != null && item.expense > 0)
+              Positioned(
+                right: 5,
+                bottom: 4,
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: ratio > .48
+                        ? scheme.onPrimary
+                        : AnalyticsPalette.expense,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _HeatLegendDot(
+              label: '支出',
+              color: AnalyticsPalette.expense,
+            ),
+            const SizedBox(width: 12),
+            _HeatLegendDot(
+              label: '收入',
+              color: AnalyticsPalette.income,
+            ),
+            const Spacer(),
+            Text(
+              '颜色越深，支出越高',
+              style: textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        TableCalendar<void>(
+          locale: 'zh_CN',
+          firstDay: _dateOnly(widget.firstDay),
+          lastDay: _dateOnly(widget.lastDay),
+          focusedDay: focusedDay,
+          selectedDayPredicate: (day) => isSameDay(day, selectedDay),
+          availableGestures: AvailableGestures.horizontalSwipe,
+          availableCalendarFormats: const {
+            CalendarFormat.month: '月',
+          },
+          calendarFormat: CalendarFormat.month,
+          rowHeight: 48,
+          daysOfWeekHeight: 30,
+          headerStyle: HeaderStyle(
+            titleCentered: true,
+            formatButtonVisible: false,
+            leftChevronIcon: Icon(
+              QingheIcons.chevron_left,
+              color: scheme.onSurface,
+            ),
+            rightChevronIcon: Icon(
+              QingheIcons.chevron_right,
+              color: scheme.onSurface,
+            ),
+            titleTextStyle: textTheme.titleMedium!.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          daysOfWeekStyle: DaysOfWeekStyle(
+            weekdayStyle: textTheme.labelMedium!.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+            weekendStyle: textTheme.labelMedium!.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          calendarStyle: const CalendarStyle(
+            outsideDaysVisible: true,
+            defaultDecoration: BoxDecoration(),
+            weekendDecoration: BoxDecoration(),
+            selectedDecoration: BoxDecoration(),
+            todayDecoration: BoxDecoration(),
+            outsideDecoration: BoxDecoration(),
+          ),
+          calendarBuilders: CalendarBuilders<void>(
+            defaultBuilder: (context, day, focused) =>
+                dayCell(day, selectedCell: isSameDay(day, selectedDay)),
+            todayBuilder: (context, day, focused) =>
+                dayCell(day, selectedCell: isSameDay(day, selectedDay)),
+            selectedBuilder: (context, day, focused) =>
+                dayCell(day, selectedCell: true),
+            outsideBuilder: (context, day, focused) =>
+                dayCell(day, selectedCell: isSameDay(day, selectedDay)),
+          ),
+          onDaySelected: (selected, focused) {
+            setState(() {
+              selectedDay = selected;
+              focusedDay = focused;
+            });
+          },
+          onPageChanged: (focused) => focusedDay = focused,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .10),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  QingheIcons.calendar,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      selectedDay == null
+                          ? '选择日期查看明细'
+                          : '${selectedDay!.month}月${selectedDay!.day}日',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      selected == null
+                          ? '当天暂无收支记录'
+                          : '${selected.count} 笔流水 · 收入 ${moneyText(selected.income)}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                moneyText(selected?.expense ?? 0),
+                style: textTheme.titleLarge?.copyWith(
+                  color: AnalyticsPalette.expense,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  DateTime _clampDay(DateTime value) {
+    final day = _dateOnly(value);
+    if (day.isBefore(_dateOnly(widget.firstDay))) {
+      return _dateOnly(widget.firstDay);
+    }
+    if (day.isAfter(_dateOnly(widget.lastDay))) {
+      return _dateOnly(widget.lastDay);
+    }
+    return day;
+  }
+
+  static DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+}
+
+class _HeatLegendDot extends StatelessWidget {
+  const _HeatLegendDot({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class SpendingHeatmap extends StatefulWidget {
   const SpendingHeatmap({
     super.key,
     required this.days,
@@ -708,10 +1481,46 @@ class SpendingHeatmap extends StatelessWidget {
   final double cellSize;
 
   @override
+  State<SpendingHeatmap> createState() => _SpendingHeatmapState();
+}
+
+class _SpendingHeatmapState extends State<SpendingHeatmap> {
+  late int _monthIndex;
+
+  List<DateTime> get _months {
+    final result = <DateTime>[];
+    for (final day in widget.days) {
+      final month = DateTime(day.date.year, day.date.month);
+      if (result.isEmpty || result.last != month) result.add(month);
+    }
+    return result;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _monthIndex = max(0, _months.length - 1);
+  }
+
+  @override
+  void didUpdateWidget(covariant SpendingHeatmap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.days != widget.days) {
+      _monthIndex = max(0, _months.length - 1);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (days.isEmpty) {
+    if (widget.days.isEmpty) {
       return const SizedBox(height: 90, child: Center(child: Text('暂无日历数据')));
     }
+    final months = _months;
+    final month = months[_monthIndex.clamp(0, months.length - 1)];
+    final days = widget.days
+        .where((day) =>
+            day.date.year == month.year && day.date.month == month.month)
+        .toList(growable: false);
 
     final byDate = <DateTime, HeatmapDay>{
       for (final item in days)
@@ -723,8 +1532,11 @@ class SpendingHeatmap extends StatelessWidget {
         DateTime(days.last.date.year, days.last.date.month, days.last.date.day);
     final gridStart = first.subtract(Duration(days: first.weekday - 1));
     final gridEnd = last.add(Duration(days: 7 - last.weekday));
-    final weekCount = gridEnd.difference(gridStart).inDays ~/ 7 + 1;
+    final gridDays = gridEnd.difference(gridStart).inDays + 1;
     final maximum = max(1, days.map((item) => item.expense).fold<int>(0, max));
+    final peak = days
+        .reduce((left, right) => left.expense >= right.expense ? left : right);
+    final noSpendDays = days.where((item) => item.expense == 0).length;
     final scheme = Theme.of(context).colorScheme;
 
     return Column(
@@ -736,8 +1548,8 @@ class SpendingHeatmap extends StatelessWidget {
             const SizedBox(width: 6),
             for (var level = 0; level < 5; level++) ...[
               Container(
-                width: cellSize,
-                height: cellSize,
+                width: widget.cellSize,
+                height: widget.cellSize,
                 decoration: BoxDecoration(
                   color: _heatColor(scheme.primary, level / 4,
                       scheme.surfaceContainerHighest),
@@ -748,63 +1560,143 @@ class SpendingHeatmap extends StatelessWidget {
             ],
             Text('多', style: Theme.of(context).textTheme.labelSmall),
             const Spacer(),
-            Text('横向滑动查看更多', style: Theme.of(context).textTheme.labelSmall),
+            Text('${month.year}年${month.month}月',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w800)),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: '上个月',
+              onPressed:
+                  _monthIndex > 0 ? () => setState(() => _monthIndex--) : null,
+              icon: const Icon(Icons.chevron_left_rounded, size: 18),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: '下个月',
+              onPressed: _monthIndex < months.length - 1
+                  ? () => setState(() => _monthIndex++)
+                  : null,
+              icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            ),
           ],
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: cellSize * 7 + 6 * 6,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: List.generate(weekCount, (weekIndex) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: Column(
-                    children: List.generate(7, (weekdayIndex) {
-                      final date = gridStart.add(
-                        Duration(days: weekIndex * 7 + weekdayIndex),
-                      );
-                      final item = byDate[date];
-                      final inside =
-                          !date.isBefore(first) && !date.isAfter(last);
-                      final ratio = item == null ? 0.0 : item.expense / maximum;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Tooltip(
+        const SizedBox(height: 8),
+        GestureDetector(
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity < -120 && _monthIndex < months.length - 1) {
+              setState(() => _monthIndex++);
+            } else if (velocity > 120 && _monthIndex > 0) {
+              setState(() => _monthIndex--);
+            }
+          },
+          child: Row(
+            key: ValueKey('${month.year}-${month.month}'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      children: const ['一', '二', '三', '四', '五', '六', '日']
+                          .map((label) => Expanded(
+                                child: Center(
+                                  child: Text(label,
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700)),
+                                ),
+                              ))
+                          .toList(growable: false),
+                    ),
+                    const SizedBox(height: 5),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        mainAxisSpacing: 4,
+                        crossAxisSpacing: 4,
+                      ),
+                      itemCount: gridDays,
+                      itemBuilder: (context, index) {
+                        final date = gridStart.add(Duration(days: index));
+                        final item = byDate[date];
+                        final inside =
+                            !date.isBefore(first) && !date.isAfter(last);
+                        final ratio =
+                            item == null ? 0.0 : item.expense / maximum;
+                        return Tooltip(
                           message: inside
                               ? '${date.month}月${date.day}日\n支出 ${moneyText(item?.expense ?? 0)}\n${item?.count ?? 0} 笔流水'
                               : '',
-                          child: Container(
-                            width: cellSize,
-                            height: cellSize,
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: inside
-                                  ? _heatColor(
-                                      scheme.primary,
-                                      ratio,
-                                      scheme.surfaceContainerHighest,
-                                    )
+                                  ? _heatColor(scheme.primary, ratio,
+                                      scheme.surfaceContainerHighest)
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                              border: inside && item != null && item.income > 0
-                                  ? Border.all(
-                                      color: AnalyticsPalette.income
-                                          .withValues(alpha: .8),
-                                      width: 1,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Center(
+                              child: inside
+                                  ? Text(
+                                      '${date.day}',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: ratio > .62
+                                            ? scheme.onPrimary
+                                            : scheme.onSurface,
+                                      ),
                                     )
                                   : null,
                             ),
                           ),
-                        ),
-                      );
-                    }),
-                  ),
-                );
-              }),
-            ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                width: 82,
+                padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('峰值日',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    const SizedBox(height: 6),
+                    Text('${peak.date.month}月${peak.date.day}日',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(
+                      moneyText(peak.expense),
+                      style: const TextStyle(
+                        color: AnalyticsPalette.expense,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text('$noSpendDays个',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('无支出日', style: Theme.of(context).textTheme.labelSmall),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -826,143 +1718,212 @@ class CashFlowBridgeChart extends StatelessWidget {
     required this.income,
     required this.expense,
     required this.reimbursed,
+    this.height = 190,
   });
 
   final int income;
   final int expense;
   final int reimbursed;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final net = income + reimbursed - expense;
-    final maximum = max(1, max(income + reimbursed, expense));
-    return Column(
-      children: [
-        _FlowBar(
-          label: '收入',
-          amount: income,
-          ratio: income / maximum,
-          color: AnalyticsPalette.income,
-          icon: QingheIcons.south_west_rounded,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 620),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => CustomPaint(
+          painter: _CashFlowWaterfallPainter(
+            income: income,
+            expense: expense,
+            reimbursed: reimbursed,
+            progress: progress,
+            textColor: Theme.of(context).colorScheme.onSurface,
+            gridColor: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
-        const SizedBox(height: 12),
-        _FlowBar(
-          label: '报销回流',
-          amount: reimbursed,
-          ratio: reimbursed / maximum,
-          color: AnalyticsPalette.reimbursement,
-          icon: QingheIcons.replay_rounded,
-        ),
-        const SizedBox(height: 12),
-        _FlowBar(
-          label: '支出',
-          amount: expense,
-          ratio: expense / maximum,
-          color: AnalyticsPalette.expense,
-          icon: QingheIcons.north_east_rounded,
-        ),
-        const SizedBox(height: 14),
-        Divider(color: Theme.of(context).colorScheme.outlineVariant),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: (net >= 0
-                      ? AnalyticsPalette.positive
-                      : AnalyticsPalette.expense)
-                  .withValues(alpha: .14),
-              child: Icon(
-                net >= 0
-                    ? QingheIcons.trending_up_rounded
-                    : QingheIcons.trending_down_rounded,
-                size: 20,
-                color: net >= 0
-                    ? AnalyticsPalette.positive
-                    : AnalyticsPalette.expense,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child:
-                  Text('净现金流', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-            Text(
-              moneyText(net),
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-                color: net >= 0
-                    ? AnalyticsPalette.positive
-                    : AnalyticsPalette.expense,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _FlowBar extends StatelessWidget {
-  const _FlowBar({
-    required this.label,
-    required this.amount,
-    required this.ratio,
-    required this.color,
-    required this.icon,
+class _CashFlowWaterfallPainter extends CustomPainter {
+  const _CashFlowWaterfallPainter({
+    required this.income,
+    required this.expense,
+    required this.reimbursed,
+    required this.progress,
+    required this.textColor,
+    required this.gridColor,
   });
 
-  final String label;
-  final int amount;
-  final double ratio;
-  final Color color;
-  final IconData icon;
+  final int income;
+  final int expense;
+  final int reimbursed;
+  final double progress;
+  final Color textColor;
+  final Color gridColor;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label)),
-            Text(
-              moneyText(amount),
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: SizedBox(
-            height: 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest
-                      .withValues(alpha: .75),
-                ),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: ratio.clamp(0.0, 1.0).toDouble(),
-                  child: ColoredBox(color: color),
-                ),
-              ],
-            ),
+  void paint(Canvas canvas, Size size) {
+    final net = income + reimbursed - expense;
+    final afterExpense = income - expense;
+    final levels = <double>[0, income.toDouble(), afterExpense.toDouble(), net.toDouble()];
+    final rawMin = levels.reduce(min);
+    final rawMax = levels.reduce(max);
+    final span = max(1.0, rawMax - rawMin);
+    final paddingValue = span * .18;
+    final minimum = min(0.0, rawMin - paddingValue);
+    final maximum = max(0.0, rawMax + paddingValue);
+
+    final chart = Rect.fromLTRB(44, 14, size.width - 10, size.height - 38);
+    double yFor(double value) =>
+        chart.bottom - (value - minimum) / max(1.0, maximum - minimum) * chart.height;
+
+    final zeroY = yFor(0);
+    final gridPaint = Paint()
+      ..color = gridColor.withValues(alpha: .55)
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset(chart.left, zeroY), Offset(chart.right, zeroY), gridPaint);
+    for (final fraction in <double>[.25, .5, .75]) {
+      final y = chart.top + chart.height * fraction;
+      canvas.drawLine(
+        Offset(chart.left, y),
+        Offset(chart.right, y),
+        Paint()
+          ..color = gridColor.withValues(alpha: .22)
+          ..strokeWidth = 1,
+      );
+    }
+
+    final labels = <String>['普通收入', '原始支出', '报销扣回', '净现金流'];
+    final colors = <Color>[
+      AnalyticsPalette.positive,
+      AnalyticsPalette.expense,
+      AnalyticsPalette.income,
+      net >= 0 ? AnalyticsPalette.positive : AnalyticsPalette.expense,
+    ];
+    final starts = <double>[0, income.toDouble(), afterExpense.toDouble(), 0];
+    final ends = <double>[income.toDouble(), afterExpense.toDouble(), net.toDouble(), net.toDouble()];
+    final values = <int>[income, -expense, reimbursed, net];
+    final step = chart.width / 4;
+    final barWidth = min(42.0, max(24.0, step * .52));
+
+    for (var index = 0; index < 4; index++) {
+      final x = chart.left + step * index + step / 2;
+      final startValue = starts[index];
+      final endValue = startValue + (ends[index] - startValue) * progress;
+      final top = min(yFor(startValue), yFor(endValue));
+      final bottom = max(yFor(startValue), yFor(endValue));
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTRB(x - barWidth / 2, top, x + barWidth / 2, max(top + 2, bottom)),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colors[index].withValues(alpha: .82),
+              colors[index],
+            ],
+          ).createShader(rect.outerRect),
+      );
+
+      if (index < 3) {
+        final connectorY = yFor(ends[index]);
+        final nextX = chart.left + step * (index + 1) + step / 2;
+        canvas.drawLine(
+          Offset(x + barWidth / 2, connectorY),
+          Offset(nextX - barWidth / 2, connectorY),
+          Paint()
+            ..color = textColor.withValues(alpha: .26)
+            ..strokeWidth = 1
+            ..style = PaintingStyle.stroke,
+        );
+      }
+
+      final amountPainter = TextPainter(
+        text: TextSpan(
+          text: '${values[index] >= 0 ? '+' : '-'}${moneyText(values[index].abs())}',
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1,
+            color: colors[index],
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-      ],
-    );
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: step - 4);
+      final amountY = values[index] >= 0 ? top - 14 : bottom + 3;
+      amountPainter.paint(
+        canvas,
+        Offset(
+          x - amountPainter.width / 2,
+          amountY.clamp(chart.top - 2, chart.bottom - 8).toDouble(),
+        ),
+      );
+
+      final labelPainter = TextPainter(
+        text: TextSpan(
+          text: labels[index],
+          style: TextStyle(
+            fontSize: 10,
+            color: textColor.withValues(alpha: .66),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: step - 3);
+      labelPainter.paint(
+        canvas,
+        Offset(x - labelPainter.width / 2, chart.bottom + 11),
+      );
+    }
+
+    _axisLabel(canvas, moneyText(maximum.round()), Offset(0, chart.top - 3));
+    _axisLabel(canvas, '0', Offset(0, zeroY - 5));
+    if (minimum < 0) {
+      _axisLabel(canvas, '-${moneyText(minimum.abs().round())}', Offset(0, chart.bottom - 6));
+    }
+  }
+
+  void _axisLabel(Canvas canvas, String value, Offset offset) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          fontSize: 10.5,
+          color: textColor.withValues(alpha: .48),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 35);
+    painter.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CashFlowWaterfallPainter oldDelegate) {
+    return oldDelegate.income != income ||
+        oldDelegate.expense != expense ||
+        oldDelegate.reimbursed != reimbursed ||
+        oldDelegate.progress != progress ||
+        oldDelegate.textColor != textColor ||
+        oldDelegate.gridColor != gridColor;
   }
 }
 
@@ -989,7 +1950,7 @@ class AnimatedMoneyFlowChart extends StatefulWidget {
     super.key,
     required this.inflow,
     required this.destinations,
-    this.height = 244,
+    this.height = 210,
   }) : assert(destinations.length == 3);
 
   final int inflow;
@@ -1011,7 +1972,7 @@ class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 2300),
     );
   }
 
@@ -1024,10 +1985,44 @@ class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
     if (disabled) {
       _controller
         ..stop()
-        ..value = .18;
+        ..value = .35;
     } else {
       _controller.repeat();
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedMoneyFlowChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.inflow != widget.inflow ||
+        !_sameDestinations(oldWidget.destinations, widget.destinations)) {
+      _selectedIndex = null;
+      if (_motionDisabled == true) {
+        _controller.value = .35;
+      } else {
+        _controller
+          ..stop()
+          ..forward(from: 0).whenComplete(() {
+            if (mounted && _motionDisabled != true) _controller.repeat();
+          });
+      }
+    }
+  }
+
+  bool _sameDestinations(
+    List<MoneyFlowDestination> left,
+    List<MoneyFlowDestination> right,
+  ) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (left[index].label != right[index].label ||
+          left[index].amount != right[index].amount ||
+          left[index].color != right[index].color ||
+          left[index].reverse != right[index].reverse) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -1039,112 +2034,100 @@ class _AnimatedMoneyFlowChartState extends State<AnimatedMoneyFlowChart>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final visibleDestinations = widget.destinations.take(3).toList();
+    final visible = widget.destinations.take(3).toList(growable: false);
     final denominator = max(1, widget.inflow);
-
-    return Semantics(
-      label: [
-        '本期资金流入${moneyText(widget.inflow)}',
-        for (final item in visibleDestinations)
-          '${item.label}${moneyText(item.amount)}',
-      ].join('，'),
-      child: SizedBox(
-        height: widget.height,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final sourceWidth = (width * .25).clamp(88.0, 100.0).toDouble();
-            final targetWidth = (width * .34).clamp(110.0, 128.0).toDouble();
-            const nodeHeight = 64.0;
-            final sourceTop = (widget.height - nodeHeight) / 2;
-            final targetGap = (widget.height - nodeHeight * 3) / 2;
-            final targetTops = <double>[
-              0,
-              nodeHeight + targetGap,
-              (nodeHeight + targetGap) * 2,
-            ];
-            final sourceAnchor = Offset(sourceWidth - 2, widget.height / 2);
-            final targetLeft = width - targetWidth;
-            final targetAnchors = <Offset>[
-              Offset(targetLeft + 2, targetTops[0] + nodeHeight / 2),
-              Offset(targetLeft + 2, targetTops[1] + nodeHeight / 2),
-              Offset(targetLeft + 2, targetTops[2] + nodeHeight / 2),
-            ];
-
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _MoneyFlowPainter(
-                        animation: _controller,
-                        motionEnabled: !MediaQuery.disableAnimationsOf(context),
-                        source: sourceAnchor,
-                        targets: targetAnchors,
-                        destinations: visibleDestinations,
-                        selectedIndex: _selectedIndex,
-                        primaryColor: scheme.primary,
-                        trackColor: scheme.outlineVariant,
-                      ),
+    return SizedBox(
+      height: widget.height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final sourceWidth = (width * .30).clamp(102.0, 116.0).toDouble();
+          final targetWidth = (width * .45).clamp(150.0, 170.0).toDouble();
+          const nodeHeight = 62.0;
+          final targetGap = max(7.0, (widget.height - nodeHeight * 3) / 2);
+          final targetTops = <double>[
+            0,
+            nodeHeight + targetGap,
+            (nodeHeight + targetGap) * 2,
+          ];
+          final sourceTop = (widget.height - 70) / 2;
+          final sourceAnchor = Offset(sourceWidth - 1, widget.height / 2);
+          final targetLeft = width - targetWidth;
+          final targets = <Offset>[
+            for (final top in targetTops)
+              Offset(targetLeft + 1, top + nodeHeight / 2),
+          ];
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ChargingSplitPainter(
+                      animation: _controller,
+                      motionEnabled: !MediaQuery.disableAnimationsOf(context),
+                      source: sourceAnchor,
+                      targets: targets,
+                      destinations: visible,
+                      selectedIndex: _selectedIndex,
+                      sourceColor: scheme.primary,
                     ),
                   ),
                 ),
+              ),
+              Positioned(
+                left: 0,
+                top: sourceTop,
+                width: sourceWidth,
+                height: 70,
+                child: _ChargingFlowNode(
+                  label: '本期流入',
+                  value: moneyText(widget.inflow),
+                  subtitle: '收入与回流',
+                  icon: QingheIcons.account_balance_wallet_outlined,
+                  color: scheme.primary,
+                  selected: _selectedIndex == null,
+                  source: true,
+                  onTap: () => setState(() => _selectedIndex = null),
+                ),
+              ),
+              for (var index = 0; index < visible.length; index++)
                 Positioned(
-                  left: 0,
-                  top: sourceTop,
-                  width: sourceWidth,
+                  left: targetLeft,
+                  top: targetTops[index],
+                  width: targetWidth,
                   height: nodeHeight,
-                  child: _MoneyFlowNode(
-                    label: '本期流入',
-                    value: moneyText(widget.inflow),
-                    subtitle: '收入与回流',
-                    icon: QingheIcons.account_balance_wallet_outlined,
-                    color: scheme.primary,
-                    selected: _selectedIndex == null,
-                    compact: true,
-                    onTap: () => setState(() => _selectedIndex = null),
+                  child: _ChargingFlowNode(
+                    label: visible[index].label,
+                    value: moneyText(visible[index].amount),
+                    subtitle: visible[index].subtitle ??
+                        '${(visible[index].amount / denominator * 100).toStringAsFixed(1)}%',
+                    icon: visible[index].icon,
+                    color: visible[index].color,
+                    selected: _selectedIndex == null || _selectedIndex == index,
+                    source: false,
+                    onTap: () => setState(() {
+                      _selectedIndex = _selectedIndex == index ? null : index;
+                    }),
                   ),
                 ),
-                for (var index = 0; index < visibleDestinations.length; index++)
-                  Positioned(
-                    left: targetLeft,
-                    top: targetTops[index],
-                    width: targetWidth,
-                    height: nodeHeight,
-                    child: _MoneyFlowNode(
-                      label: visibleDestinations[index].label,
-                      value: moneyText(visibleDestinations[index].amount),
-                      subtitle: visibleDestinations[index].subtitle ??
-                          '${(visibleDestinations[index].amount / denominator * 100).toStringAsFixed(1)}%',
-                      icon: visibleDestinations[index].icon,
-                      color: visibleDestinations[index].color,
-                      selected:
-                          _selectedIndex == null || _selectedIndex == index,
-                      compact: false,
-                      onTap: () => setState(() {
-                        _selectedIndex = _selectedIndex == index ? null : index;
-                      }),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _MoneyFlowNode extends StatelessWidget {
-  const _MoneyFlowNode({
+class _ChargingFlowNode extends StatelessWidget {
+  const _ChargingFlowNode({
     required this.label,
     required this.value,
     required this.subtitle,
     required this.icon,
     required this.color,
     required this.selected,
-    required this.compact,
+    required this.source,
     required this.onTap,
   });
 
@@ -1154,58 +2137,55 @@ class _MoneyFlowNode extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool selected;
-  final bool compact;
+  final bool source;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AnimatedOpacity(
-      opacity: selected ? 1 : .48,
+      opacity: selected ? 1 : .3,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 220),
+          : const Duration(milliseconds: 160),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(13),
           child: Ink(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 7 : 10,
-              vertical: 8,
+              horizontal: source ? 10 : 9,
+              vertical: source ? 8 : 7,
             ),
             decoration: BoxDecoration(
-              color: Color.lerp(
+              color: Color.alphaBlend(
+                color.withValues(alpha: .055),
                 scheme.surfaceContainerLowest,
-                color,
-                Theme.of(context).brightness == Brightness.dark ? .10 : .055,
               ),
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(
-                color: color.withValues(alpha: selected ? .34 : .16),
-              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: color.withValues(alpha: .26)),
               boxShadow: [
                 BoxShadow(
-                  color: color.withValues(alpha: selected ? .08 : .02),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
+                  color: color.withValues(alpha: .025),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: Row(
               children: [
                 Container(
-                  width: compact ? 26 : 30,
-                  height: compact ? 26 : 30,
+                  width: source ? 40 : 38,
+                  height: source ? 40 : 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: .13),
-                    borderRadius: BorderRadius.circular(10),
+                    color: color.withValues(alpha: .11),
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: compact ? 15 : 17, color: color),
+                  child: Icon(icon, size: source ? 22 : 21, color: color),
                 ),
-                SizedBox(width: compact ? 6 : 8),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1215,21 +2195,24 @@ class _MoneyFlowNode extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style:
-                            Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: compact ? 10.5 : null,
-                                ),
+                        style: TextStyle(
+                          color: scheme.onSurface,
+                          fontSize: source ? 12.4 : 12.8,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
                           value,
+                          maxLines: 1,
                           style: TextStyle(
                             color: color,
-                            fontSize: compact ? 13 : 14,
+                            fontSize: source ? 17.0 : 17.8,
+                            height: 1,
                             fontWeight: FontWeight.w900,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -1239,10 +2222,11 @@ class _MoneyFlowNode extends StatelessWidget {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontSize: compact ? 8.8 : 9.5,
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.0,
+                          height: 1,
+                        ),
                       ),
                     ],
                   ),
@@ -1256,16 +2240,15 @@ class _MoneyFlowNode extends StatelessWidget {
   }
 }
 
-class _MoneyFlowPainter extends CustomPainter {
-  _MoneyFlowPainter({
+class _ChargingSplitPainter extends CustomPainter {
+  _ChargingSplitPainter({
     required this.animation,
     required this.motionEnabled,
     required this.source,
     required this.targets,
     required this.destinations,
     required this.selectedIndex,
-    required this.primaryColor,
-    required this.trackColor,
+    required this.sourceColor,
   }) : super(repaint: animation);
 
   final Animation<double> animation;
@@ -1274,164 +2257,116 @@ class _MoneyFlowPainter extends CustomPainter {
   final List<Offset> targets;
   final List<MoneyFlowDestination> destinations;
   final int? selectedIndex;
-  final Color primaryColor;
-  final Color trackColor;
+  final Color sourceColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (targets.isEmpty || destinations.isEmpty) return;
-    final hub = Offset(
-      source.dx + (targets.first.dx - source.dx) * .38,
-      source.dy,
-    );
-    final maximum = max(
+    final total = max(
       1,
-      destinations.fold<int>(0, (value, item) => max(value, item.amount)),
+      destinations.fold<int>(0, (value, item) => value + max(0, item.amount)),
     );
-    final trunk = Path()
-      ..moveTo(source.dx, source.dy)
-      ..cubicTo(
-        source.dx + 18,
-        source.dy,
-        hub.dx - 16,
-        hub.dy,
-        hub.dx,
-        hub.dy,
-      );
-
-    canvas.drawPath(
-      trunk,
-      Paint()
-        ..color = trackColor.withValues(alpha: .34)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 24
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawPath(
-      trunk,
-      Paint()
-        ..color = primaryColor.withValues(alpha: .52)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 16
-        ..strokeCap = StrokeCap.round,
-    );
-
-    final branchPaths = <Path>[];
+    const sourceOffsets = <double>[-15.0, 0.0, 15.0];
+    final paths = <Path>[];
     for (var index = 0; index < targets.length; index++) {
-      final target = targets[index];
-      final path = Path()
-        ..moveTo(hub.dx, hub.dy)
-        ..cubicTo(
-          hub.dx + 28,
-          hub.dy,
-          target.dx - 34,
-          target.dy,
-          target.dx,
-          target.dy,
-        );
-      branchPaths.add(path);
-
       final destination = destinations[index];
-      final ratio =
-          destination.amount <= 0 ? 0.0 : sqrt(destination.amount / maximum);
+      final target = targets[index];
+      final ratio = sqrt(max(0, destination.amount) / total);
+      final width = (9.0 + ratio * 13.0 +
+              (selectedIndex == index ? 1.0 : 0))
+          .clamp(10.0, 19.0)
+          .toDouble();
       final active = selectedIndex == null || selectedIndex == index;
-      final width = 7 + ratio * 14 + (selectedIndex == index ? 2 : 0);
-
+      final start = Offset(source.dx, source.dy + sourceOffsets[index]);
+      final dx = target.dx - start.dx;
+      final c1 = start.dx + dx * .34;
+      final c2 = start.dx + dx * .72;
+      final topStart = Offset(start.dx, start.dy - width / 2);
+      final bottomStart = Offset(start.dx, start.dy + width / 2);
+      final topEnd = Offset(target.dx, target.dy - width / 2);
+      final bottomEnd = Offset(target.dx, target.dy + width / 2);
+      final ribbon = Path()
+        ..moveTo(topStart.dx, topStart.dy)
+        ..cubicTo(c1, topStart.dy, c2, topEnd.dy, topEnd.dx, topEnd.dy)
+        ..lineTo(bottomEnd.dx, bottomEnd.dy)
+        ..cubicTo(c2, bottomEnd.dy, c1, bottomStart.dy,
+            bottomStart.dx, bottomStart.dy)
+        ..close();
+      final bounds = ribbon.getBounds();
       canvas.drawPath(
-        path,
+        ribbon,
         Paint()
-          ..color = trackColor.withValues(alpha: active ? .28 : .12)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width + 7
-          ..strokeCap = StrokeCap.round,
+          ..color = destination.color.withValues(alpha: active ? .055 : .01)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.drawPath(
-        path,
+        ribbon,
         Paint()
-          ..color = destination.color.withValues(
-            alpha: active ? .62 : .14,
-          )
+          ..shader = LinearGradient(
+            colors: [
+              Color.lerp(sourceColor, destination.color, .18)!
+                  .withValues(alpha: active ? .34 : .06),
+              Color.lerp(sourceColor, destination.color, .58)!
+                  .withValues(alpha: active ? .52 : .09),
+              destination.color.withValues(alpha: active ? .68 : .12),
+            ],
+          ).createShader(bounds),
+      );
+      final centerPath = Path()
+        ..moveTo(start.dx, start.dy)
+        ..cubicTo(c1, start.dy, c2, target.dy, target.dx, target.dy);
+      paths.add(centerPath);
+      canvas.drawPath(
+        centerPath,
+        Paint()
+          ..color = Colors.white.withValues(alpha: active ? .16 : .02)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round,
+          ..strokeWidth = 1,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: target, width: 3, height: width + 2),
+          const Radius.circular(2),
+        ),
+        Paint()..color = destination.color.withValues(alpha: active ? .9 : .18),
       );
     }
-
-    canvas.drawCircle(
-      hub,
-      12,
-      Paint()..color = primaryColor.withValues(alpha: .12),
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: source, width: 4, height: 45),
+        const Radius.circular(2),
+      ),
+      Paint()..color = sourceColor.withValues(alpha: .8),
     );
-    canvas.drawCircle(
-      hub,
-      5,
-      Paint()..color = primaryColor.withValues(alpha: .92),
-    );
-
-    if (motionEnabled) {
-      _drawParticles(
-        canvas,
-        trunk,
-        primaryColor,
-        animation.value,
-        active: true,
-        count: 2,
-      );
-      for (var index = 0; index < branchPaths.length; index++) {
-        final active = selectedIndex == null || selectedIndex == index;
-        _drawParticles(
-          canvas,
-          branchPaths[index],
-          destinations[index].color,
-          (animation.value + index * .12) % 1,
-          active: active,
-          count: 3,
-          reverse: destinations[index].reverse,
-        );
-      }
-    }
-  }
-
-  void _drawParticles(
-    Canvas canvas,
-    Path path,
-    Color color,
-    double phase, {
-    required bool active,
-    required int count,
-    bool reverse = false,
-  }) {
-    final metrics = path.computeMetrics();
-    if (metrics.isEmpty) return;
-    final metric = metrics.first;
-    for (var index = 0; index < count; index++) {
-      final rawProgress = (phase + index / count) % 1;
-      final progress = reverse ? 1 - rawProgress : rawProgress;
+    if (!motionEnabled) return;
+    for (var index = 0; index < paths.length; index++) {
+      if (selectedIndex != null && selectedIndex != index) continue;
+      final raw = (animation.value + index * .27) % 1;
+      final progress = destinations[index].reverse ? 1 - raw : raw;
+      final metrics = paths[index].computeMetrics();
+      if (metrics.isEmpty) continue;
+      final metric = metrics.first;
       final tangent = metric.getTangentForOffset(metric.length * progress);
       if (tangent == null) continue;
-      final opacity = active ? .95 : .24;
       canvas.drawCircle(
         tangent.position,
-        active ? 5.2 : 4.2,
-        Paint()..color = color.withValues(alpha: opacity * .16),
+        4.2,
+        Paint()
+          ..color = destinations[index].color.withValues(alpha: .15)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
-      canvas.drawCircle(
-        tangent.position,
-        active ? 2.4 : 1.8,
-        Paint()..color = color.withValues(alpha: opacity),
-      );
+      canvas.drawCircle(tangent.position, 1.6, Paint()..color = Colors.white.withValues(alpha: .9));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _MoneyFlowPainter oldDelegate) {
-    return oldDelegate.source != source ||
-        oldDelegate.motionEnabled != motionEnabled ||
+  bool shouldRepaint(covariant _ChargingSplitPainter oldDelegate) {
+    return oldDelegate.animation.value != animation.value ||
+        oldDelegate.source != source ||
         oldDelegate.targets != targets ||
         oldDelegate.destinations != destinations ||
         oldDelegate.selectedIndex != selectedIndex ||
-        oldDelegate.primaryColor != primaryColor ||
-        oldDelegate.trackColor != trackColor;
+        oldDelegate.sourceColor != sourceColor;
   }
 }
 
@@ -1577,12 +2512,16 @@ class RankedAmountBarChart extends StatelessWidget {
     this.maxItems = 10,
     this.color,
     this.emptyText = '暂无数据',
+    this.compact = false,
+    this.showRank = false,
   });
 
   final List<RankedAmountDatum> items;
   final int maxItems;
   final Color? color;
   final String emptyText;
+  final bool compact;
+  final bool showRank;
 
   @override
   Widget build(BuildContext context) {
@@ -1600,9 +2539,83 @@ class RankedAmountBarChart extends StatelessWidget {
     }
     final maximum = max(1, visible.map((item) => item.amount).reduce(max));
     final barColor = color ?? Theme.of(context).colorScheme.primary;
+    if (compact) {
+      return Column(
+        children: List.generate(visible.length, (index) {
+          final item = visible[index];
+          final ratio = (item.amount / maximum).clamp(0.0, 1.0).toDouble();
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index == visible.length - 1 ? 0 : 10,
+            ),
+            child: Row(
+              children: [
+                if (showRank)
+                  SizedBox(
+                    width: 22,
+                    child: Text(
+                      '${index + 1}',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                  ),
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: Stack(
+                      children: [
+                        Container(
+                          height: 7,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: ratio,
+                          child: Container(height: 7, color: barColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                SizedBox(
+                  width: 66,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      moneyText(item.amount),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      );
+    }
+
     return Column(
       children: visible.map((item) {
-        final ratio = (item.amount / maximum).clamp(0.0, 1.0);
+        final ratio = (item.amount / maximum).clamp(0.0, 1.0).toDouble();
         return Padding(
           padding: const EdgeInsets.only(bottom: 13),
           child: Column(
@@ -1660,84 +2673,214 @@ class DailySpendingBarChart extends StatelessWidget {
     super.key,
     required this.days,
     this.height = 190,
+    this.showIncome = true,
+    this.showAllDays = false,
   });
 
   final List<HeatmapDay> days;
   final double height;
+  final bool showIncome;
+  final bool showAllDays;
 
   @override
   Widget build(BuildContext context) {
-    final visible =
-        days.where((day) => day.expense > 0 || day.income > 0).toList();
-    if (visible.isEmpty) {
+    final visible = (showAllDays
+            ? days
+            : days.where((day) => day.expense > 0 || day.income > 0))
+        .toList(growable: false);
+    final hasData = visible.any(
+      (day) => day.expense > 0 || (showIncome && day.income > 0),
+    );
+    if (visible.isEmpty || !hasData) {
       return SizedBox(
         height: height,
         child: const Center(child: Text('当前周期暂无每日收支数据')),
       );
     }
+
     final maximum = max(
       1,
-      visible.map((day) => max(day.expense, day.income)).reduce(max),
+      visible
+          .map((day) => showIncome ? max(day.expense, day.income) : day.expense)
+          .reduce(max),
     );
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
+      width: double.infinity,
       height: height,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: visible.map((day) {
-            final expenseRatio = day.expense / maximum;
-            final incomeRatio = day.income / maximum;
-            return SizedBox(
-              width: 38,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Container(
-                              height: max(3.0, (height - 46) * expenseRatio),
-                              decoration: BoxDecoration(
-                                color: AnalyticsPalette.expense,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(6),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Container(
-                              height: max(3.0, (height - 46) * incomeRatio),
-                              decoration: BoxDecoration(
-                                color: AnalyticsPalette.income,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(6),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${day.date.day}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(growable: false),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: disabled
+            ? Duration.zero
+            : const Duration(milliseconds: 620),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => RepaintBoundary(
+          child: CustomPaint(
+            painter: _DailySpendingBarPainter(
+              days: visible,
+              maximum: _niceMaximum(maximum),
+              progress: progress,
+              showIncome: showIncome,
+              expenseColor: AnalyticsPalette.expense,
+              incomeColor: AnalyticsPalette.income,
+              gridColor: scheme.outlineVariant,
+              textColor: scheme.onSurface,
+            ),
+          ),
         ),
       ),
     );
+  }
+}
+
+class _DailySpendingBarPainter extends CustomPainter {
+  const _DailySpendingBarPainter({
+    required this.days,
+    required this.maximum,
+    required this.progress,
+    required this.showIncome,
+    required this.expenseColor,
+    required this.incomeColor,
+    required this.gridColor,
+    required this.textColor,
+  });
+
+  final List<HeatmapDay> days;
+  final int maximum;
+  final double progress;
+  final bool showIncome;
+  final Color expenseColor;
+  final Color incomeColor;
+  final Color gridColor;
+  final Color textColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 39.0;
+    const right = 7.0;
+    const top = 8.0;
+    const bottom = 28.0;
+    final chart = Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
+    if (chart.width <= 0 || chart.height <= 0 || days.isEmpty) return;
+
+    final gridPaint = Paint()
+      ..color = gridColor.withValues(alpha: .55)
+      ..strokeWidth = 1;
+    for (var index = 0; index <= 4; index++) {
+      final ratio = index / 4;
+      final y = chart.bottom - chart.height * ratio;
+      canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
+      final value = (maximum * ratio).round();
+      _paintText(
+        canvas,
+        _compactMoney(value),
+        Offset(0, y - 7),
+        TextStyle(
+          color: textColor.withValues(alpha: .52),
+          fontSize: 10.5,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+    }
+
+    final groupWidth = chart.width / days.length;
+    final singleBarWidth = min(7.0, max(.7, groupWidth * .54));
+    final pairedBarWidth = min(5.0, max(.45, groupWidth * .28));
+    for (var index = 0; index < days.length; index++) {
+      final day = days[index];
+      final centerX = chart.left + groupWidth * (index + .5);
+      if (showIncome) {
+        _drawBar(
+          canvas,
+          chart,
+          centerX - pairedBarWidth - .8,
+          pairedBarWidth,
+          day.expense,
+          expenseColor,
+        );
+        _drawBar(
+          canvas,
+          chart,
+          centerX + .8,
+          pairedBarWidth,
+          day.income,
+          incomeColor,
+        );
+      } else {
+        _drawBar(
+          canvas,
+          chart,
+          centerX - singleBarWidth / 2,
+          singleBarWidth,
+          day.expense,
+          expenseColor,
+        );
+      }
+    }
+
+    final desiredLabels = min(5, days.length);
+    final labelIndexes = <int>{};
+    if (desiredLabels == 1) {
+      labelIndexes.add(0);
+    } else {
+      for (var index = 0; index < desiredLabels; index++) {
+        labelIndexes.add(
+          (index * (days.length - 1) / (desiredLabels - 1)).round(),
+        );
+      }
+    }
+    for (final index in labelIndexes) {
+      final day = days[index];
+      final centerX = chart.left + groupWidth * (index + .5);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: '${day.date.month}/${day.date.day}',
+          style: TextStyle(
+            color: textColor.withValues(alpha: .56),
+            fontSize: 10.5,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 38);
+      painter.paint(
+        canvas,
+        Offset(
+          (centerX - painter.width / 2)
+              .clamp(chart.left, chart.right - painter.width),
+          chart.bottom + 7,
+        ),
+      );
+    }
+  }
+
+  void _drawBar(
+    Canvas canvas,
+    Rect chart,
+    double left,
+    double width,
+    int value,
+    Color color,
+  ) {
+    if (value <= 0) return;
+    final ratio = (value / maximum).clamp(0.0, 1.0).toDouble();
+    final barHeight = max(2.5, chart.height * ratio * progress);
+    final rect = RRect.fromRectAndCorners(
+      Rect.fromLTWH(left, chart.bottom - barHeight, width, barHeight),
+      topLeft: Radius.circular(min(3.0, width / 2)),
+      topRight: Radius.circular(min(3.0, width / 2)),
+    );
+    canvas.drawRRect(rect, Paint()..color = color.withValues(alpha: .92));
+  }
+
+  @override
+  bool shouldRepaint(covariant _DailySpendingBarPainter oldDelegate) {
+    return oldDelegate.days != days ||
+        oldDelegate.maximum != maximum ||
+        oldDelegate.progress != progress ||
+        oldDelegate.showIncome != showIncome ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.textColor != textColor;
   }
 }
 

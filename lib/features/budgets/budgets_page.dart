@@ -1,86 +1,251 @@
-import 'package:flutter/material.dart';
-import '../../core/qinghe_icons.dart';
+import 'dart:math' as math;
+import 'dart:ui';
 
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
-import '../../widgets/qinghe_icon_picker.dart';
 import '../../widgets/qinghe_widgets.dart';
+import 'budget_calendar_sheet.dart';
+import 'budget_detail_page.dart';
+import 'budget_editor_page.dart';
 import 'budget_settlement_page.dart';
 import 'budget_templates_page.dart';
 
-class BudgetsPage extends StatelessWidget {
+enum _BudgetPeriodMode { month, quarter, year }
+
+class _BudgetPeriodRange {
+  const _BudgetPeriodRange({
+    required this.start,
+    required this.end,
+    required this.label,
+    required this.subtitle,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final String label;
+  final String subtitle;
+
+  bool overlaps(Budget budget) =>
+      !budget.end.isBefore(start) && !budget.start.isAfter(end);
+
+  static _BudgetPeriodRange resolve(
+    DateTime anchor,
+    _BudgetPeriodMode mode,
+  ) {
+    switch (mode) {
+      case _BudgetPeriodMode.month:
+        final start = DateTime(anchor.year, anchor.month);
+        final end = DateTime(anchor.year, anchor.month + 1)
+            .subtract(const Duration(microseconds: 1));
+        return _BudgetPeriodRange(
+          start: start,
+          end: end,
+          label: '${anchor.year}年${anchor.month}月',
+          subtitle:
+              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
+        );
+      case _BudgetPeriodMode.quarter:
+        final quarter = ((anchor.month - 1) ~/ 3) + 1;
+        final startMonth = (quarter - 1) * 3 + 1;
+        final start = DateTime(anchor.year, startMonth);
+        final end = DateTime(anchor.year, startMonth + 3)
+            .subtract(const Duration(microseconds: 1));
+        return _BudgetPeriodRange(
+          start: start,
+          end: end,
+          label: '${anchor.year}年第$quarter季度',
+          subtitle:
+              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
+        );
+      case _BudgetPeriodMode.year:
+        final start = DateTime(anchor.year);
+        final end = DateTime(anchor.year + 1)
+            .subtract(const Duration(microseconds: 1));
+        return _BudgetPeriodRange(
+          start: start,
+          end: end,
+          label: '${anchor.year}年',
+          subtitle:
+              '${DateFormat('yyyy.MM.dd').format(start)} — ${DateFormat('yyyy.MM.dd').format(end)}',
+        );
+    }
+  }
+}
+class _BudgetDashboardData {
+  const _BudgetDashboardData({
+    required this.budgets,
+    required this.items,
+    required this.total,
+    required this.spent,
+  });
+
+  final List<Budget> budgets;
+  final List<_BudgetItemSnapshot> items;
+  final int total;
+  final int spent;
+
+  int get remaining => math.max(0, total - spent);
+  double get progress => total <= 0 ? 0 : spent / total;
+}
+
+class _BudgetItemSnapshot {
+  const _BudgetItemSnapshot({
+    required this.budget,
+    required this.item,
+    required this.spent,
+  });
+
+  final Budget budget;
+  final BudgetItem item;
+  final int spent;
+
+  double get progress => item.amount <= 0 ? 0 : spent / item.amount;
+  int get remaining => math.max(0, item.amount - spent);
+}
+
+class BudgetsPage extends StatefulWidget {
   const BudgetsPage({super.key});
+
+  @override
+  State<BudgetsPage> createState() => _BudgetsPageState();
+}
+
+class _BudgetsPageState extends State<BudgetsPage> {
+  _BudgetPeriodMode _mode = _BudgetPeriodMode.month;
+  DateTime _anchor = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   Widget build(BuildContext context) {
     final store = LedgerScope.of(context);
-    final active = store.budgets
-        .where((budget) => budget.status == BudgetStatus.active)
-        .toList()
-      ..sort((left, right) => left.end.compareTo(right.end));
-    final archived = store.budgets
-        .where((budget) => budget.status == BudgetStatus.archived)
-        .toList()
-      ..sort((left, right) => right.end.compareTo(left.end));
+    final range = _BudgetPeriodRange.resolve(_anchor, _mode);
+    final data = _dashboardData(store, range);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        title: const Text(
-          '预算',
-          style: TextStyle(fontWeight: FontWeight.w900),
+        titleSpacing: 18,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '预算',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(width: 7),
+            InfoIconButton(
+              title: '预算如何计算',
+              message: '预算使用“原支出－已报销－已退款”作为实际消耗。顶部月度、季度、年度和日历共同管理当前页面的统计范围。',
+              iconSize: 14,
+            ),
+          ],
         ),
         actions: [
           IconButton(
-            tooltip: '预算模板',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BudgetTemplatesPage()),
-            ),
-            icon: const Icon(QingheIcons.dashboard_customize_outlined),
+            tooltip: '选择日期',
+            onPressed: _pickAnchor,
+            icon: const Icon(QingheIcons.calendar_today_outlined),
           ),
-          IconButton(
-            tooltip: '结算档案',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BudgetSettlementsPage()),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _openEditor(context),
+              icon: const Icon(QingheIcons.add, size: 17),
+              label: const Text('新增预算'),
             ),
-            icon: const Icon(QingheIcons.inventory_2_outlined),
-          ),
-          IconButton(
-            tooltip: '新建预算',
-            onPressed: () => _editBudget(context),
-            icon: const Icon(QingheIcons.add),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 128),
         children: [
-          if (active.isEmpty)
-            EmptyState(
-              icon: QingheIcons.pie_chart_outline,
-              title: '没有进行中的预算',
-              message: '建立月度或自定义预算，追踪扣除已报销金额后的净消耗。',
-              action: '新建预算',
-              onAction: () => _editBudget(context),
-            )
-          else
-            ...active.map(
-              (budget) => _BudgetCard(
-                budget: budget,
-                onEdit: () => _editBudget(context, budget: budget),
+          _BudgetPeriodSelector(
+            mode: _mode,
+            range: range,
+            onModeChanged: (value) => setState(() => _mode = value),
+            onPrevious: () => _movePeriod(-1),
+            onNext: () => _movePeriod(1),
+          ),
+          const SizedBox(height: 14),
+          if (data.budgets.isEmpty)
+            _EmptyBudgetOverview(onCreate: () => _openEditor(context))
+          else ...[
+            _BudgetOverviewCard(data: data),
+            const SizedBox(height: 12),
+            _CreateBudgetPrompt(onTap: () => _openEditor(context)),
+            const SizedBox(height: 16),
+            SectionHeader(
+              '分类预算进度',
+              action: '查看全部',
+              onAction: () => _showAllBudgets(context, data.budgets),
+            ),
+            if (data.items.isEmpty)
+              GlassPanel(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Icon(
+                      QingheIcons.category_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('当前预算暂未设置分类小项，可编辑预算后添加。'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Column(
+                  children: [
+                    for (var index = 0;
+                        index < math.min(data.items.length, 6);
+                        index++) ...[
+                      _BudgetProgressRow(
+                        snapshot: data.items[index],
+                        onTap: () => _openDetail(context, data.items[index]),
+                      ),
+                      if (index < math.min(data.items.length, 6) - 1)
+                        const Divider(height: 1),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+          if (store.budgets.any(
+            (budget) => budget.status == BudgetStatus.archived,
+          )) ...[
+            const SizedBox(height: 18),
+            SectionHeader(
+              '历史预算',
+              action: '结算档案',
+              onAction: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BudgetSettlementsPage(),
+                ),
               ),
             ),
-          if (archived.isNotEmpty) ...[
-            const SectionHeader('已归档'),
-            ...archived.map(
-              (budget) => _BudgetCard(
-                budget: budget,
-                onEdit: () => _editBudget(context, budget: budget),
-              ),
+            _ArchivedBudgetStrip(
+              budgets: store.budgets
+                  .where((budget) => budget.status == BudgetStatus.archived)
+                  .toList()
+                ..sort((a, b) => b.end.compareTo(a.end)),
             ),
           ],
         ],
@@ -88,1076 +253,698 @@ class BudgetsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _editBudget(
-    BuildContext context, {
-    Budget? budget,
-  }) async {
-    final store = LedgerScope.read(context);
-    final now = DateTime.now();
-    final nameController = TextEditingController(
-      text: budget?.name ?? '${now.year}年${now.month}月预算',
-    );
-    final amountController = TextEditingController(
-      text: budget == null
-          ? '3000'
-          : (budget.totalAmount / 100).toStringAsFixed(2),
-    );
-    var start = budget?.start ?? DateTime(now.year, now.month);
-    var end = budget?.end ??
-        DateTime(now.year, now.month + 1)
-            .subtract(const Duration(microseconds: 1));
-
-    final confirmed = await showQingheFormSheet<bool>(
-      context: context,
-      title: budget == null ? '新建预算' : '编辑预算',
-      heightFactor: .82,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => ListView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+  _BudgetDashboardData _dashboardData(
+    LedgerStore store,
+    _BudgetPeriodRange range,
+  ) {
+    final budgets = store.budgets
+        .where(
+          (budget) =>
+              budget.status == BudgetStatus.active && range.overlaps(budget),
+        )
+        .toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final budgetIds = budgets.map((item) => item.id).toSet();
+    final items = store.budgetItems
+        .where((item) => budgetIds.contains(item.budgetId))
+        .map(
+          (item) => _BudgetItemSnapshot(
+            budget: budgets.firstWhere((budget) => budget.id == item.budgetId),
+            item: item,
+            spent: store.spentForItem(item.id),
           ),
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: '名称'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '总额',
-                prefixText: '¥ ',
-              ),
-            ),
-            const SizedBox(height: 14),
-            GlassPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(QingheIcons.calendar_today_outlined),
-                    title: const Text('开始日期'),
-                    subtitle: Text(_date(start)),
-                    trailing: const Icon(QingheIcons.next),
-                    onTap: () async {
-                      final value = await showDatePicker(
-                        context: sheetContext,
-                        initialDate: start,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                      );
-                      if (value != null) setSheetState(() => start = value);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(QingheIcons.event_available_outlined),
-                    title: const Text('结束日期'),
-                    subtitle: Text(_date(end)),
-                    trailing: const Icon(QingheIcons.next),
-                    onTap: () async {
-                      final value = await showDatePicker(
-                        context: sheetContext,
-                        initialDate: end,
-                        firstDate: start,
-                        lastDate: DateTime(2100),
-                      );
-                      if (value != null) {
-                        setSheetState(
-                          () => end = DateTime(
-                            value.year,
-                            value.month,
-                            value.day,
-                            23,
-                            59,
-                            59,
-                            999,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.pop(sheetContext, true),
-                icon: const Icon(QingheIcons.check, size: 18),
-                label: const Text('保存预算'),
-              ),
-            ),
-          ],
-        ),
-      ),
+        )
+        .toList()
+      ..sort((a, b) => b.progress.compareTo(a.progress));
+    final total = budgets.fold<int>(0, (sum, budget) => sum + budget.totalAmount);
+    final spent = budgets.fold<int>(
+      0,
+      (sum, budget) => sum + store.spentForBudget(budget.id),
     );
-
-    final name = nameController.text.trim();
-    final total = moneyFromYuan(amountController.text);
-    nameController.dispose();
-    amountController.dispose();
-    if (confirmed != true || total <= 0 || end.isBefore(start)) return;
-
-    final next = Budget(
-      id: budget?.id ?? newId(),
-      name: name.isEmpty ? '未命名预算' : name,
-      totalAmount: total,
-      start: start,
-      end: end,
-      status: budget?.status ?? BudgetStatus.active,
-      createdAt: budget?.createdAt ?? now,
+    return _BudgetDashboardData(
+      budgets: budgets,
+      items: items,
+      total: total,
+      spent: spent,
     );
-    if (budget == null) {
-      await store.addBudget(next);
-    } else {
-      await store.updateBudget(next);
+  }
+
+  Future<void> _pickAnchor() async {
+    final selected = await showQingheCalendarPicker(
+      context: context,
+      initialDate: _anchor,
+      title: '选择预算统计日期',
+    );
+    if (selected != null && mounted) {
+      setState(() => _anchor = selected);
     }
   }
 
-  static String _date(DateTime value) =>
-      '${value.year}-${value.month.toString().padLeft(2, '0')}-'
-      '${value.day.toString().padLeft(2, '0')}';
+  void _movePeriod(int direction) {
+    setState(() {
+      _anchor = switch (_mode) {
+        _BudgetPeriodMode.month =>
+          DateTime(_anchor.year, _anchor.month + direction),
+        _BudgetPeriodMode.quarter =>
+          DateTime(_anchor.year, _anchor.month + direction * 3),
+        _BudgetPeriodMode.year => DateTime(_anchor.year + direction),
+      };
+    });
+  }
+
+  Future<void> _openEditor(BuildContext context, {Budget? existing}) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BudgetEditorPage(
+          existingBudget: existing,
+          initialDate: _anchor,
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context, _BudgetItemSnapshot snapshot) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BudgetCategoryDetailPage(
+          budgetId: snapshot.budget.id,
+          itemId: snapshot.item.id,
+        ),
+      ),
+    );
+  }
+
+  void _showAllBudgets(BuildContext context, List<Budget> budgets) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .72,
+          minChildSize: .45,
+          maxChildSize: .94,
+          builder: (context, controller) => ListView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
+            children: [
+              Text(
+                '当前范围内的预算',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+              ),
+              const SizedBox(height: 14),
+              for (final budget in budgets)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GlassPanel(
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _openEditor(this.context, existing: budget);
+                    },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                budget.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${DateFormat('yyyy.MM.dd').format(budget.start)} — ${DateFormat('yyyy.MM.dd').format(budget.end)}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        MoneyText(budget.totalAmount, size: 17),
+                        const SizedBox(width: 6),
+                        const Icon(QingheIcons.next, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
-class _BudgetCard extends StatelessWidget {
-  const _BudgetCard({required this.budget, required this.onEdit});
+class _BudgetPeriodSelector extends StatelessWidget {
+  const _BudgetPeriodSelector({
+    required this.mode,
+    required this.range,
+    required this.onModeChanged,
+    required this.onPrevious,
+    required this.onNext,
+  });
 
-  final Budget budget;
-  final VoidCallback onEdit;
+  final _BudgetPeriodMode mode;
+  final _BudgetPeriodRange range;
+  final ValueChanged<_BudgetPeriodMode> onModeChanged;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
-    final store = LedgerScope.of(context);
-    final spent = store.spentForBudget(budget.id);
-    final items = store.budgetItems
-        .where((item) => item.budgetId == budget.id)
-        .toList();
-    final progress = budget.totalAmount == 0 ? 0.0 : spent / budget.totalAmount;
-    final settlement = _latestSettlement(store);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: GlassPanel(
-        onTap: settlement == null
-            ? null
-            : () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => BudgetSettlementDetailPage(
-                      settlement: settlement,
-                    ),
-                  ),
+    final scheme = Theme.of(context).colorScheme;
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      radius: 22,
+      child: Column(
+        children: [
+          SegmentedButton<_BudgetPeriodMode>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              side: const WidgetStatePropertyAll(BorderSide.none),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            budget.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w900),
-                          ),
-                          if (settlement != null)
-                            const Chip(
-                              visualDensity: VisualDensity.compact,
-                              avatar: Icon(QingheIcons.verified_outlined, size: 16),
-                              label: Text('已结算'),
-                            ),
-                        ],
-                      ),
-                      Text(
-                        '${budget.start.month}/${budget.start.day}—'
-                        '${budget.end.month}/${budget.end.day}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (value) async {
-                    switch (value) {
-                      case 'edit':
-                        onEdit();
-                        break;
-                      case 'item':
-                        await _addItem(context);
-                        break;
-                      case 'template':
-                        await _saveTemplate(context);
-                        break;
-                      case 'settle':
-                        await _settle(context);
-                        break;
-                      case 'settlement':
-                        if (settlement != null && context.mounted) {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => BudgetSettlementDetailPage(
-                                settlement: settlement,
-                              ),
-                            ),
-                          );
-                        }
-                        break;
-                      case 'restore':
-                        await store.updateBudget(
-                          budget.copyWith(status: BudgetStatus.active),
-                        );
-                        break;
-                      case 'delete':
-                        await _deleteBudget(context);
-                        break;
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('编辑预算')),
-                    if (budget.status == BudgetStatus.active)
-                      const PopupMenuItem(value: 'item', child: Text('新增小项')),
-                    const PopupMenuItem(
-                      value: 'template',
-                      child: Text('保存为模板'),
-                    ),
-                    if (budget.status == BudgetStatus.active)
-                      const PopupMenuItem(
-                        value: 'settle',
-                        child: Text('结算并归档'),
-                      ),
-                    if (settlement != null)
-                      const PopupMenuItem(
-                        value: 'settlement',
-                        child: Text('查看结算档案'),
-                      ),
-                    if (budget.status == BudgetStatus.archived)
-                      const PopupMenuItem(value: 'restore', child: Text('恢复预算')),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(
-                            QingheIcons.delete_outline,
-                            size: 19,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '删除预算',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                return states.contains(WidgetState.selected)
+                    ? scheme.surface
+                    : scheme.surfaceContainer;
+              }),
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                return states.contains(WidgetState.selected)
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant;
+              }),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(child: MoneyText(spent)),
-                Text(
-                  spent <= budget.totalAmount
-                      ? '剩余 ${moneyText(budget.totalAmount - spent)}'
-                      : '超支 ${moneyText(spent - budget.totalAmount)}',
-                  style: TextStyle(
-                    color: spent > budget.totalAmount
-                        ? Theme.of(context).colorScheme.error
-                        : null,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ProgressBar(
-              value: progress,
-              color: progress > 1 ? Theme.of(context).colorScheme.error : null,
-            ),
-            if (items.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ...items.map(
-                (item) => _BudgetItemRow(
-                  item: item,
-                  editable: budget.status == BudgetStatus.active,
-                ),
+            segments: const [
+              ButtonSegment(
+                value: _BudgetPeriodMode.month,
+                label: Text('月度'),
+              ),
+              ButtonSegment(
+                value: _BudgetPeriodMode.quarter,
+                label: Text('季度'),
+              ),
+              ButtonSegment(
+                value: _BudgetPeriodMode.year,
+                label: Text('年度'),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  BudgetSettlement? _latestSettlement(LedgerStore store) {
-    final matches = store.budgetSettlements
-        .where((item) => item.budgetId == budget.id)
-        .toList()
-      ..sort((left, right) => right.settledAt.compareTo(left.settledAt));
-    return matches.isEmpty ? null : matches.first;
-  }
-
-  Future<void> _saveTemplate(BuildContext context) async {
-    final store = LedgerScope.read(context);
-    final controller = TextEditingController(text: '${budget.name}模板');
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('保存为预算模板'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: '模板名称'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            selected: {mode},
+            onSelectionChanged: (values) => onModeChanged(values.first),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-    final name = controller.text.trim();
-    controller.dispose();
-    if (confirmed != true) return;
-    await store.saveBudgetAsTemplate(budget.id, name: name);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('预算及其小项已保存为模板')),
-      );
-    }
-  }
-
-  Future<void> _settle(BuildContext context) async {
-    final store = LedgerScope.read(context);
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('结算并归档预算？'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              '系统会冻结当前预算、原始支出、已报销金额、净消耗和分类构成，生成独立结算档案。',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: '复盘备注（可选）',
-                hintText: '例如：餐饮超支来自聚餐，交通控制良好。',
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一周期',
+                onPressed: onPrevious,
+                icon: const Icon(QingheIcons.chevron_left),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确认结算'),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      range.label,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      range.subtitle,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: '下一周期',
+                onPressed: onNext,
+                icon: const Icon(QingheIcons.chevron_right),
+              ),
+            ],
           ),
         ],
       ),
     );
-    final note = controller.text;
-    controller.dispose();
-    if (confirmed != true) return;
-    final settlement = await store.settleBudget(budget.id, note: note);
-    if (context.mounted) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => BudgetSettlementDetailPage(settlement: settlement),
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteBudget(BuildContext context) async {
-    final store = LedgerScope.read(context);
-    final impact = store.budgetDeleteImpact(budget.id);
-    var deleteSettlements = false;
-
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) {
-          final scheme = Theme.of(sheetContext).colorScheme;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: scheme.errorContainer,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Icon(
-                        QingheIcons.delete_outline,
-                        color: scheme.onErrorContainer,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '删除“${impact.budgetName}”？',
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w900),
-                          ),
-                          const SizedBox(height: 3),
-                          const Text('流水和钱包余额不会被删除或改动。'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  child: Column(
-                    children: [
-                      _DeleteImpactRow(
-                        icon: QingheIcons.receipt_long_outlined,
-                        label: '关联流水',
-                        value: '${impact.linkedEntryCount} 笔',
-                        note: impact.linkedEntryCount == 0
-                            ? '没有流水需要处理'
-                            : '删除后只解除预算关联',
-                      ),
-                      const Divider(height: 22),
-                      _DeleteImpactRow(
-                        icon: QingheIcons.listChecks,
-                        label: '预算小项',
-                        value: '${impact.itemCount} 个',
-                        note: '随预算结构一起删除',
-                      ),
-                      if (impact.settlementCount > 0) ...[
-                        const Divider(height: 22),
-                        _DeleteImpactRow(
-                          icon: QingheIcons.inventory_2_outlined,
-                          label: '结算档案',
-                          value: '${impact.settlementCount} 份',
-                          note: deleteSettlements ? '将同步删除' : '默认继续保留',
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (impact.settlementCount > 0) ...[
-                  const SizedBox(height: 10),
-                  SwitchListTile.adaptive(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    title: const Text('同时删除结算档案'),
-                    subtitle: const Text('关闭时，历史结算快照仍可在结算档案中查看。'),
-                    value: deleteSettlements,
-                    onChanged: (value) =>
-                        setSheetState(() => deleteSettlements = value),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(sheetContext, false),
-                        child: const Text('取消'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.error,
-                          foregroundColor: scheme.onError,
-                        ),
-                        onPressed: () => Navigator.pop(sheetContext, true),
-                        child: const Text('确认删除'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    if (confirmed != true) return;
-    await store.deleteBudget(
-      budget.id,
-      deleteSettlements: deleteSettlements,
-    );
-    if (context.mounted) {
-      final detached = impact.linkedEntryCount == 0
-          ? ''
-          : '，${impact.linkedEntryCount} 笔流水已解除关联';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('预算已删除$detached')),
-      );
-    }
-  }
-
-  Future<void> _addItem(BuildContext context) async {
-    final store = LedgerScope.read(context);
-    final item = await _showBudgetItemEditor(
-      context,
-      budget: budget,
-      categories: store.categories
-          .where((category) => category.type == EntryType.expense)
-          .toList(growable: false),
-    );
-    if (item != null) await store.addBudgetItem(item);
-  }
-
-  int _categoryColor(String categoryId) {
-    const colors = <int>[
-      0xFFFFA86B,
-      0xFF65A9E8,
-      0xFFE789A4,
-      0xFF8A7DE0,
-      0xFF63BAA5,
-      0xFFE5B75D,
-    ];
-    return colors[categoryId.hashCode.abs() % colors.length];
   }
 }
 
-class _DeleteImpactRow extends StatelessWidget {
-  const _DeleteImpactRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.note,
-  });
+class _BudgetOverviewCard extends StatelessWidget {
+  const _BudgetOverviewCard({required this.data});
 
-  final IconData icon;
+  final _BudgetDashboardData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final progress = data.progress;
+    final over = progress > 1;
+    final progressColor = over || progress >= .9
+        ? const Color(0xFFFF633D)
+        : progress >= .75
+            ? const Color(0xFFEAA53A)
+            : scheme.primary;
+
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      radius: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '预算总览',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 150,
+                height: 150,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        startDegreeOffset: -90,
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 48,
+                        sections: [
+                          PieChartSectionData(
+                            value: math.max(.01, progress.clamp(0, 1).toDouble()),
+                            color: progressColor,
+                            radius: 14,
+                            showTitle: false,
+                          ),
+                          PieChartSectionData(
+                            value: math.max(.01, 1 - progress.clamp(0, 1).toDouble()),
+                            color: scheme.surfaceContainerHighest,
+                            radius: 10,
+                            showTitle: false,
+                          ),
+                        ],
+                      ),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${(progress * 100).round()}%',
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                        Text(
+                          over ? '已超预算' : '已使用',
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  children: [
+                    _OverviewMetric(
+                      label: '已使用',
+                      value: data.spent,
+                      color: over ? scheme.error : scheme.onSurface,
+                    ),
+                    const SizedBox(height: 12),
+                    _OverviewMetric(label: '预算总额', value: data.total),
+                    const SizedBox(height: 12),
+                    _OverviewMetric(
+                      label: over ? '超出金额' : '剩余可用',
+                      value: over ? data.spent - data.total : data.remaining,
+                      color: over ? scheme.error : scheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                over
+                    ? QingheIcons.error_outline_rounded
+                    : QingheIcons.eco_rounded,
+                size: 17,
+                color: over ? scheme.error : scheme.primary,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  over
+                      ? '本周期预算已超出，请检查增长最快的分类。'
+                      : progress >= .85
+                          ? '预算接近上限，建议控制未来几天的非必要支出。'
+                          : '整体可控，继续保持当前消费节奏。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverviewMetric extends StatelessWidget {
+  const _OverviewMetric({required this.label, required this.value, this.color});
+
   final String label;
-  final String value;
-  final String note;
+  final int value;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 21),
-        const SizedBox(width: 11),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text(note, style: Theme.of(context).textTheme.bodySmall),
-            ],
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
           ),
         ),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+        MoneyText(
+          value,
+          size: 18,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ],
     );
   }
 }
 
-class _BudgetItemRow extends StatelessWidget {
-  const _BudgetItemRow({required this.item, required this.editable});
+class _CreateBudgetPrompt extends StatelessWidget {
+  const _CreateBudgetPrompt({required this.onTap});
 
-  final BudgetItem item;
-  final bool editable;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final store = LedgerScope.of(context);
-    final spent = store.spentForItem(item.id);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        children: [
-          Row(
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: .055),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: .65),
+              style: BorderStyle.solid,
+            ),
+          ),
+          child: Row(
             children: [
-              Icon(iconFromName(item.icon), size: 18, color: Color(item.color)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(item.name)),
-              Text(
-                '${moneyText(spent)} / ${moneyText(item.amount)}',
-                style: Theme.of(context).textTheme.bodySmall,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(QingheIcons.add, color: scheme.onPrimary),
               ),
-              if (editable)
-                PopupMenuButton<String>(
-                  tooltip: '预算小项操作',
-                  onSelected: (value) async {
-                    if (value == 'edit') {
-                      await _edit(context);
-                    } else if (value == 'delete') {
-                      final deleted = await store.deleteBudgetItem(item.id);
-                      if (context.mounted && !deleted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('小项仍有关联流水，不能删除')),
-                        );
-                      }
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('编辑小项')),
-                    PopupMenuItem(value: 'delete', child: Text('删除小项')),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '创建新预算',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: scheme.primary,
+                          ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '按分类或按总额快速开始',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
+              ),
+              const Icon(QingheIcons.next),
             ],
           ),
-          const SizedBox(height: 5),
-          ProgressBar(
-            value: item.amount == 0 ? 0 : spent / item.amount,
-            color: Color(item.color),
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  Future<void> _edit(BuildContext context) async {
-    final store = LedgerScope.read(context);
-    final budget = store.budgetById(item.budgetId);
-    if (budget == null) return;
-    final updated = await _showBudgetItemEditor(
-      context,
-      budget: budget,
-      categories: store.categories
-          .where((category) => category.type == EntryType.expense)
-          .toList(growable: false),
-      existing: item,
-    );
-    if (updated != null) await store.updateBudgetItem(updated);
-  }
 }
 
-Future<BudgetItem?> _showBudgetItemEditor(
-  BuildContext context, {
-  required Budget budget,
-  required List<Category> categories,
-  BudgetItem? existing,
-}) async {
-  final nameController = TextEditingController(text: existing?.name ?? '');
-  final amountController = TextEditingController(
-    text: existing == null ? '' : (existing.amount / 100).toStringAsFixed(2),
-  );
-  final daysController = TextEditingController(
-    text: existing?.formulaDays == 0 ? '' : '${existing?.formulaDays ?? ''}',
-  );
-  final dailyCostController = TextEditingController(
-    text: existing == null || existing.formulaDailyCost == 0
-        ? ''
-        : (existing.formulaDailyCost / 100).toStringAsFixed(2),
-  );
-  final allocationController = TextEditingController(
-    text: existing?.allocations
-            .map(
-              (allocation) =>
-                  '${_budgetDate(allocation.date)}, '
-                  '${(allocation.amount / 100).toStringAsFixed(2)}',
-            )
-            .join('\n') ??
-        '',
-  );
-  var selectedCategory = existing?.categoryId ?? '__none__';
-  if (selectedCategory != '__none__' &&
-      !categories.any((category) => category.id == selectedCategory)) {
-    selectedCategory = '__none__';
-  }
-  var selectedIcon = existing?.icon ?? 'category';
-  var calculationType =
-      existing?.calculationType ?? BudgetCalculationType.manual;
-  String? error;
+class _EmptyBudgetOverview extends StatelessWidget {
+  const _EmptyBudgetOverview({required this.onCreate});
 
-  BudgetItem? parse() {
-    final name = nameController.text.trim();
-    final category = selectedCategory == '__none__'
-        ? null
-        : categories.where((item) => item.id == selectedCategory).firstOrNull;
-    final allocations = <BudgetAllocation>[];
-    var formulaDays = 0;
-    var formulaDailyCost = 0;
-    var amount = 0;
+  final VoidCallback onCreate;
 
-    switch (calculationType) {
-      case BudgetCalculationType.manual:
-        amount = moneyFromYuan(amountController.text);
-        if (amount <= 0) {
-          error = '手动额度必须大于 0。';
-          return null;
-        }
-        break;
-      case BudgetCalculationType.formula:
-        formulaDays = int.tryParse(daysController.text.trim()) ?? 0;
-        formulaDailyCost = moneyFromYuan(dailyCostController.text);
-        amount = formulaDays * formulaDailyCost;
-        if (formulaDays <= 0 || formulaDailyCost <= 0 || amount <= 0) {
-          error = '请填写正数天数和每日额度。';
-          return null;
-        }
-        break;
-      case BudgetCalculationType.calendar:
-        final lines = allocationController.text
-            .split('\n')
-            .map((line) => line.trim())
-            .where((line) => line.isNotEmpty);
-        for (final line in lines) {
-          final parts = line.split(RegExp(r'[,，\s]+'));
-          if (parts.length < 2) {
-            error = '日历分配格式应为：2026-07-01, 30.00';
-            return null;
-          }
-          final date = DateTime.tryParse(parts.first);
-          final value = moneyFromYuan(parts[1]);
-          if (date == null || value <= 0) {
-            error = '存在无效日期或金额：$line';
-            return null;
-          }
-          final day = DateTime(date.year, date.month, date.day);
-          if (day.isBefore(DateTime(
-                budget.start.year,
-                budget.start.month,
-                budget.start.day,
-              )) ||
-              day.isAfter(DateTime(
-                budget.end.year,
-                budget.end.month,
-                budget.end.day,
-              ))) {
-            error = '分配日期必须位于预算周期内：$line';
-            return null;
-          }
-          allocations.add(BudgetAllocation(date: day, amount: value));
-        }
-        amount = allocations.fold<int>(0, (sum, item) => sum + item.amount);
-        if (allocations.isEmpty || amount <= 0) {
-          error = '至少填写一条有效的日历分配。';
-          return null;
-        }
-        break;
-    }
-
-    return BudgetItem(
-      id: existing?.id ?? newId(),
-      budgetId: budget.id,
-      name: name.isEmpty ? category?.name ?? '未命名小项' : name,
-      amount: amount,
-      categoryId: category?.id,
-      icon: selectedIcon,
-      color: existing?.color ??
-          (category == null ? 0xFF58B89A : _budgetCategoryColor(category.id)),
-      calculationType: calculationType,
-      formulaDays: formulaDays,
-      formulaDailyCost: formulaDailyCost,
-      allocations: allocations,
-      createdAt: existing?.createdAt ?? DateTime.now(),
-    );
-  }
-
-  final result = await showQingheFormSheet<BudgetItem>(
-    context: context,
-    title: existing == null ? '新增预算小项' : '编辑预算小项',
-    heightFactor: .92,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setSheetState) => ListView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          18,
-          20,
-          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+      child: Column(
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor:
-                    Theme.of(sheetContext).colorScheme.primaryContainer,
-                child: Icon(iconFromName(selectedIcon)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '额度、分类和图标都可以独立设置',
-                  style: Theme.of(sheetContext).textTheme.bodySmall,
-                ),
-              ),
-            ],
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).colorScheme.primaryContainer,
+            ),
+            child: Icon(
+              QingheIcons.wallet,
+              size: 34,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
           const SizedBox(height: 16),
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(labelText: '名称'),
-          ),
-          const SizedBox(height: 12),
-          QingheSelectField<BudgetCalculationType>(
-            label: '额度计算方式',
-            value: calculationType,
-            leading: QingheIcons.calculator,
-            options: const [
-              QingheSelectOption(
-                value: BudgetCalculationType.manual,
-                label: '手动填写',
-                icon: QingheIcons.edit,
-              ),
-              QingheSelectOption(
-                value: BudgetCalculationType.formula,
-                label: '公式：天数 × 每日额度',
-                icon: QingheIcons.calculator,
-              ),
-              QingheSelectOption(
-                value: BudgetCalculationType.calendar,
-                label: '日历逐日分配',
-                icon: QingheIcons.calendar,
-              ),
-            ],
-            onChanged: (value) {
-              setSheetState(() {
-                calculationType = value;
-                error = null;
-              });
-            },
-          ),
-          const SizedBox(height: 12),
-          if (calculationType == BudgetCalculationType.manual)
-            TextField(
-              controller: amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '额度',
-                prefixText: '¥ ',
-              ),
-            ),
-          if (calculationType == BudgetCalculationType.formula)
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: daysController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '天数'),
-                  ),
+          Text(
+            '当前周期还没有预算',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: dailyCostController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: '每日额度',
-                      prefixText: '¥ ',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          if (calculationType == BudgetCalculationType.calendar)
-            TextField(
-              controller: allocationController,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                labelText: '逐日分配',
-                hintText: '2026-07-01, 30.00\n2026-07-02, 45.00',
-                helperText: '每行填写“日期, 金额”，总额自动汇总。',
-              ),
-            ),
-          const SizedBox(height: 12),
-          QingheSelectField<String>(
-            label: '关联分类',
-            value: selectedCategory,
-            leading: QingheIcons.category,
-            options: [
-              const QingheSelectOption(
-                value: '__none__',
-                label: '不自动关联分类',
-                icon: QingheIcons.close,
-              ),
-              ...categories.map(
-                (category) => QingheSelectOption(
-                  value: category.id,
-                  label: category.name,
-                  icon: iconFromName(category.icon),
-                ),
-              ),
-            ],
-            onChanged: (value) {
-              setSheetState(() {
-                selectedCategory = value;
-                if (value != '__none__') {
-                  final category = categories
-                      .where((item) => item.id == value)
-                      .firstOrNull;
-                  if (category != null &&
-                      (existing == null || selectedIcon == existing.icon)) {
-                    selectedIcon = category.icon;
-                  }
-                }
-              });
-            },
           ),
-          const SizedBox(height: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () async {
-              final icon = await showQingheIconPickerSheet(
-                context: sheetContext,
-                selectedKey: selectedIcon,
-                title: '选择预算小项图标',
-              );
-              if (icon != null) setSheetState(() => selectedIcon = icon);
-            },
-            child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(sheetContext)
-                    .colorScheme
-                    .surfaceContainerHighest
-                    .withValues(alpha: .55),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Theme.of(sheetContext)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: .48),
+          const SizedBox(height: 6),
+          Text(
+            '创建预算后，可以追踪使用进度、每日趋势和超支风险。',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Icon(iconFromName(selectedIcon)),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('小项图标', style: TextStyle(fontSize: 11)),
-                        SizedBox(height: 2),
-                        Text('点击选择', style: TextStyle(fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                  ),
-                  const Icon(QingheIcons.next, size: 18),
-                ],
-              ),
-            ),
           ),
-          if (error != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              error!,
-              style: TextStyle(
-                color: Theme.of(sheetContext).colorScheme.error,
-              ),
-            ),
-          ],
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: () {
-                final parsed = parse();
-                if (parsed == null) {
-                  setSheetState(() {});
-                } else {
-                  Navigator.pop(sheetContext, parsed);
-                }
-              },
-              icon: const Icon(QingheIcons.check, size: 18),
-              label: const Text('保存小项'),
+              onPressed: onCreate,
+              icon: const Icon(QingheIcons.add),
+              label: const Text('创建第一个预算'),
             ),
           ),
         ],
       ),
-    ),
-  );
-
-  nameController.dispose();
-  amountController.dispose();
-  daysController.dispose();
-  dailyCostController.dispose();
-  allocationController.dispose();
-  return result;
+    );
+  }
 }
 
-int _budgetCategoryColor(String categoryId) {
-  const colors = <int>[
-    0xFFFFA86B,
-    0xFF65A9E8,
-    0xFFE789A4,
-    0xFF8A7DE0,
-    0xFF63BAA5,
-    0xFFE5B75D,
-  ];
-  return colors[categoryId.hashCode.abs() % colors.length];
+class _BudgetProgressRow extends StatelessWidget {
+  const _BudgetProgressRow({required this.snapshot, required this.onTap});
+
+  final _BudgetItemSnapshot snapshot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = Color(snapshot.item.color);
+    final progress = snapshot.progress;
+    final danger = progress >= .9;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .13),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      iconFromName(snapshot.item.icon),
+                      color: color,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          snapshot.item.name,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '预算 ${moneyText(snapshot.item.amount)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        moneyText(snapshot.spent),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        '${(progress * 100).round()}%',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: danger ? scheme.error : scheme.primary,
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 3),
+                  const Icon(QingheIcons.next, size: 17),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress.clamp(0, 1).toDouble(),
+                  minHeight: 5,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation(
+                    danger ? const Color(0xFFFF633D) : color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-String _budgetDate(DateTime value) =>
-    '${value.year}-${value.month.toString().padLeft(2, '0')}-'
-    '${value.day.toString().padLeft(2, '0')}';
+class _ArchivedBudgetStrip extends StatelessWidget {
+  const _ArchivedBudgetStrip({required this.budgets});
 
-extension _FirstOrNull<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
+  final List<Budget> budgets;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: math.min(budgets.length, 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final budget = budgets[index];
+          return SizedBox(
+            width: 210,
+            child: GlassPanel(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(QingheIcons.archive, size: 18),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          budget.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  MoneyText(budget.totalAmount, size: 18),
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat('yyyy.MM.dd').format(budget.end),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

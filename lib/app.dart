@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_theme.dart';
 import 'features/shell.dart';
@@ -32,6 +33,13 @@ class QingheApp extends StatelessWidget {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: '青荷记账',
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: const [Locale('zh', 'CN')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             theme: qingheTheme(
               Brightness.light,
               seedColor: seed,

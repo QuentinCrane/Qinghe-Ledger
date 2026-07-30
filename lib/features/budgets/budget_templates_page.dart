@@ -6,6 +6,7 @@ import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
+import 'budget_calendar_sheet.dart';
 
 class BudgetTemplatesPage extends StatelessWidget {
   const BudgetTemplatesPage({super.key});
@@ -212,11 +213,10 @@ class _TemplateCard extends StatelessWidget {
                   title: const Text('开始日期'),
                   subtitle: Text(_date(start)),
                   onTap: () async {
-                    final selected = await showDatePicker(
+                    final selected = await showQingheCalendarPicker(
                       context: dialogContext,
                       initialDate: start,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
+                      title: '选择开始日期',
                     );
                     if (selected != null) {
                       setDialogState(() => start = selected);
@@ -228,11 +228,11 @@ class _TemplateCard extends StatelessWidget {
                   title: const Text('结束日期'),
                   subtitle: Text(_date(end)),
                   onTap: () async {
-                    final selected = await showDatePicker(
+                    final selected = await showQingheCalendarPicker(
                       context: dialogContext,
                       initialDate: end,
                       firstDate: start,
-                      lastDate: DateTime(2100),
+                      title: '选择结束日期',
                     );
                     if (selected != null) {
                       setDialogState(

@@ -109,8 +109,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
       }
     }
 
+    final groups = _groupEntries(entries);
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EntryEditorPage()),
+        ),
+        child: const Icon(QingheIcons.add_rounded),
+      ),
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
@@ -245,30 +254,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     action: _hasFilters ? '清除筛选' : null,
                     onAction: _hasFilters ? _clearFilters : null,
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-                    itemCount: entries.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 132),
+                    itemCount: groups.length,
                     itemBuilder: (context, index) {
-                      final entry = entries[index];
-                      return GlassPanel(
-                        padding: EdgeInsets.zero,
-                        radius: 18,
-                        child: EntryTile(
-                          entry: entry,
-                          categoryName:
-                              store.categoryById(entry.categoryId)?.name ??
-                                  '未分类',
-                          walletName:
-                              store.walletById(entry.walletId)?.name ?? '未知钱包',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => EntryEditorPage(existing: entry),
-                            ),
-                          ),
-                          onDelete: () => store.deleteEntry(entry.id),
-                        ),
+                      final group = groups[index];
+                      return _TransactionDaySection(
+                        group: group,
+                        store: store,
                       );
                     },
                   ),
@@ -992,6 +985,143 @@ class _GuideTimeline extends StatelessWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransactionDayGroup {
+  const _TransactionDayGroup({
+    required this.date,
+    required this.entries,
+    required this.expense,
+    required this.income,
+  });
+
+  final DateTime date;
+  final List<LedgerEntry> entries;
+  final int expense;
+  final int income;
+}
+
+List<_TransactionDayGroup> _groupEntries(List<LedgerEntry> entries) {
+  final grouped = <DateTime, List<LedgerEntry>>{};
+  for (final entry in entries) {
+    final day = DateTime(entry.date.year, entry.date.month, entry.date.day);
+    grouped.putIfAbsent(day, () => <LedgerEntry>[]).add(entry);
+  }
+  final days = grouped.keys.toList()..sort((left, right) => right.compareTo(left));
+  return days.map((date) {
+    final rows = grouped[date]!..sort((left, right) => right.date.compareTo(left.date));
+    var expense = 0;
+    var income = 0;
+    for (final entry in rows) {
+      if (entry.excludeFromAnalytics) continue;
+      if (entry.type == EntryType.expense) {
+        expense += entry.amount;
+      } else {
+        income += entry.amount;
+      }
+    }
+    return _TransactionDayGroup(
+      date: date,
+      entries: rows,
+      expense: expense,
+      income: income,
+    );
+  }).toList(growable: false);
+}
+
+class _TransactionDaySection extends StatelessWidget {
+  const _TransactionDaySection({
+    required this.group,
+    required this.store,
+  });
+
+  final _TransactionDayGroup group;
+  final dynamic store;
+
+  @override
+  Widget build(BuildContext context) {
+    final week = const ['一', '二', '三', '四', '五', '六', '日'][group.date.weekday - 1];
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 7),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${group.date.month}月${group.date.day}日 周$week',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                  ),
+                ),
+                if (group.expense > 0)
+                  Text(
+                    '支出 ${moneyText(group.expense)}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.error,
+                        ),
+                  ),
+                if (group.expense > 0 && group.income > 0)
+                  const SizedBox(width: 8),
+                if (group.income > 0)
+                  Text(
+                    '收入 ${moneyText(group.income)}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                  ),
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: .55),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: group.entries.indexed.map((row) {
+                final index = row.$1;
+                final entry = row.$2;
+                return Column(
+                  children: [
+                    EntryTile(
+                      entry: entry,
+                      categoryName:
+                          store.categoryById(entry.categoryId)?.name ?? '未分类',
+                      walletName:
+                          store.walletById(entry.walletId)?.name ?? '未知钱包',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EntryEditorPage(existing: entry),
+                        ),
+                      ),
+                      onDelete: () => store.deleteEntry(entry.id),
+                    ),
+                    if (index != group.entries.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 60,
+                        color: scheme.outlineVariant.withValues(alpha: .45),
+                      ),
+                  ],
+                );
+              }).toList(growable: false),
+            ),
+          ),
         ],
       ),
     );

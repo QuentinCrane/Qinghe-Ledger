@@ -33,9 +33,8 @@ class AppShell extends StatelessWidget {
           index: store.selectedTab,
           children: pages,
         ),
-        floatingActionButton: store.selectedTab == 4
-            ? null
-            : FloatingActionButton(
+        floatingActionButton: store.selectedTab == 0 || store.selectedTab == 1
+            ? FloatingActionButton(
                 heroTag: 'quick-add',
                 onPressed: () {
                   Navigator.push<void>(
@@ -46,7 +45,8 @@ class AppShell extends StatelessWidget {
                   );
                 },
                 child: const Icon(QingheIcons.add, size: 24),
-              ),
+              )
+            : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
           top: false,

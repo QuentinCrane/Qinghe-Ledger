@@ -10,10 +10,29 @@ import '../analytics/analytics_engine.dart';
 import '../goals/goals_page.dart';
 import '../reports/reports_page.dart';
 import '../transactions/entry_editor.dart';
+import '../calendar/calendar_page.dart';
+import '../import/statement_import_page.dart';
+import '../import/statement_models.dart';
+import '../settings/category_manager_page.dart';
+import 'home_shortcuts_page.dart';
 import '../wallets/wallets_page.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  List<String> shortcutIds = const [
+    'goals',
+    'reports',
+    'wallets',
+    'import',
+    'calendar',
+    'reimbursements',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +49,7 @@ class HomePage extends StatelessWidget {
     final expense = totals.netExpense;
     final income = totals.ordinaryIncome;
     final cashFlow = totals.cashFlow;
-    final recent = _latestEntries(store.entries, 3);
+    final recent = _latestEntries(store.entries, 5);
     final period = AnalyticsPeriod.fromAnchor(
       AnalyticsPeriodKind.month,
       now,
@@ -126,48 +145,38 @@ class HomePage extends StatelessWidget {
                       onTap: () => store.setTab(2),
                     ),
                   ),
-                const SectionHeader('快捷入口'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Shortcut(
-                        icon: QingheIcons.savings_outlined,
-                        label: '存钱目标',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const GoalsPage(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Shortcut(
-                        icon: QingheIcons.calendar_month_outlined,
-                        label: '报告中心',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ReportsPage(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Shortcut(
-                        icon: QingheIcons.account_balance_wallet_outlined,
-                        label: '钱包管理',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const WalletsPage(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                SectionHeader(
+                  '快捷入口',
+                  action: '管理',
+                  onAction: () => _manageShortcuts(context),
+                ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    childAspectRatio: 1.08,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemCount: shortcutIds.length,
+                  itemBuilder: (context, index) {
+                    final item = _shortcutItem(shortcutIds[index]);
+                    return _Shortcut(
+                      icon: item.icon,
+                      label: item.title,
+                      subtitle: item.subtitle,
+                      onTap: () => _openShortcut(context, item.id),
+                    );
+                  },
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _openAllShortcuts(context),
+                    icon: const Icon(QingheIcons.chevron_right, size: 16),
+                    label: const Text('全部入口'),
+                  ),
                 ),
                 SectionHeader(
                   '最近流水',
@@ -257,6 +266,89 @@ class HomePage extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  HomeShortcutItem _shortcutItem(String id) =>
+      homeShortcutCatalog.firstWhere((item) => item.id == id);
+
+  Future<void> _openAllShortcuts(BuildContext context) async {
+    final id = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeShortcutCatalogPage()),
+    );
+    if (id != null && context.mounted) {
+      _openShortcut(context, id);
+    }
+  }
+
+  Future<void> _manageShortcuts(BuildContext context) async {
+    final result = await Navigator.push<List<String>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HomeShortcutManagerPage(initialIds: shortcutIds),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => shortcutIds = result);
+    }
+  }
+
+  void _openShortcut(BuildContext context, String id) {
+    final store = LedgerScope.read(context);
+    switch (id) {
+      case 'goals':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const GoalsPage()));
+        break;
+      case 'reports':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage()));
+        break;
+      case 'wallets':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsPage()));
+        break;
+      case 'import':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const StatementImportPage(
+              initialSource: StatementSource.auto,
+            ),
+          ),
+        );
+        break;
+      case 'calendar':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()));
+        break;
+      case 'reimbursements':
+        final now = DateTime.now();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AnalyticsDetailPage(
+              kind: AnalyticsDetailKind.reimbursements,
+              period: AnalyticsPeriod.fromAnchor(AnalyticsPeriodKind.month, now),
+            ),
+          ),
+        );
+        break;
+      case 'entry':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const EntryEditorPage()));
+        break;
+      case 'budgets':
+        store.setTab(2);
+        break;
+      case 'analytics':
+        store.setTab(3);
+        break;
+      case 'categories':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CategoryManagerPage()),
+        );
+        break;
+      case 'settings':
+        store.setTab(4);
+        break;
+    }
   }
 
   Future<void> _showReimburse(
@@ -431,74 +523,104 @@ class _BalanceHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final heroColor = scheme.primary;
     return RepaintBoundary(
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: .025),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 34,
-              height: 3,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text('净资产余额', style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 6),
-            MoneyText(
-              balance,
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -.8,
-                  ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '本月现金流  ${cashFlow >= 0 ? '+' : ''}${moneyText(cashFlow)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FilledButton.icon(
-                  onPressed: onAdd,
-                  icon: const Icon(QingheIcons.add_rounded, size: 18),
-                  label: const Text('记一笔'),
+            height: 154,
+            padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
+            decoration: BoxDecoration(
+              color: heroColor,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: heroColor.withValues(alpha: .18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
-          ],
-        ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -8,
+                  bottom: -20,
+                  child: Icon(
+                    QingheIcons.leaf,
+                    size: 118,
+                    color: Colors.white.withValues(alpha: .10),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '净资产余额',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                color: Colors.white.withValues(alpha: .90),
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          QingheIcons.preview,
+                          size: 16,
+                          color: Colors.white.withValues(alpha: .82),
+                        ),
+                        const Spacer(),
+                        const Icon(
+                          QingheIcons.chevron_right,
+                          size: 20,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    MoneyText(
+                      balance,
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -.8,
+                          ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '本月现金流  ${cashFlow >= 0 ? '+' : ''}${moneyText(cashFlow)}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .92),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    SizedBox(
+                      height: 34,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          foregroundColor: heroColor,
+                          backgroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        onPressed: onAdd,
+                        icon: const Icon(QingheIcons.edit_note_rounded, size: 17),
+                        label: const Text('记一笔'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
 }
 
 class _MonthlyFlowStrip extends StatelessWidget {
@@ -673,27 +795,65 @@ class _Shortcut extends StatelessWidget {
   const _Shortcut({
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-      child: Column(
-        children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 13, 8, 11),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .58),
+            ),
+            borderRadius: BorderRadius.circular(18),
           ),
-        ],
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: scheme.primary, size: 23),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -118,9 +118,6 @@ void main() {
       expect(snapshot.noSpendDays, 29);
       expect(snapshot.series, hasLength(31));
       expect(snapshot.heatmap, hasLength(31));
-      expect(snapshot.rollingTrend, hasLength(6));
-      expect(snapshot.rollingTrend.last.period.label, '2026年7月');
-      expect(snapshot.rollingTrend.last.cashFlow, 8000);
       expect(snapshot.cashFlowEvents, hasLength(3));
       expect(
         snapshot.cashFlowEvents.map((event) => event.amount),

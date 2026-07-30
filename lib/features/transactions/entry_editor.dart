@@ -4,6 +4,7 @@ import '../../core/qinghe_icons.dart';
 import '../../models/entities.dart';
 import '../../state/ledger_scope.dart';
 import '../../widgets/qinghe_widgets.dart';
+import '../analytics/analytics_period_picker.dart';
 
 class EntryEditorPage extends StatefulWidget {
   const EntryEditorPage({super.key, this.existing});
@@ -305,11 +306,12 @@ class _EntryEditorPageState extends State<EntryEditorPage> {
             title: const Text('发生日期'),
             subtitle: Text(_formatDate(date)),
             onTap: () async {
-              final value = await showDatePicker(
+              final value = await showQingheDatePicker(
                 context: context,
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
                 initialDate: date,
+                title: '选择发生日期',
               );
               if (value != null && mounted) setState(() => date = value);
             },

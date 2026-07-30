@@ -10,6 +10,7 @@ import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
 import 'analytics_charts.dart';
 import 'analytics_engine.dart';
+import 'analytics_period_picker.dart';
 import 'deep_dive_engine.dart';
 
 enum DeepDiveSection { overview, behavior, risk, quality }
@@ -107,7 +108,7 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text(
           '高级分析工作台',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
         ),
         actions: [
           IconButton(
@@ -118,7 +119,7 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+        padding: const EdgeInsets.fromLTRB(10, 1, 10, 96),
         children: [
           _FilterPanel(
             start: start,
@@ -143,9 +144,10 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
             onReset: () {
               final now = DateTime.now();
               setState(() {
-                start = DateTime(now.year, now.month - 2, 1);
-                end = DateTime(now.year, now.month + 1)
-                    .subtract(const Duration(microseconds: 1));
+                start = widget.initialStart ?? DateTime(now.year, now.month, 1);
+                end = widget.initialEnd ??
+                    DateTime(now.year, now.month + 1)
+                        .subtract(const Duration(microseconds: 1));
                 walletIds.clear();
                 categoryIds.clear();
                 tags.clear();
@@ -154,14 +156,14 @@ class _DeepDiveAnalyticsPageState extends State<DeepDiveAnalyticsPage> {
               });
             },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 7),
           _DeepDiveHero(snapshot: snapshot),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _SectionSelector(
             value: section,
             onChanged: (value) => setState(() => section = value),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           AnimatedSwitcher(
             duration: store.reducedMotion
                 ? Duration.zero
@@ -280,13 +282,12 @@ class _FilterPanel extends StatelessWidget {
     return GlassPanel(
       padding: EdgeInsets.zero,
       child: ExpansionTile(
-        initiallyExpanded: false,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        leading: const Icon(QingheIcons.tune_rounded, size: 20),
-        title: const Text(
-          '分析范围与口径',
-          style: TextStyle(fontWeight: FontWeight.w900),
+        initiallyExpanded: true,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 0),
+        childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                title: const Text(
+          '筛选范围',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
         ),
         subtitle: Text(
           '$dateLabel · ${useNetExpense ? '净支出' : '原始支出'}'
@@ -331,42 +332,23 @@ class _FilterPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              ActionChip(
-                label: const Text('近30天'),
-                onPressed: () {
-                  final today = DateTime.now();
-                  onEndChanged(DateTime(
-                      today.year, today.month, today.day, 23, 59, 59, 999));
-                  onStartChanged(DateTime(today.year, today.month, today.day)
-                      .subtract(const Duration(days: 29)));
-                },
-              ),
-              ActionChip(
-                label: const Text('近3个月'),
-                onPressed: () {
-                  final today = DateTime.now();
-                  onEndChanged(DateTime(
-                      today.year, today.month, today.day, 23, 59, 59, 999));
-                  onStartChanged(
-                      DateTime(today.year, today.month - 3, today.day));
-                },
-              ),
-              ActionChip(
-                label: const Text('今年'),
-                onPressed: () {
-                  final today = DateTime.now();
-                  onStartChanged(DateTime(today.year));
-                  onEndChanged(DateTime(today.year, 12, 31, 23, 59, 59, 999));
-                },
-              ),
-            ],
+          const SizedBox(height: 7),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '工作台沿用分析页顶部选择的时间范围；需要精确调整时，可直接修改上方开始和结束日期。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    height: 1.35,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
@@ -376,7 +358,7 @@ class _FilterPanel extends StatelessWidget {
             selected: {useNetExpense},
             onSelectionChanged: (values) => onNetChanged(values.first),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _FilterWrap(
             title: '钱包',
             values: wallets.map((wallet) => (wallet.id, wallet.name)).toList(),
@@ -445,11 +427,12 @@ class _DateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton(
       onPressed: () async {
-        final picked = await showDatePicker(
+        final picked = await showQingheDatePicker(
           context: context,
           initialDate: value,
           firstDate: firstDate,
           lastDate: lastDate,
+          title: label,
         );
         if (picked != null) onChanged(picked);
       },
@@ -562,75 +545,123 @@ class _DeepDiveHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = snapshot.cashFlow >= 0;
-    final color =
-        positive ? AnalyticsPalette.positive : AnalyticsPalette.expense;
+    final color = positive
+        ? AnalyticsPalette.positive
+        : AnalyticsPalette.expense;
+    final scheme = Theme.of(context).colorScheme;
     return GlassPanel(
-      radius: 28,
-      padding: const EdgeInsets.all(18),
+      radius: 16,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  snapshot.filter.useNetExpense ? '净支出分析' : '原始支出分析',
-                  style: TextStyle(color: color, fontWeight: FontWeight.w900),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      snapshot.filter.useNetExpense ? '净支出口径' : '原始支出口径',
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 10.2,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${positive ? '+' : '-'}${moneyText(snapshot.cashFlow.abs())}',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 20,
+                        height: 1,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.55,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
-              Text(
-                '${snapshot.transactionCount} 笔流水',
-                style: Theme.of(context).textTheme.labelLarge,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '${snapshot.transactionCount} 笔流水',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10.5,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            positive ? '区间净现金流' : '区间现金流缺口',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 3),
-          MoneyText(
-            snapshot.cashFlow.abs(),
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: color,
-                ),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 18,
-            runSpacing: 10,
+          const SizedBox(height: 8),
+          Container(height: 1, color: scheme.outlineVariant.withValues(alpha: .48)),
+          const SizedBox(height: 7),
+          Row(
             children: [
-              _InlineMetric(
-                label: '收入',
-                value: moneyText(snapshot.income),
-              ),
-              _InlineMetric(
-                label: '净支出',
-                value: moneyText(snapshot.netExpense),
-              ),
-              _InlineMetric(
-                label: '报销扣回',
-                value: moneyText(snapshot.reimbursed),
-              ),
-              _InlineMetric(
-                label: '储蓄率',
-                value: snapshot.savingsRateDisplay,
-              ),
+              Expanded(child: _DeepDiveMetric(label: '收入', value: moneyText(snapshot.income), color: AnalyticsPalette.income)),
+              const _DeepDiveMetricDivider(),
+              Expanded(child: _DeepDiveMetric(label: '净支出', value: moneyText(snapshot.netExpense), color: AnalyticsPalette.expense)),
+              const _DeepDiveMetricDivider(),
+              Expanded(child: _DeepDiveMetric(label: '现金流', value: moneyText(snapshot.cashFlow), color: color)),
+              const _DeepDiveMetricDivider(),
+              Expanded(child: _DeepDiveMetric(label: '储蓄率', value: snapshot.savingsRateDisplay, color: AnalyticsPalette.positive)),
             ],
           ),
         ],
       ),
     );
   }
+}
+
+class _DeepDiveMetric extends StatelessWidget {
+  const _DeepDiveMetric({required this.label, required this.value, required this.color});
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 8.2)),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              height: 1,
+              fontWeight: FontWeight.w900,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeepDiveMetricDivider extends StatelessWidget {
+  const _DeepDiveMetricDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 1,
+        height: 25,
+        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .52),
+      );
 }
 
 class _InlineMetric extends StatelessWidget {
@@ -661,6 +692,15 @@ class _SectionSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return SegmentedButton<DeepDiveSection>(
       showSelectedIcon: false,
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 10.2, fontWeight: FontWeight.w800),
+        ),
+      ),
       segments: const [
         ButtonSegment(value: DeepDiveSection.overview, label: Text('总览')),
         ButtonSegment(value: DeepDiveSection.behavior, label: Text('行为')),
@@ -684,110 +724,316 @@ class _OverviewSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 1.55,
-          physics: const NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
+        Row(
           children: [
-            StatCard(
-              label: '日均支出',
-              value: moneyText(snapshot.averageDailyExpense),
-              icon: QingheIcons.calendar_today_outlined,
+            Expanded(
+              child: _DeepDiveMiniStat(
+                label: '日均支出',
+                value: moneyText(snapshot.averageDailyExpense),
+                icon: QingheIcons.calendar,
+                color: AnalyticsPalette.positive,
+              ),
             ),
-            StatCard(
-              label: '单笔中位数',
-              value: moneyText(snapshot.medianExpense),
-              icon: QingheIcons.balance_outlined,
+            const SizedBox(width: 6),
+            Expanded(
+              child: _DeepDiveMiniStat(
+                label: '单笔中位数',
+                value: moneyText(snapshot.medianExpense),
+                icon: QingheIcons.scales,
+                color: AnalyticsPalette.income,
+              ),
             ),
-            StatCard(
-              label: '支出笔数',
-              value: '${snapshot.expenseCount}',
-              icon: QingheIcons.receipt_long_outlined,
-              color: AnalyticsPalette.expense,
-            ),
-            StatCard(
-              label: '波动系数',
-              value: snapshot.volatility.toStringAsFixed(2),
-              icon: QingheIcons.multiline_chart_rounded,
-              color: AnalyticsPalette.warning,
+            const SizedBox(width: 6),
+            Expanded(
+              child: _DeepDiveMiniStat(
+                label: '波动系数',
+                value: snapshot.volatility.toStringAsFixed(2),
+                icon: QingheIcons.wave,
+                color: AnalyticsPalette.warning,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: GlassPanel(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '净支出趋势',
+                      style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 2),
+                    InteractiveTrendChart(series: snapshot.series, height: 145),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: GlassPanel(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '支出 Top5',
+                      style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var index = 0; index < min(5, snapshot.categories.length); index++)
+                      _DeepDiveTopRow(
+                        item: snapshot.categories[index],
+                        maximum: snapshot.categories.isEmpty ? 1 : snapshot.categories.first.amount,
+                      ),
+                    if (snapshot.categories.isEmpty)
+                      Text(
+                        '暂无分类数据',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        GlassPanel(
+          radius: 16,
+          padding: const EdgeInsets.fromLTRB(9, 8, 9, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '数据质量',
+                style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 7),
+              Row(
+                children: [
+                  _DeepDiveQualityScore(snapshot: snapshot),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        for (final signal in snapshot.dataQuality.take(3))
+                          _DeepDiveQualityLine(signal: signal),
+                        if (snapshot.dataQuality.isEmpty)
+                          const _DeepDiveQualityLine(
+                            signal: DataQualitySignal(
+                              label: '完整记录',
+                              count: 0,
+                              detail: '当前筛选范围内没有明显质量问题',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
         const SectionHeader('现金流桥'),
         GlassPanel(
+          radius: 16,
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 5),
           child: CashFlowBridgeChart(
             income: snapshot.income,
             expense: snapshot.grossExpense,
             reimbursed: snapshot.reimbursed,
-          ),
-        ),
-        const SectionHeader('收支趋势'),
-        GlassPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CompactSectionTitle(
-                title: '趋势曲线',
-                infoTitle: '趋势聚合',
-                infoMessage: '短区间按日展示，长区间自动按月聚合；拖动图表可以查看每个节点。',
-              ),
-              const SizedBox(height: 12),
-              InteractiveTrendChart(series: snapshot.series, height: 270),
-            ],
-          ),
-        ),
-        const SectionHeader('分段现金流'),
-        GlassPanel(
-          child: CashFlowColumnChart(
-            series: snapshot.series,
-            height: 230,
+            height: 170,
           ),
         ),
         const SectionHeader('累计净现金流'),
         GlassPanel(
+          radius: 16,
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 5),
           child: CumulativeCashFlowChart(
             series: snapshot.series,
-            height: 230,
+            height: 176,
           ),
-        ),
-        const SectionHeader('分类结构排行'),
-        GlassPanel(
-          child: RankedAmountBarChart(
-            items: snapshot.categories
-                .map(
-                  (item) => RankedAmountDatum(
-                    label: item.label,
-                    amount: item.amount,
-                    subtitle:
-                        '${item.count} 笔${item.subtitle == null ? '' : ' · ${item.subtitle}'}',
-                  ),
-                )
-                .toList(growable: false),
-            emptyText: '当前筛选范围内暂无支出分类数据',
-          ),
-        ),
-        const SectionHeader('钱包支出流向'),
-        _NamedAmountList(
-          items: snapshot.wallets,
-          emptyText: '当前筛选范围内暂无钱包支出数据',
-        ),
-        const SectionHeader('流水来源构成'),
-        _CompositionStrip(
-          items: snapshot.sources,
-          emptyText: '当前筛选范围内暂无来源数据',
-        ),
-        const SectionHeader('金额最高的流水'),
-        _TopTransactions(
-          entries: snapshot.entries
-              .where((entry) => entry.type == EntryType.expense)
-              .toList()
-            ..sort((left, right) => right.amount.compareTo(left.amount)),
-          categoryName: (id) => store.categoryById(id)?.name ?? '未知分类',
         ),
       ],
+    );
+  }
+}
+
+class _DeepDiveMiniStat extends StatelessWidget {
+  const _DeepDiveMiniStat({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      radius: 14,
+      padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1,
+                fontWeight: FontWeight.w900,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 8),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeepDiveTopRow extends StatelessWidget {
+  const _DeepDiveTopRow({required this.item, required this.maximum});
+
+  final NamedAmount item;
+  final int maximum;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = maximum <= 0 ? 0.0 : item.amount / maximum;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 34,
+            child: Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                minHeight: 4,
+                value: ratio.clamp(0.0, 1.0).toDouble(),
+                color: AnalyticsPalette.positive,
+                backgroundColor: AnalyticsPalette.positive.withValues(alpha: .09),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
+          SizedBox(
+            width: 45,
+            child: Text(
+              moneyText(item.amount),
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeepDiveQualityScore extends StatelessWidget {
+  const _DeepDiveQualityScore({required this.snapshot});
+
+  final DeepDiveSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final problemCount = snapshot.dataQuality.fold<int>(0, (sum, item) => sum + item.count);
+    final score = (100 - min(45, problemCount * 3)).clamp(0, 100).toInt();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          score >= 90 ? '优秀' : score >= 75 ? '良好' : '待优化',
+          style: const TextStyle(
+            color: AnalyticsPalette.positive,
+            fontSize: 11,
+            height: 1,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '$score 分',
+          style: const TextStyle(fontSize: 15, height: 1, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 7),
+        SizedBox(
+          width: 72,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: score / 100,
+              minHeight: 5,
+              color: AnalyticsPalette.positive,
+              backgroundColor: AnalyticsPalette.positive.withValues(alpha: .10),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeepDiveQualityLine extends StatelessWidget {
+  const _DeepDiveQualityLine({required this.signal});
+
+  final DataQualitySignal signal;
+
+  @override
+  Widget build(BuildContext context) {
+    final okay = signal.count == 0;
+    final color = okay ? AnalyticsPalette.positive : AnalyticsPalette.warning;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(okay ? QingheIcons.check : QingheIcons.warning, size: 12, color: color),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              signal.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10.0, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Text(
+            signal.count == 0 ? '正常' : '${signal.count}',
+            style: TextStyle(fontSize: 10.0, fontWeight: FontWeight.w900, color: color),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1044,7 +1290,7 @@ class _CompositionStrip extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           ...List.generate(items.length, (index) {
             final item = items[index];
             final share = total <= 0 ? 0.0 : item.amount / total;
@@ -1383,7 +1629,7 @@ class _BudgetRiskList extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 ProgressBar(value: item.utilization.clamp(0.0, 1.0)),
                 const SizedBox(height: 8),
                 Row(

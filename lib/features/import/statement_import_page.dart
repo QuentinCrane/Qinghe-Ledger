@@ -9,6 +9,7 @@ import '../../services/platform_storage.dart';
 import '../../state/ledger_scope.dart';
 import '../../state/ledger_store.dart';
 import '../../widgets/qinghe_widgets.dart';
+import '../analytics/analytics_period_picker.dart';
 import 'statement_import_service.dart';
 import 'statement_models.dart';
 import 'statement_parser.dart';
@@ -933,11 +934,12 @@ class _StatementImportPageState extends State<StatementImportPage> {
 
   Future<void> _pickDate(bool start) async {
     final initial = start ? _rangeStart : _rangeEnd;
-    final value = await showDatePicker(
+    final value = await showQingheDatePicker(
       context: context,
       initialDate: initial ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      title: start ? '选择开始日期' : '选择结束日期',
     );
     if (value == null) return;
     setState(() {
@@ -1123,33 +1125,82 @@ class _StepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['文件', '时间', '规则', '记录'];
+    const labels = ['选择文件', '选择范围', '导入选项', '预览确认'];
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(labels.length, (index) {
-          final active = index <= current;
+          final completed = index < current;
+          final active = index == current;
+          final color = completed || active ? scheme.primary : scheme.outlineVariant;
           return Expanded(
-            child: Column(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(99),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: completed
+                              ? scheme.primary.withValues(alpha: .10)
+                              : active
+                                  ? scheme.primary
+                                  : scheme.surfaceContainerHighest,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color),
+                        ),
+                        alignment: Alignment.center,
+                        child: completed
+                            ? Icon(
+                                QingheIcons.check,
+                                size: 16,
+                                color: scheme.primary,
+                              )
+                            : Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  color: active
+                                      ? scheme.onPrimary
+                                      : scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        labels[index],
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: active || completed
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                              fontWeight: active
+                                  ? FontWeight.w900
+                                  : FontWeight.w600,
+                              fontSize: 10,
+                            ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  labels[index],
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                      ),
-                ),
+                if (index != labels.length - 1)
+                  Expanded(
+                    child: Container(
+                      height: 1.5,
+                      margin: const EdgeInsets.only(top: 13),
+                      color: index < current
+                          ? scheme.primary.withValues(alpha: .65)
+                          : scheme.outlineVariant,
+                    ),
+                  ),
               ],
             ),
           );

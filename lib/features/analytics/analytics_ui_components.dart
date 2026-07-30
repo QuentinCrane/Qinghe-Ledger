@@ -4,31 +4,53 @@ class AnalyticsSurfaceCard extends StatelessWidget {
   const AnalyticsSurfaceCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(10),
     this.onTap,
-    this.radius = 18,
+    this.radius = 16,
+    this.backgroundColor,
+    this.showShadow = true,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final double radius;
+  final Color? backgroundColor;
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .58)),
+      side: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: dark ? .38 : .58),
+      ),
     );
-    return Material(
-      color: scheme.surfaceContainerLowest,
+    final card = Material(
+      color: backgroundColor ?? scheme.surfaceContainerLowest,
       shape: shape,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
       ),
+    );
+    if (!showShadow) return card;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .10 : .035),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: card,
     );
   }
 }
@@ -37,13 +59,17 @@ class AnalyticsChartCard extends StatelessWidget {
   const AnalyticsChartCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(14, 16, 14, 14),
+    this.padding = const EdgeInsets.fromLTRB(10, 9, 10, 7),
     this.label,
+    this.radius = 18,
+    this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final String? label;
+  final double radius;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +77,12 @@ class AnalyticsChartCard extends StatelessWidget {
       child: Semantics(
         container: true,
         label: label,
-        child: AnalyticsSurfaceCard(padding: padding, child: child),
+        child: AnalyticsSurfaceCard(
+          padding: padding,
+          radius: radius,
+          onTap: onTap,
+          child: child,
+        ),
       ),
     );
   }
@@ -84,10 +115,10 @@ class AnalyticsSegmentedControl extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: .72),
-        borderRadius: BorderRadius.circular(15),
+        color: scheme.surfaceContainerHigh.withValues(alpha: .58),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -98,20 +129,30 @@ class AnalyticsSegmentedControl extends StatelessWidget {
                 button: true,
                 child: InkWell(
                   onTap: option.onTap,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(11),
                   child: AnimatedContainer(
                     duration: reducedMotion
                         ? Duration.zero
-                        : const Duration(milliseconds: 180),
+                        : const Duration(milliseconds: 190),
                     curve: Curves.easeOutCubic,
                     padding: EdgeInsets.symmetric(
-                      vertical: compact ? 7 : 9,
+                      vertical: compact ? 4.5 : 7.5,
                       horizontal: 4,
                     ),
                     decoration: BoxDecoration(
-                      color:
-                          option.selected ? scheme.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      color: option.selected
+                          ? scheme.surfaceContainerLowest
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(11),
+                      boxShadow: option.selected
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: .05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
                     ),
                     alignment: Alignment.center,
                     child: Text(
@@ -119,9 +160,9 @@ class AnalyticsSegmentedControl extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: option.selected
-                            ? scheme.onPrimary
+                            ? scheme.primary
                             : scheme.onSurfaceVariant,
-                        fontSize: compact ? 12 : 12.5,
+                        fontSize: compact ? 12.0 : 13.2,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -158,15 +199,18 @@ class AnalyticsLegendItem extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(fontSize: 11.6),
+        ),
         if (value != null) ...[
           const SizedBox(width: 4),
           Text(
             value!,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
           ),
         ],
       ],
@@ -187,9 +231,9 @@ class AnalyticsStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
+        color: color.withValues(alpha: .10),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -222,7 +266,8 @@ class AnalyticsValueRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
         if (detail != null) ...[
           Text(detail!, style: Theme.of(context).textTheme.labelSmall),
           const SizedBox(width: 8),
@@ -230,10 +275,10 @@ class AnalyticsValueRow extends StatelessWidget {
         Text(
           value,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: valueColor,
-            fontWeight: FontWeight.w900,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+                color: valueColor,
+                fontWeight: FontWeight.w900,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
         ),
       ],
     );
@@ -258,19 +303,19 @@ class AnalyticsConclusionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnalyticsSurfaceCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 4,
-            height: 40,
+            height: 34,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(99),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,14 +326,22 @@ class AnalyticsConclusionCard extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                 ),
-                const SizedBox(height: 4),
-                Text(message, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 3),
+                Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        height: 1.35,
+                        fontSize: 11.5,
+                      ),
+                ),
               ],
             ),
           ),
           if (onTap != null)
-            Icon(Icons.chevron_right_rounded,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
         ],
       ),
     );
