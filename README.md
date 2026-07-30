@@ -38,18 +38,18 @@
 
 原仓库本地核心能力已按功能语义逐项映射；Supabase、登录、注册和管理员按需求主动移除。详细证据、文件映射与边界见：
 
-- `FEATURE_MATRIX.md`
+- [功能矩阵](docs/project/FEATURE_MATRIX.md)
 - `docs/11_原仓库功能逐项还原审计.md`
-- `FINAL_VERIFICATION_REPORT.md`
+- [最终功能核验报告](docs/audits/FINAL_VERIFICATION_REPORT.md)
 
 ## 验证与技术文档
 
 - `docs/18_微信支付宝流水导入与对账.md`：真实样例格式、字段映射、标签和去重规则；
 - `docs/20_微信支付宝流水导入实施计划与验收报告.md`：任务拆解、完成状态、退款口径和真机验收步骤；
-- `STATEMENT_SAMPLE_VALIDATION.txt`：对用户样例执行的隐私安全结构核验；
-- `SELF_CHECK_REPORT.md`：离线静态检查结果；
-- `FINAL_VERIFICATION_REPORT.md`：功能覆盖、差异和当前环境验证边界。
-- `CALCULATION_AUDIT_REPORT.md`：金额、钱包、退款、预算、报告和分析的逐公式审计。
+- [流水样例核验](docs/validation/legacy/STATEMENT_SAMPLE_VALIDATION.txt)：对用户样例执行的隐私安全结构核验；
+- [自检报告](docs/audits/SELF_CHECK_REPORT.md)：离线静态检查结果；
+- [最终功能核验报告](docs/audits/FINAL_VERIFICATION_REPORT.md)：功能覆盖、差异和当前环境验证边界；
+- [计算审计报告](docs/audits/CALCULATION_AUDIT_REPORT.md)：金额、钱包、退款、预算、报告和分析的逐公式审计。
 
 ## 工程原则
 
@@ -152,7 +152,7 @@ Android 原生侧保存文件：
 
 ## 验证状态
 
-当前交付环境没有 Flutter 和 Dart 命令，因此不能诚实地宣称已经在沙盒内编译出 APK。已经完成的检查记录在 `SELF_CHECK_REPORT.md`；请在本机运行构建脚本完成最终编译验证。
+当前本机环境已能够执行 Flutter、Dart 和 Android Release 构建。每次发布仍应从最新提交重新运行分析、测试和 APK 构建；历史验证边界记录在 [自检报告](docs/audits/SELF_CHECK_REPORT.md)。
 
 
 ## 增强模块文档
@@ -219,7 +219,7 @@ Android 原生侧保存文件：
 - 预算可安全删除，流水和钱包不受影响，结算档案可选择保留；
 - 报告生成增加封面、结果揭晓、关键词故事和封存完成四个阶段；
 - 全部核心财务公式集中到 `lib/core/finance_calculations.dart`；
-- 详细公式与边界见 `CALCULATION_AUDIT_REPORT.md` 和 `docs/25_预算删除报告仪式与计算审计.md`。
+- 详细公式与边界见 `docs/audits/CALCULATION_AUDIT_REPORT.md` 和 `docs/25_预算删除报告仪式与计算审计.md`。
 
 
 ## 1.9.1 支付宝方向与计算审计修复
@@ -232,4 +232,4 @@ Android 原生侧保存文件：
 - 导入批次的跳过与重复分别计数；
 - 日均、净支出、现金流和健康分继续使用统一计算模块。
 
-详细见 `docs/26_支付宝收入方向修复与样例验收.md` 和 `CALCULATION_AUDIT_REPORT.md`。
+详细见 `docs/26_支付宝收入方向修复与样例验收.md` 和 `docs/audits/CALCULATION_AUDIT_REPORT.md`。

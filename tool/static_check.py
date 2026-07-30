@@ -70,23 +70,23 @@ def check_required_files() -> None:
         'docs/23_流水筛选分析跳转与纯色视觉重构.md',
         'docs/24_交互图表刷新与浮动导航修复.md',
         'docs/25_预算删除报告仪式与计算审计.md',
-        'CALCULATION_AUDIT_REPORT.md',
-        'ALIPAY_DIRECTION_VALIDATION.txt',
-        'CALCULATION_AUDIT_VALIDATION.txt',
+        'docs/audits/CALCULATION_AUDIT_REPORT.md',
+        'docs/validation/legacy/ALIPAY_DIRECTION_VALIDATION.txt',
+        'docs/validation/legacy/CALCULATION_AUDIT_VALIDATION.txt',
         'docs/26_支付宝收入方向修复与样例验收.md',
         'assets/fonts/QinghePhosphor-Regular-subset.ttf',
         'assets/fonts/QinghePhosphor-Bold-subset.ttf',
         'assets/fonts/QinghePhosphor-Fill-subset.ttf',
         'assets/fonts/ICON_SUBSET_MANIFEST.json',
         'licenses/PHOSPHOR_ICONS_LICENSE.txt',
-        'STATEMENT_SAMPLE_VALIDATION.txt',
-        'JAVA_SYNTAX_CHECK.txt',
+        'docs/validation/legacy/STATEMENT_SAMPLE_VALIDATION.txt',
+        'docs/validation/legacy/JAVA_SYNTAX_CHECK.txt',
         'tool/validate_statement_samples.py',
         'tool/build_phosphor_subset.py',
-        'FEATURE_MATRIX.md',
-        'SELF_CHECK_REPORT.md',
-        'FINAL_VERIFICATION_REPORT.md',
-        'DELIVERY_MANIFEST.md',
+        'docs/project/FEATURE_MATRIX.md',
+        'docs/audits/SELF_CHECK_REPORT.md',
+        'docs/audits/FINAL_VERIFICATION_REPORT.md',
+        'docs/history/deliveries/legacy-root-package/DELIVERY_MANIFEST.md',
     ]
     missing = [path for path in required if not (ROOT / path).is_file()]
     if missing:
@@ -469,7 +469,7 @@ def check_v17_interaction_and_visuals() -> None:
 
 
 def check_documentation_consistency() -> None:
-    matrix = (ROOT / 'FEATURE_MATRIX.md').read_text(encoding='utf-8')
+    matrix = (ROOT / 'docs/project/FEATURE_MATRIX.md').read_text(encoding='utf-8')
     audit = (ROOT / 'docs/11_原仓库功能逐项还原审计.md').read_text(encoding='utf-8')
     field_matrix = (ROOT / 'docs/12_原仓库字段与行为交叉引用.md').read_text(encoding='utf-8')
     migration = (ROOT / 'docs/07_备份恢复与Schema迁移.md').read_text(encoding='utf-8')
@@ -552,7 +552,10 @@ def check_test_coverage_markers() -> None:
 
 def check_report_references() -> None:
     readme = (ROOT / 'README.md').read_text(encoding='utf-8')
-    required = ['SELF_CHECK_REPORT.md', 'FINAL_VERIFICATION_REPORT.md']
+    required = [
+        'docs/audits/SELF_CHECK_REPORT.md',
+        'docs/audits/FINAL_VERIFICATION_REPORT.md',
+    ]
     missing = [name for name in required if name not in readme or not (ROOT / name).is_file()]
     if missing:
         error(f'README report references are missing or unresolved: {missing}')

@@ -35,7 +35,7 @@ QingheSummaryWidget 原生桌面小组件刷新
 
 ## 统一计算层
 
-1.9.0 起，核心汇总必须调用 `FinancialCalculations`。页面不得自行定义净支出、现金流、储蓄率、预算预测或健康分。修改公式时必须同时更新 `CALCULATION_AUDIT_REPORT.md` 和对应测试。
+1.9.0 起，核心汇总必须调用 `FinancialCalculations`。页面不得自行定义净支出、现金流、储蓄率、预算预测或健康分。修改公式时必须同时更新 `../audits/CALCULATION_AUDIT_REPORT.md` 和对应测试。
 
 
 ## 支付宝方向判定与修复

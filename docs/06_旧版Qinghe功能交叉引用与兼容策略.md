@@ -104,7 +104,7 @@ theme
 - 旧版所有实验性入口；
 - 云同步。
 
-这些差异在 `FEATURE_MATRIX.md` 和路线图中明确列出，不应被描述成已完成。
+这些差异在 `project/FEATURE_MATRIX.md` 和路线图中明确列出，不应被描述成已完成。
 
 ## 9. 2026-07 最终还原补充
 
@@ -117,4 +117,4 @@ theme
 - `QingheSummaryWidget.java`：替代旧 `WidgetUpdater` 的 Android 原生概览小组件；
 - Settings 与 Store 已补全本地用户、标签和原 `theme.ts` 的完整偏好字段。
 
-最终逐项结果以 `docs/11_原仓库功能逐项还原审计.md` 和根目录 `FEATURE_MATRIX.md` 为准。
+最终逐项结果以 `11_原仓库功能逐项还原审计.md` 和 `project/FEATURE_MATRIX.md` 为准。

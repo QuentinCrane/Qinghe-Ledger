@@ -278,4 +278,4 @@
 - 导入跳过数不再重复包含重复数；
 - 基础分析、高级分析和报告继续共享 `FinancialCalculations`。
 
-原始样例包含私人账务信息，不进入交付包；匿名结果保存在 `ALIPAY_DIRECTION_VALIDATION.txt`。
+原始样例包含私人账务信息，不进入交付包；匿名结果保存在 `../validation/legacy/ALIPAY_DIRECTION_VALIDATION.txt`。
