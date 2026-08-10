@@ -4,11 +4,11 @@
 
 本工程是全量重写，不复制旧 React 组件，但需要保留产品功能和账务语义。旧版仓库是功能清单与数据语义的依据：
 
-- 页面目录：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/main/app/src/pages>
-- Store 目录：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/main/app/src/stores>
-- Utils：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/main/app/src/utils>
-- 导出 Schema：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/main/app/EXPORT_JSON_SCHEMA.md>
-- 项目背景：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/main/app/PROJECT_CONTEXT.md>
+- 页面目录：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/legacy-vue/app/src/pages>
+- Store 目录：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/legacy-vue/app/src/stores>
+- Utils：<https://github.com/QuentinCrane/Qinghe-Ledger/tree/legacy-vue/app/src/utils>
+- 导出 Schema：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/legacy-vue/app/EXPORT_JSON_SCHEMA.md>
+- 项目背景：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/legacy-vue/app/PROJECT_CONTEXT.md>
 
 ## 2. 页面映射
 

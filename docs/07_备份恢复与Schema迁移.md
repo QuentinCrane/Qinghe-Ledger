@@ -165,7 +165,7 @@ is_refund
 
 ## 7. 金额单位识别
 
-旧版参考：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/main/app/EXPORT_JSON_SCHEMA.md>
+旧版参考：<https://github.com/QuentinCrane/Qinghe-Ledger/blob/legacy-vue/app/EXPORT_JSON_SCHEMA.md>
 
 - `schemaVersion >= 2`：金额按整数分读取；当前导出版本为 `7`，包含报销事件、退款关联和账本数据修订号；
 - 当前单文件导入上限为 25 MB、流水上限为 50,000 笔；超过此规模应迁移 SQLite，而不是继续扩大单 JSON 写入。

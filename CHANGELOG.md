@@ -74,8 +74,6 @@
 - Backup default extension changed to `.qinghe`; payload remains versioned JSON and old JSON files remain importable.
 - Removed private signing and local SDK files from the delivery artifact.
 
-# Changelog
-
 ## 1.5.0+150 — Embedded Phosphor icon subset
 
 - 从用户提供的 Phosphor Icons 2.1 ZIP 生成 Regular、Bold、Fill 精简字体。

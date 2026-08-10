@@ -56,14 +56,14 @@ java -version
 Windows：
 
 ```bat
-build_windows.bat
+tool\build\verify_and_build_android.bat
 ```
 
 Linux/macOS：
 
 ```bash
-chmod +x build_android.sh android/gradlew
-./build_android.sh
+chmod +x tool/build/verify_and_build_android.sh android/gradlew
+./tool/build/verify_and_build_android.sh
 ```
 
 脚本执行：
