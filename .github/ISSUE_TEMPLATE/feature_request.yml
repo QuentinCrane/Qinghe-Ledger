@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an improvement for Qinghe Ledger.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题
+      description: 这个需求会改善哪一段记账、预算、分析或维护流程？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+      description: 描述希望看到的交互、页面或计算规则。
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: 产品边界确认
+      options:
+        - label: 不依赖强制账号、广告、订阅、远程授权或默认云同步。
+        - label: 不上传账本、账单或备份。
+        - label: 不破坏整数金额、钱包余额联动和可恢复备份边界。

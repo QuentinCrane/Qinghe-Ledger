@@ -1,14 +1,52 @@
+# Dart and Flutter generated files
 .dart_tool/
 .packages
 .pub/
+.flutter-plugins
+.flutter-plugins-dependencies
 build/
 coverage/
-dist/
+**/doc/api/
+
+# Android and Gradle local state
 android/.gradle/
+android/.cxx/
+android/app/.cxx/
+android/app/build/
+android/captures/
 android/local.properties
 android/key.properties
+
+# Signing material and private configuration
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# Generated packages and local validation output
+dist/
+*.apk
+*.aab
+*.apks
+*.log
+*.tmp
+*.bak
+junit*.xml
+test-results/
+
+# Editors
 .idea/
 .vscode/
+*.iml
+*.ipr
+*.iws
+
+# Operating systems
 .DS_Store
+Thumbs.db
+Desktop.ini
